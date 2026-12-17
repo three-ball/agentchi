@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os/exec"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -65,7 +66,22 @@ type Manager struct {
 	mu     sync.Mutex
 	status map[string]*Status
 	timers map[string]*time.Timer
+	wg     sync.WaitGroup
 }
+
+// Start runs Run in the background; Wait blocks until every started tunnel
+// has stopped (its ssh process killed). Cancel the context, then Wait, before
+// the program exits, or ssh is left behind.
+func (m *Manager) Start(ctx context.Context, host string, remotePort int) {
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		m.Run(ctx, host, remotePort)
+	}()
+}
+
+// Wait blocks until all tunnels started with Start have stopped.
+func (m *Manager) Wait() { m.wg.Wait() }
 
 func (m *Manager) logf(f string, a ...any) {
 	if m.Logf != nil {
@@ -179,6 +195,7 @@ func (m *Manager) Run(ctx context.Context, host string, remotePort int) {
 	for ctx.Err() == nil {
 		start := time.Now()
 		cmd := exec.CommandContext(ctx, sshBin, Args(host, remotePort, m.LocalAddr)...)
+		setupProc(cmd)
 		var stderr tail
 		cmd.Stderr = &stderr
 		m.set(host, Connecting, m.lastErr(host))
@@ -200,6 +217,20 @@ func (m *Manager) Run(ctx context.Context, host string, remotePort int) {
 			}
 			m.set(host, Down, msg)
 			m.logf("tunnel %s: ssh exited: %s", host, msg)
+			if IsForwardFailure(msg) {
+				// The port is held, usually by an sshd whose client is gone.
+				out, cerr := ClearStale(ctx, sshBin, host, remotePort)
+				m.logf("tunnel %s: clearing stale listener: %s (err: %v)", host, out, cerr)
+				if cerr == nil && strings.Contains(out, "stopped stale") {
+					backoff = minB
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(minB):
+					}
+					continue
+				}
+			}
 		}
 		if time.Since(start) >= minUp {
 			backoff = minB

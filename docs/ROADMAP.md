@@ -12,3 +12,4 @@
 - [ ] Tray icon with the 5 state icons
 - [ ] v1.1: Allow / Deny from the dock (PermissionRequest hook), last-message peek
 - [ ] v2: quick replies, Codex adapter, GNOME Wayland support
+- [x] Tunnel hardening: stop ssh on quit/signal, clear a stale remote sshd, skip duplicate hosts

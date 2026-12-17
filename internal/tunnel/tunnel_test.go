@@ -100,3 +100,88 @@ func TestAlertDebounce(t *testing.T) {
 		t.Fatalf("recovery alerts = %v", got)
 	}
 }
+
+func writeFake(t *testing.T, dir, body string) string {
+	t.Helper()
+	p := filepath.Join(dir, "ssh")
+	if err := os.WriteFile(p, []byte("#!/bin/sh\n"+body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// First tunnel attempt fails with a taken port; Run must call the clear step
+// (ssh ... sh -s) and then retry the tunnel.
+func TestRunClearsStaleListener(t *testing.T) {
+	dir := t.TempDir()
+	log := filepath.Join(dir, "calls")
+	fake := writeFake(t, dir, `
+case "$*" in
+  *"sh -s"*) cat >/dev/null; echo clear >> `+log+`; echo "stopped stale sshd 123 on port 47821"; exit 0;;
+esac
+if [ ! -f `+dir+`/failed ]; then
+  touch `+dir+`/failed; echo tunnel >> `+log+`
+  echo "Error: remote port forwarding failed for listen port 47821" >&2; exit 255
+fi
+echo tunnel >> `+log+`; exec sleep 30
+`)
+	m := &Manager{SSH: fake, LocalAddr: "127.0.0.1:1", BackoffMin: 20 * time.Millisecond, BackoffMax: 40 * time.Millisecond}
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	m.Start(ctx, "box", 47821)
+	time.Sleep(700 * time.Millisecond)
+	cancel()
+	m.Wait()
+	b, _ := os.ReadFile(log)
+	if got := strings.Fields(string(b)); strings.Join(got, ",") != "tunnel,clear,tunnel" {
+		t.Fatalf("call order = %v, want tunnel,clear,tunnel", got)
+	}
+}
+
+// Cancelling must kill ssh and its children (the whole process group).
+func TestCancelKillsProcessGroup(t *testing.T) {
+	dir := t.TempDir()
+	pidfile := filepath.Join(dir, "child.pid")
+	fake := writeFake(t, dir, "sleep 60 &\necho $! > "+pidfile+"\nwait\n")
+	m := &Manager{SSH: fake, LocalAddr: "127.0.0.1:1"}
+	ctx, cancel := context.WithCancel(context.Background())
+	m.Start(ctx, "box", 47821)
+	var pid int
+	for i := 0; i < 100 && pid == 0; i++ {
+		time.Sleep(20 * time.Millisecond)
+		b, _ := os.ReadFile(pidfile)
+		fmt.Sscan(string(b), &pid)
+	}
+	if pid == 0 {
+		t.Fatal("fake ssh never started")
+	}
+	cancel()
+	m.Wait()
+	time.Sleep(100 * time.Millisecond)
+	// A killed orphan may linger as a zombie when pid 1 does not reap it.
+	if st, _ := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid)); len(st) > 0 && !strings.Contains(string(st), ") Z ") {
+		t.Fatalf("child process %d still alive after cancel", pid)
+	}
+}
+
+func TestIdentity(t *testing.T) {
+	dir := t.TempDir()
+	fake := writeFake(t, dir, `
+case "$2" in
+  root@10.0.0.4|10.0.0.4|alias) printf 'user root\nhostname 10.0.0.4\nport 22\n';;
+  *) printf 'user bob\nhostname other\nport 22\n';;
+esac
+`)
+	a, _ := Identity(fake, "10.0.0.4")
+	b, _ := Identity(fake, "root@10.0.0.4")
+	c, _ := Identity(fake, "x")
+	if a == "" || a != b || a == c {
+		t.Fatalf("identities %q %q %q", a, b, c)
+	}
+}
+
+func TestIsForwardFailure(t *testing.T) {
+	if !IsForwardFailure("Error: remote port forwarding failed for listen port 47821") || IsForwardFailure("Connection refused") {
+		t.Fatal("wrong classification")
+	}
+}

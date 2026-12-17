@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- SSH tunnels: ssh is now stopped (whole process group) when Agentchi quits, including on Ctrl+C, `kill` and terminal close, so it no longer keeps the remote port after a restart
+- If the remote port is still held (`remote port forwarding failed`), Agentchi stops the stale sshd that holds it (only an sshd, never another program) and retries
+- Two host entries that resolve to the same server (e.g. `box` and `root@box`) are skipped with a warning, and `hosts add` refuses them
+- `agentchi <unknown>` now prints usage and exits 2 instead of starting the app
+
 ## 0.1.1
 
 - Drag Mochi anywhere on screen: reliable drag (Wails' own drag handler never ran in the page), the drag pose plays while you hold it, a plain click still pokes and pins the panel

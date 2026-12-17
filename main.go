@@ -11,8 +11,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -54,6 +56,17 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "hosts" {
 		os.Exit(hostsCmd(os.Args[2:]))
 	}
+	if len(os.Args) > 1 {
+		// The app takes no arguments. Never start it on a typo like `hools`.
+		code := 2
+		if a := os.Args[1]; a == "help" || a == "-h" || a == "--help" {
+			code = 0
+		} else {
+			fmt.Fprintf(os.Stderr, "agentchi: unknown command %q\n", a)
+		}
+		fmt.Fprintln(os.Stderr, "usage: agentchi                 start the app\n       agentchi hooks ...       manage Claude Code hooks (see `agentchi hooks`)\n       agentchi hosts ...       manage SSH hosts (see `agentchi hosts`)")
+		os.Exit(code)
+	}
 	store := state.NewStore()
 	if os.Getenv("AGENTCHI_NOTIFY") != "0" {
 		store.OnChange(notify.Subscriber(notify.NotifySend, notify.Lang()))
@@ -93,13 +106,28 @@ func main() {
 
 	// One supervised SSH reverse tunnel per remote machine in hosts.json.
 	tctx, stopTunnels := context.WithCancel(context.Background())
-	defer stopTunnels()
+	// Stop every ssh before exiting so none is left holding the remote port.
+	shutdown := func() {
+		stopTunnels()
+		tm.Wait()
+	}
+	defer shutdown()
 	if hosts, err := config.LoadHosts(config.HostsPath()); err != nil {
 		log.Printf("agentchi: ignoring hosts.json: %v", err)
 	} else {
+		seen := map[string]string{}
 		for _, h := range hosts {
-			log.Printf("agentchi: opening tunnel to %s (remote port %d)", h.SSH, h.Port(defaultPort))
-			go tm.Run(tctx, h.SSH, h.Port(defaultPort))
+			port := h.Port(defaultPort)
+			if id, err := tunnel.Identity("", h.SSH); err == nil {
+				key := fmt.Sprintf("%s/%d", id, port)
+				if first, dup := seen[key]; dup {
+					log.Printf("agentchi: %q is the same server as %q (%s); skipping it. Remove one with `agentchi hosts remove`", h.SSH, first, id)
+					continue
+				}
+				seen[key] = h.SSH
+			}
+			log.Printf("agentchi: opening tunnel to %s (remote port %d)", h.SSH, port)
+			tm.Start(tctx, h.SSH, port)
 		}
 	}
 
@@ -202,7 +230,16 @@ func main() {
 		}
 	})
 
-	if err := app.Run(); err != nil {
+	// Ctrl+C, `kill` and a closed terminal quit the app cleanly, so shutdown runs.
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	go func() {
+		<-sigs
+		app.Quit()
+	}()
+	err = app.Run()
+	shutdown()
+	if err != nil {
 		log.Fatal(err)
 	}
 }
@@ -268,7 +305,9 @@ func hooksCmd(args []string) int {
 		fmt.Printf("%s:%s %s: hooks on %v\n", sshHost, r.Path, action, r.Events)
 		if action == "install" {
 			// Remember the machine so the app opens its tunnel.
-			if hosts, added := config.AddHost(hosts, sshHost); added {
+			if other := sameServer(hosts, sshHost); other != "" {
+				fmt.Fprintf(os.Stderr, "agentchi: %q is the same server as %q; not adding it again\n", sshHost, other)
+			} else if hosts, added := config.AddHost(hosts, sshHost); added {
 				if err := config.SaveHosts(config.HostsPath(), hosts); err != nil {
 					fmt.Fprintln(os.Stderr, "agentchi: cannot save host list:", err)
 					return 1
@@ -344,6 +383,10 @@ func hostsCmd(args []string) int {
 	case (args[0] == "add" || args[0] == "remove") && len(args) == 2:
 		var changed bool
 		if args[0] == "add" {
+			if other := sameServer(hosts, args[1]); other != "" {
+				fmt.Fprintf(os.Stderr, "agentchi: %q is the same server as %q; both would fight over one port. Not adding.\n", args[1], other)
+				return 1
+			}
 			hosts, changed = config.AddHost(hosts, args[1])
 		} else {
 			hosts, changed = config.RemoveHost(hosts, args[1])
@@ -365,4 +408,19 @@ func envOr(k, def string) string {
 		return v
 	}
 	return def
+}
+
+// sameServer returns an existing host that resolves to the same server as
+// host under a different name, or "".
+func sameServer(hosts []config.Host, host string) string {
+	id, err := tunnel.Identity("", host)
+	if err != nil {
+		return ""
+	}
+	for _, h := range hosts {
+		if hid, err := tunnel.Identity("", h.SSH); err == nil && hid == id && h.SSH != host {
+			return h.SSH
+		}
+	}
+	return ""
 }
