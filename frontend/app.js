@@ -10,13 +10,13 @@
     vi: { need: 'Cần bạn', working: 'Đang làm', done: 'Xong', error: 'Lỗi', idle: 'Ngủ', count: (n) => n + ' phiên', none: 'Chưa có phiên nào',
           tNeed: 'Cần bạn xác nhận', tDone: 'Đã hoàn tất', tError: 'Gặp lỗi',
           up: 'Thông', connecting: 'Đang nối', down: 'Ngắt', ssh: 'ĐƯỜNG SSH', tDown: 'Mất kết nối SSH', tUp: 'Đã nối lại SSH', s: 'giây', m: 'phút', h: 'giờ',
-          gear: 'Cài đặt', back: 'Xong', settings: 'CÀI ĐẶT', lang: 'Ngôn ngữ', size: 'Cỡ Mochi',
+          gear: 'Cài đặt', back: 'Xong', settings: 'CÀI ĐẶT', lang: 'Ngôn ngữ', size: 'Cỡ thú cưng', theme: 'Giao diện', sound: 'Âm thanh 8-bit', off: 'Tắt', low: 'Nhỏ', mid: 'Vừa', high: 'Lớn',
           ask: 'CÂU HỎI', other: 'Hoặc gõ câu trả lời…', send: 'Gửi', skip: 'Trả lời ở terminal', multi: 'Chọn nhiều, rồi bấm Gửi',
           hooksMissing: 'Thiếu hook', hooksRun: 'Chạy lại', hooksOn: 'trên', perm: 'XIN QUYỀN', allow: 'Cho phép', deny: 'Từ chối', always: 'Luôn cho phép', mode: 'Chuyển chế độ', dirs: 'Thêm thư mục', last: 'Tin nhắn cuối' },
     en: { need: 'Needs you', working: 'Working', done: 'Done', error: 'Error', idle: 'Idle', count: (n) => n + (n === 1 ? ' session' : ' sessions'), none: 'No sessions yet',
           tNeed: 'Needs your attention', tDone: 'Finished', tError: 'Hit an error',
           up: 'Up', connecting: 'Connecting', down: 'Down', ssh: 'SSH TUNNELS', tDown: 'SSH tunnel is down', tUp: 'SSH tunnel is back', s: 's', m: 'm', h: 'h',
-          gear: 'Settings', back: 'Done', settings: 'SETTINGS', lang: 'Language', size: 'Mochi size',
+          gear: 'Settings', back: 'Done', settings: 'SETTINGS', lang: 'Language', size: 'Pet size', theme: 'Theme', sound: '8-bit sound', off: 'Off', low: 'Low', mid: 'Mid', high: 'High',
           ask: 'QUESTION', other: 'Or type a reply…', send: 'Send', skip: 'Reply in terminal', multi: 'Pick several, then Send',
           hooksMissing: 'Missing hooks', hooksRun: 'Run again', hooksOn: 'on', perm: 'PERMISSION', allow: 'Allow', deny: 'Deny', always: 'Always allow', mode: 'Switch mode to', dirs: 'Add directory', last: 'Last message' },
   };
@@ -25,7 +25,37 @@
   const $ = (id) => document.getElementById(id);
   const pet = $('pet'), badge = $('badge'), panel = $('panel'), rows = $('rows'), toast = $('toast');
   let top = null, anim = null, animTimer = null, snap = { top: 'sleep', sessions: [], tunnels: [] }, perms = [];
-  let view = 'list', menuSeen = null, scale = 3, hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '';
+  let view = 'list', menuSeen = null, scale = 3, theme = 'mochi', sound = 'mid', hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '';
+
+  // ---- 8-bit sounds: square-wave beeps made with Web Audio, no sound files ----
+  // Each sound is [frequency Hz, length s, wave] notes played one after another.
+  const SFX = {
+    need: [[880, 0.09, 'square'], [1320, 0.14, 'square']],
+    done: [[523, 0.08, 'square'], [659, 0.08, 'square'], [784, 0.08, 'square'], [1047, 0.18, 'square']],
+    error: [[220, 0.14, 'sawtooth'], [165, 0.14, 'sawtooth'], [110, 0.26, 'sawtooth']],
+    poke: [[988, 0.05, 'square'], [1319, 0.08, 'square']],
+  };
+  const GAIN = { low: 0.04, mid: 0.1, high: 0.22 }; // square waves are loud: these are the peak levels
+  let actx = null;
+  const play = (name, level = sound) => {
+    const g = GAIN[level];
+    if (!g || !SFX[name]) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      let t = actx.currentTime + 0.02;
+      for (const [f, d, type] of SFX[name]) {
+        const o = actx.createOscillator(), v = actx.createGain();
+        o.type = type; o.frequency.value = f;
+        v.gain.setValueAtTime(g, t);
+        v.gain.setValueAtTime(g, t + d * 0.7);
+        v.gain.linearRampToValueAtTime(0, t + d); // short fade: no click at the end of a note
+        o.connect(v).connect(actx.destination);
+        o.start(t); o.stop(t + d + 0.01);
+        t += d;
+      }
+    } catch (_) { /* no audio device: stay silent */ }
+  };
 
   // ---- pet animations ----
   let dragging = false, dragMoved = false, pressed = false, resume = null;
@@ -105,7 +135,9 @@
   // Which agent a session belongs to: a small pixel tag, mint for Claude Code and dark with a light edge for Codex.
   const AGENTS = { claude: ['CC', 'Claude Code'], codex: ['CX', 'Codex'] };
   const agTag = (agent) => { const [t, n] = AGENTS[agent] || AGENTS.claude; const e = el('i', 'ag ag-' + (AGENTS[agent] ? agent : 'claude'), t); e.title = n; return e; };
-  const SIZES = [[2, '2x'], [3, '3x'], [4, '4x']], LANGS = [['vi', 'VI'], ['en', 'EN']];
+  const SIZES = [[2, '2x'], [3, '3x'], [4, '4x'], [5, '5x'], [6, '6x']], LANGS = [['vi', 'VI'], ['en', 'EN']];
+  const THEMES = [['mochi', 'Mochi'], ['honey', 'Honey'], ['jelly', 'Jelly']];
+  const LEVELS = ['off', 'low', 'mid', 'high'];
   const choice = (parent, items, current, onPick) => {
     parent.replaceChildren();
     for (const [v, label] of items) {
@@ -119,13 +151,18 @@
   const save = (body) => fetch('/api/settings', { method: 'POST', body: JSON.stringify(body) }).then(poll).catch(() => {});
   let settingsKey = '';
   const renderSettings = () => {
-    const key = [snap.lang, scale].join();
+    const key = [snap.lang, scale, theme, sound].join();
     if (key === settingsKey && $('g-lang').childElementCount) return; // keep the buttons while the pointer is on them
     settingsKey = key;
     $('l-lang').textContent = TXT.lang;
     $('l-size').textContent = TXT.size;
+    $('l-theme').textContent = TXT.theme;
+    $('l-sound').textContent = TXT.sound;
     choice($('g-lang'), LANGS, snap.lang, (v) => save({ Lang: v }));
     choice($('g-size'), SIZES, scale, (v) => save({ Scale: v }));
+    choice($('g-theme'), THEMES, theme, (v) => save({ Theme: v }));
+    // Picking a level plays a sample at that level. The click is also the user gesture some webviews need before they allow sound.
+    choice($('g-sound'), LEVELS.map((l) => [l, TXT[l]]), sound, (v) => { play('done', v); save({ Sound: v }); });
   };
   const expanded = new Set(); // sessions whose last message is open
   let rowsKey = '';
@@ -204,7 +241,7 @@
   };
 
   // ---- permission card: Allow / Deny (and the options Claude Code suggests) for the hook that is waiting ----
-  let permKey = '';
+  let permKey = '', soundedPerm = '';
   const perm = $('perm');
   const sugLabel = (s) => ({ addRules: TXT.always, setMode: TXT.mode, addDirectories: TXT.dirs }[s.type] || s.type) + ' ' + s.text;
   const decide = (p, choice) => {
@@ -221,6 +258,7 @@
       if (!perm.hidden) { perm.hidden = true; permKey = ''; requestAnimationFrame(fitWindow); }
       return;
     }
+    if (p.id !== soundedPerm) { soundedPerm = p.id; play('need'); }
     const key = JSON.stringify([snap.lang, perms.length, p.id]);
     if (key === permKey && !perm.hidden) return; // keep the buttons while the pointer is on them
     permKey = key;
@@ -267,6 +305,7 @@
     }
     const key = JSON.stringify([snap.lang, p.id, askStep]);
     if (key === askKey && !ask.hidden) return; // keep the focus while someone types
+    if (p.id !== soundedPerm) { soundedPerm = p.id; play('need'); }
     if (p.id !== askId) { askId = p.id; askStep = 0; askAnswers = {}; askPicked = new Set(); }
     askKey = JSON.stringify([snap.lang, p.id, askStep]);
     const q = p.questions[askStep];
@@ -321,6 +360,7 @@
     else show(s.status, title, who, '', s.agent);
   };
   const show = (kind, title, sub, tip, agent) => {
+    play(kind === 'need' || kind === 'done' || kind === 'error' ? kind : 'done');
     toast.className = 'tt tt-' + kind + (sub ? '' : ' tt-one');
     toast.title = tip || '';
     $('tt-title').replaceChildren(...(agent ? [agTag(agent)] : []), title);
@@ -375,6 +415,9 @@
         document.documentElement.style.setProperty('--s', scale);
         requestAnimationFrame(fitWindow);
       }
+      theme = snap.theme || 'mochi';
+      sound = snap.sound || 'mid';
+      if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
       if (menuSeen !== null && snap.menu !== menuSeen) { view = 'settings'; pinned = true; hover = false; } // tray asked for the settings
       menuSeen = snap.menu;
       snap.tunnels = snap.tunnels || [];
@@ -418,6 +461,7 @@
     if (hover || pinned) hover = pinned = false; else pinned = true;
     showPanel();
     if (anim === 'poke') return;
+    play('poke');
     const back = anim;
     clearTimeout(animTimer);
     setAnim('poke');

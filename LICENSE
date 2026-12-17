@@ -22,5 +22,5 @@ SOFTWARE.
 
 ---
 The code is MIT. Art and font are licensed separately:
-  frontend/assets/pet, frontend/assets/ui   CC0 1.0 (frontend/assets/LICENSE-ART.txt)
+  frontend/assets/themes/*                  CC0 1.0 (frontend/assets/LICENSE-ART.txt, themes/*/LICENSE.txt)
   frontend/assets/fonts                     SIL OFL 1.1 (frontend/assets/fonts/OFL.txt)

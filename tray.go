@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,11 +22,13 @@ var trayIcons embed.FS
 var trayText = map[string]map[string]string{
 	"vi": {"need": "Cần bạn", "error": "Lỗi", "working": "Đang làm", "done": "Xong", "sleep": "Ngủ",
 		"none": "Chưa có phiên nào", "sessions": "%d phiên", "show": "Hiện Mochi", "hide": "Ẩn Mochi", "quit": "Thoát Agentchi",
-		"ssh": "SSH: %d/%d thông", "lang": "Ngôn ngữ", "size": "Cỡ Mochi", "small": "Nhỏ (2x)", "medium": "Vừa (3x)", "large": "Lớn (4x)",
+		"ssh": "SSH: %d/%d thông", "lang": "Ngôn ngữ", "size": "Cỡ thú cưng", "small": "Nhỏ (2x)", "medium": "Vừa (3x)", "large": "Lớn (4x)", "xl": "Rất lớn (5x)", "xxl": "Khổng lồ (6x)",
+		"theme": "Giao diện", "sound": "Âm thanh 8-bit", "off": "Tắt", "low": "Nhỏ", "mid": "Vừa", "high": "Lớn",
 		"settings": "Cài đặt…"},
 	"en": {"need": "Needs you", "error": "Error", "working": "Working", "done": "Done", "sleep": "Idle",
 		"none": "No sessions yet", "sessions": "%d sessions", "show": "Show Mochi", "hide": "Hide Mochi", "quit": "Quit Agentchi",
-		"ssh": "SSH: %d/%d up", "lang": "Language", "size": "Mochi size", "small": "Small (2x)", "medium": "Medium (3x)", "large": "Large (4x)",
+		"ssh": "SSH: %d/%d up", "lang": "Language", "size": "Pet size", "small": "Small (2x)", "medium": "Medium (3x)", "large": "Large (4x)", "xl": "Extra large (5x)", "xxl": "Huge (6x)",
+		"theme": "Theme", "sound": "8-bit sound", "off": "Off", "low": "Low", "mid": "Medium", "high": "High",
 		"settings": "Settings…"},
 }
 
@@ -39,6 +42,8 @@ type trayStatus struct {
 	lang     string // language in use
 	choice   string // language picked in the menu ("" = automatic)
 	scale    int
+	theme    string
+	sound    string
 }
 
 // summary is the tooltip and the first (disabled) menu line.
@@ -52,7 +57,7 @@ func (s trayStatus) summary(t map[string]string) string {
 func statusOf(store *state.Store, tunnels []tunnel.Status, visible bool, lang string, st config.Settings) trayStatus {
 	snap := store.Snapshot()
 	ts := trayStatus{top: snap.Top, sessions: len(snap.Sessions), tunTotal: len(tunnels), visible: visible,
-		lang: lang, choice: st.Lang, scale: st.Scale}
+		lang: lang, choice: st.Lang, scale: st.Scale, theme: st.Theme, sound: st.Sound}
 	for _, t := range tunnels {
 		if t.State == "up" {
 			ts.tunUp++
@@ -115,6 +120,7 @@ func startTray(app *application.App, store *state.Store, tm *tunnel.Manager, o t
 		head, tun, settingsItem, toggleItem, quitItem *application.MenuItem
 		langs                                         map[string]*application.MenuItem
 		sizes                                         map[int]*application.MenuItem
+		themes, sounds                                map[string]*application.MenuItem
 	)
 	build := func(t map[string]string) {
 		menu = app.NewMenu()
@@ -139,12 +145,34 @@ func startTray(app *application.App, store *state.Store, tm *tunnel.Manager, o t
 		for _, sc := range []struct {
 			scale int
 			key   string
-		}{{2, "small"}, {3, "medium"}, {4, "large"}} {
+		}{{2, "small"}, {3, "medium"}, {4, "large"}, {5, "xl"}, {6, "xxl"}} {
 			scale := sc.scale
 			sizes[scale] = sizeMenu.AddCheckbox(t[sc.key], false)
 			sizes[scale].OnClick(func(*application.Context) {
 				s := o.settings()
 				s.Scale = scale
+				o.set(s)
+			})
+		}
+		themeMenu := menu.AddSubmenu(t["theme"])
+		themes = map[string]*application.MenuItem{}
+		for _, name := range config.Themes {
+			name := name
+			themes[name] = themeMenu.AddCheckbox(strings.ToUpper(name[:1])+name[1:], false)
+			themes[name].OnClick(func(*application.Context) {
+				s := o.settings()
+				s.Theme = name
+				o.set(s)
+			})
+		}
+		soundMenu := menu.AddSubmenu(t["sound"])
+		sounds = map[string]*application.MenuItem{}
+		for _, level := range config.Sounds {
+			level := level
+			sounds[level] = soundMenu.AddCheckbox(t[level], false)
+			sounds[level].OnClick(func(*application.Context) {
+				s := o.settings()
+				s.Sound = level
 				o.set(s)
 			})
 		}
@@ -188,6 +216,12 @@ func startTray(app *application.App, store *state.Store, tm *tunnel.Manager, o t
 			}
 			for scale, it := range sizes {
 				it.SetChecked(scale == st.scale)
+			}
+			for name, it := range themes {
+				it.SetChecked(name == st.theme)
+			}
+			for level, it := range sounds {
+				it.SetChecked(level == st.sound)
 			}
 			if st.visible {
 				toggleItem.SetLabel(t["hide"])

@@ -143,11 +143,11 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		if win.MenuSeq != nil {
 			menu = win.MenuSeq()
 		}
-		cur, scale := lang, config.DefaultScale
+		cur, scale, theme, sound := lang, config.DefaultScale, config.DefaultTheme, config.DefaultSound
 		if win.Settings != nil {
 			var st config.Settings
 			cur, st = win.Settings()
-			scale = st.Scale
+			scale, theme, sound = st.Scale, st.Theme, st.Sound
 		}
 		gaps := []HookGap{}
 		if o.hooks != nil {
@@ -157,11 +157,13 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			state.Snapshot
 			Lang    string          `json:"lang"`
 			Scale   int             `json:"scale"`
+			Theme   string          `json:"theme"`
+			Sound   string          `json:"sound"`
 			Tunnels []tunnel.Status `json:"tunnels"`
 			Flip    Flips           `json:"flip"`
 			Menu    int             `json:"menu"`
 			Hooks   []HookGap       `json:"hooks"`
-		}{store.Snapshot(), cur, scale, ts, fl, menu, gaps})
+		}{store.Snapshot(), cur, scale, theme, sound, ts, fl, menu, gaps})
 	})
 	mux.HandleFunc("/api/window", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || win.Resize == nil {
@@ -188,6 +190,8 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		var req struct {
 			Lang  *string
 			Scale *int
+			Theme *string
+			Sound *string
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -202,11 +206,25 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			cur.Lang = *req.Lang
 		}
 		if req.Scale != nil {
-			if *req.Scale < 2 || *req.Scale > 4 {
-				http.Error(w, "scale must be 2, 3 or 4", http.StatusBadRequest)
+			if *req.Scale < config.MinScale || *req.Scale > config.MaxScale {
+				http.Error(w, "scale must be 2 to 6", http.StatusBadRequest)
 				return
 			}
 			cur.Scale = *req.Scale
+		}
+		if req.Theme != nil {
+			if !config.ValidTheme(*req.Theme) {
+				http.Error(w, "unknown theme", http.StatusBadRequest)
+				return
+			}
+			cur.Theme = *req.Theme
+		}
+		if req.Sound != nil {
+			if !config.ValidSound(*req.Sound) {
+				http.Error(w, "unknown sound level", http.StatusBadRequest)
+				return
+			}
+			cur.Sound = *req.Sound
 		}
 		win.SetSettings(cur)
 		w.WriteHeader(http.StatusNoContent)

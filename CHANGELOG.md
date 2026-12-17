@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Pet themes: Mochi (default), Honey Giraffe and Jelly Cat. Each theme is a full pet plus its own UI kit (panel, badges, toasts) and colours, in `frontend/assets/themes/<name>`. Pick one in Settings or the tray menu
+- 8-bit sounds (Web Audio, no sound files) for needs you, done, error, tunnel down / back and a click on the pet. Settings has Off / Low / Mid (default) / High; picking a level plays a sample
+- Pet size now goes up to 5x (160 px) and 6x (192 px)
+- Settings and tray menu have the new Theme and 8-bit sound choices; `settings.json` gains `theme` and `sound`, `POST /api/settings` takes `Theme` and `Sound`
+
 ## 0.5.0 (2026-12-17)
 
 - Codex CLI support: `agentchi hooks install|uninstall|status --agent codex [--ssh HOST]` manages `~/.codex/hooks.json` (other hooks kept). Codex sessions show working / needs you / done, with the reply summary in the toast; Allow / Deny works through Codex's `PermissionRequest` hook. Codex asks you to trust new hooks once: run `/hooks` in Codex after installing. See docs/codex-hooks.md

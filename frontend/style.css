@@ -6,8 +6,24 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 /* The stack is anchored bottom-right; the window is resized to fit it (see app.js fitWindow). */
 #stack { position: absolute; right: 16px; bottom: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 #bottom { display: flex; align-items: center; }
-/* --s is the pet scale (2, 3 or 4); the app sets it from the saved choice. Everything but the pet stays at 1x. */
-:root { --s: 3; --pet: calc(32px * var(--s)); }
+/* --s is the pet scale (2 to 6); the app sets it from the saved choice. Everything but the pet stays at 1x. */
+/* Theme colours (the UI kit of each theme; Mochi is the default). The art itself is switched at the end of this file. */
+:root {
+  --s: 3; --pet: calc(32px * var(--s));
+  --bg: #1A1A22; --deep: #0D0D12; --line: #2A2A35; --row: #1A1A22;
+  --acc: #BFF0D4; --edge: #40867E; --hov: #BFF0D4; --on: #000;
+  --tag-bg: #40867E; --tag-edge: #74C7AB; --tag-tx: #E8FFF3;
+}
+html[data-theme=honey] {
+  --bg: #24201F; --deep: #161211; --line: #432719; --row: #432719;
+  --acc: #FFEAB0; --edge: #E69936; --hov: #FFDA78; --on: #432719;
+  --tag-bg: #AC602B; --tag-edge: #FFDA78; --tag-tx: #FFF4DC;
+}
+html[data-theme=jelly] {
+  --bg: #382033; --deep: #160E19; --line: #482538; --row: #482538;
+  --acc: #FFE0E7; --edge: #E78DAA; --hov: #FFC3D6; --on: #482538;
+  --tag-bg: #B9527B; --tag-edge: #FFC3D6; --tag-tx: #FFF0E9;
+}
 #wrap { position: relative; width: var(--pet); height: var(--pet); flex: none; }
 [hidden] { display: none !important; }
 
@@ -18,24 +34,24 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 #stack.fx { right: auto; left: 16px; align-items: flex-start; }
 #stack.fx #bottom { flex-direction: row-reverse; }
 
-/* Pet sprite: 32x32 frames, shown at 2x, 3x (default, 96px) or 4x. */
+/* Pet sprite: 32x32 frames, shown at 2x to 6x (3x is the default, 96px). */
 .sp {
   position: absolute; left: 0; top: 0; width: var(--pet); height: var(--pet);
   background-size: auto var(--pet); background-repeat: no-repeat; image-rendering: pixelated;
   animation: spr calc(var(--n) * var(--ms)) steps(var(--n), end) infinite;
 }
 @keyframes spr { to { background-position-x: calc(var(--n) * var(--pet) * -1); } }
-.p-sleep      { background-image: url(assets/pet/pet_sleep.png);      --n: 4; --ms: 400ms; }
-.p-working    { background-image: url(assets/pet/pet_working.png);    --n: 6; --ms: 150ms; }
-.p-need       { background-image: url(assets/pet/pet_need.png);       --n: 6; --ms: 120ms; }
-.p-done       { background-image: url(assets/pet/pet_done.png);       --n: 8; --ms: 100ms; }
-.p-idle_happy { background-image: url(assets/pet/pet_idle_happy.png); --n: 4; --ms: 500ms; }
-.p-error      { background-image: url(assets/pet/pet_error.png);      --n: 6; --ms: 80ms; }
-.p-error_hold { background-image: url(assets/pet/pet_error_hold.png); --n: 2; --ms: 600ms; }
-.p-wake       { background-image: url(assets/pet/pet_wake.png);       --n: 4; --ms: 100ms; }
-.p-drag       { background-image: url(assets/pet/pet_drag.png);       --n: 2; --ms: 150ms; }
-.p-poke       { background-image: url(assets/pet/pet_poke.png);       --n: 3; --ms: 100ms; }
-.p-hover      { background-image: url(assets/pet/pet_hover.png);      --n: 2; --ms: 300ms; }
+.p-sleep      { background-image: url(assets/themes/mochi/pet/pet_sleep.png);      --n: 4; --ms: 400ms; }
+.p-working    { background-image: url(assets/themes/mochi/pet/pet_working.png);    --n: 6; --ms: 150ms; }
+.p-need       { background-image: url(assets/themes/mochi/pet/pet_need.png);       --n: 6; --ms: 120ms; }
+.p-done       { background-image: url(assets/themes/mochi/pet/pet_done.png);       --n: 8; --ms: 100ms; }
+.p-idle_happy { background-image: url(assets/themes/mochi/pet/pet_idle_happy.png); --n: 4; --ms: 500ms; }
+.p-error      { background-image: url(assets/themes/mochi/pet/pet_error.png);      --n: 6; --ms: 80ms; }
+.p-error_hold { background-image: url(assets/themes/mochi/pet/pet_error_hold.png); --n: 2; --ms: 600ms; }
+.p-wake       { background-image: url(assets/themes/mochi/pet/pet_wake.png);       --n: 4; --ms: 100ms; }
+.p-drag       { background-image: url(assets/themes/mochi/pet/pet_drag.png);       --n: 2; --ms: 150ms; }
+.p-poke       { background-image: url(assets/themes/mochi/pet/pet_poke.png);       --n: 3; --ms: 100ms; }
+.p-hover      { background-image: url(assets/themes/mochi/pet/pet_hover.png);      --n: 2; --ms: 300ms; }
 
 /* Status badge: white mask tinted by state colour. Pet badge is 2x (28px), list badge is 1x (14px). */
 .bd {
@@ -43,36 +59,36 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; image-rendering: pixelated;
 }
 #badge { position: absolute; right: -10px; top: -8px; width: 28px; height: 28px; -webkit-mask-size: auto 28px; mask-size: auto 28px; }
-.b-sleep   { -webkit-mask-image: url(assets/ui/badge_sleep.png);   mask-image: url(assets/ui/badge_sleep.png); }
-.b-working { -webkit-mask-image: url(assets/ui/badge_working.png); mask-image: url(assets/ui/badge_working.png); animation: bs .4s steps(4) infinite; }
-.b-need    { -webkit-mask-image: url(assets/ui/badge_need.png);    mask-image: url(assets/ui/badge_need.png); }
-.b-done    { -webkit-mask-image: url(assets/ui/badge_done.png);    mask-image: url(assets/ui/badge_done.png); }
-.b-error   { -webkit-mask-image: url(assets/ui/badge_error.png);   mask-image: url(assets/ui/badge_error.png); }
+.b-sleep   { -webkit-mask-image: url(assets/themes/mochi/ui/badge_sleep.png);   mask-image: url(assets/themes/mochi/ui/badge_sleep.png); }
+.b-working { -webkit-mask-image: url(assets/themes/mochi/ui/badge_working.png); mask-image: url(assets/themes/mochi/ui/badge_working.png); animation: bs .4s steps(4) infinite; }
+.b-need    { -webkit-mask-image: url(assets/themes/mochi/ui/badge_need.png);    mask-image: url(assets/themes/mochi/ui/badge_need.png); }
+.b-done    { -webkit-mask-image: url(assets/themes/mochi/ui/badge_done.png);    mask-image: url(assets/themes/mochi/ui/badge_done.png); }
+.b-error   { -webkit-mask-image: url(assets/themes/mochi/ui/badge_error.png);   mask-image: url(assets/themes/mochi/ui/badge_error.png); }
 @keyframes bs { to { -webkit-mask-position: -56px 0; mask-position: -56px 0; } }
 #badge.b-working { animation-name: bs2; }
 @keyframes bs2 { to { -webkit-mask-position: -112px 0; mask-position: -112px 0; } }
 .c-sleep { --c: #8A93A6; } .c-working { --c: #5B9DFF; } .c-need { --c: #FFA94D; } .c-done { --c: #43D18B; } .c-error { --c: #FF7A7A; }
 
 /* Session panel: 9-slice frame, 7px slices, 52px rows. */
-.pn { width: 385px; border: 7px solid transparent; border-image: url(assets/ui/panel_9slice.png) 7 fill stretch; }
-.hd { height: 36px; padding: 0 10px; color: #BFF0D4; display: flex; align-items: center; justify-content: space-between; }
+.pn { width: 385px; border: 7px solid transparent; border-image: url(assets/themes/mochi/ui/panel_9slice.png) 7 fill stretch; }
+.hd { height: 36px; padding: 0 10px; color: var(--acc); display: flex; align-items: center; justify-content: space-between; }
 .rw { display: grid; grid-template-columns: 18px 1fr 76px 54px; align-items: center; height: 52px; padding: 0 10px; gap: 7px; }
-.rw:hover { background: #1A1A22; }
+.rw:hover { background: var(--row); }
 .rw .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gy { color: #8A93A6; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sub { padding: 0 10px; height: 28px; color: #BFF0D4; }
+.sub { padding: 0 10px; height: 28px; color: var(--acc); }
 .empty { padding: 0 10px 16px; color: #8A93A6; }
 
 /* Agent tag (CC = Claude Code, CX = Codex): two letters in a hard-edged box, Mochi palette. */
 .ag { display: inline-block; font-style: normal; font-size: 11px; line-height: 10px; height: 14px; padding: 0 3px; margin-right: 6px; vertical-align: 1px; border: 2px solid; }
-.ag-claude { color: #E8FFF3; background: #40867E; border-color: #74C7AB; }
-.ag-codex { color: #BFF0D4; background: #1A1A22; border-color: #BFF0D4; }
+.ag-claude { color: var(--tag-tx); background: var(--tag-bg); border-color: var(--tag-edge); }
+.ag-codex { color: var(--acc); background: var(--bg); border-color: var(--acc); }
 
 /* Toast: 264x64 art, text placed by code. The art has its tail on the right, so the toast sits left of the pet. */
 .tt { width: 264px; height: 64px; padding: 10px 0 0 39px; background-repeat: no-repeat; image-rendering: pixelated; overflow: hidden; white-space: nowrap; }
-.tt-need  { background-image: url(assets/ui/toast_need_right.png); }
-.tt-done  { background-image: url(assets/ui/toast_done_right.png); }
-.tt-error { background-image: url(assets/ui/toast_error_right.png); }
+.tt-need  { background-image: url(assets/themes/mochi/ui/toast_need_right.png); }
+.tt-done  { background-image: url(assets/themes/mochi/ui/toast_done_right.png); }
+.tt-error { background-image: url(assets/themes/mochi/ui/toast_error_right.png); }
 /* Long names must not run over the art's border: each line is cut with an ellipsis inside the frame. */
 .tt br { display: none; }
 .tt span { display: block; max-width: 188px; overflow: hidden; text-overflow: ellipsis; }
@@ -81,32 +97,32 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .tt-one #tt-sub { display: none; }
 /* Flipped to the right of the pet: the art has its tail on the left, so the text moves right too. */
 .fx .tt { padding-left: 52px; }
-.fx .tt-need  { background-image: url(assets/ui/toast_need_left.png); }
-.fx .tt-done  { background-image: url(assets/ui/toast_done_left.png); }
-.fx .tt-error { background-image: url(assets/ui/toast_error_left.png); }
+.fx .tt-need  { background-image: url(assets/themes/mochi/ui/toast_need_left.png); }
+.fx .tt-done  { background-image: url(assets/themes/mochi/ui/toast_done_left.png); }
+.fx .tt-error { background-image: url(assets/themes/mochi/ui/toast_error_left.png); }
 
 /* Settings view inside the panel: same frame and rows, controls as in the design kit's board (.ctl). */
 .hr { display: flex; align-items: center; gap: 10px; }
-.ctl { font: inherit; color: #fff; background: #1A1A22; border: 2px solid #40867E; cursor: pointer; padding: 0 8px; height: 28px; min-width: 44px; }
-.ctl:hover, .ctl[aria-pressed=true] { color: #000; background: #BFF0D4; }
+.ctl { font: inherit; color: #fff; background: var(--bg); border: 2px solid var(--edge); cursor: pointer; padding: 0 8px; height: 28px; min-width: 44px; }
+.ctl:hover, .ctl[aria-pressed=true] { color: var(--on); background: var(--hov); }
 .ctl:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
 .rw.st { grid-template-columns: 110px 1fr; }
 .grp { display: flex; gap: 6px; }
-.grp .ctl { flex: 1; height: 44px; }
+.grp .ctl { flex: 1; height: 44px; min-width: 0; padding: 0 4px; }
 
 /* Permission card (Allow / Deny from the dock): same 9-slice frame as the panel, always visible while a request waits. */
-.pm { border-image-source: url(assets/ui/panel_9slice.png); }
+.pm { border-image-source: url(assets/themes/mochi/ui/panel_9slice.png); }
 .pm .hd { color: #FFA94D; }
 .pm-body { padding: 0 10px 10px; }
 .pm-who { display: flex; justify-content: space-between; gap: 8px; }
 .pm-who small { max-width: 170px; }
 .pm-tool { color: #FFA94D; margin-top: 2px; }
-#pm-cmd { margin: 6px 0 8px; padding: 6px 8px; font: inherit; font-size: 13px; line-height: 18px; background: #0D0D12; border: 2px solid #2A2A35;
+#pm-cmd { margin: 6px 0 8px; padding: 6px 8px; font: inherit; font-size: 13px; line-height: 18px; background: var(--deep); border: 2px solid var(--line);
   max-height: 62px; overflow: hidden; white-space: pre-wrap; word-break: break-all; user-select: text; }
 .pm-btns { display: flex; gap: 8px; }
 .pm-btns .ctl { flex: 1; height: 36px; }
 .pm .ctl.ok { border-color: #43D18B; } .pm .ctl.no { border-color: #FF7A7A; }
-.pm .ctl.ok:hover, .pm .ctl.no:hover { color: #000; }
+.pm .ctl.ok:hover, .pm .ctl.no:hover { color: var(--on); }
 .pm .ctl.ok:hover { background: #43D18B; } .pm .ctl.no:hover { background: #FF7A7A; }
 .pm-sug { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .pm-sug .ctl { height: 30px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -117,22 +133,70 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 #ask .pm-sug { margin-top: 0; max-height: 150px; overflow-y: auto; }
 #ask .pm-sug .ctl { height: auto; min-height: 30px; padding: 4px 8px; white-space: normal; line-height: 18px; }
 #ask .pm-sug .ctl small { display: block; color: #8A93A6; font-size: 12px; line-height: 14px; }
-#ask .pm-sug .ctl:hover small, #ask .pm-sug .ctl[aria-pressed=true] small { color: #1A1A22; }
+#ask .pm-sug .ctl:hover small, #ask .pm-sug .ctl[aria-pressed=true] small { color: var(--on); }
 .ak-form { display: flex; gap: 8px; margin-top: 8px; }
-#ak-text { flex: 1; min-width: 0; height: 36px; padding: 0 8px; font: inherit; font-size: 13px; color: #fff; background: #0D0D12; border: 2px solid #2A2A35; user-select: text; }
-#ak-text:focus { outline: none; border-color: #BFF0D4; }
+#ak-text { flex: 1; min-width: 0; height: 36px; padding: 0 8px; font: inherit; font-size: 13px; color: #fff; background: var(--deep); border: 2px solid var(--line); user-select: text; }
+#ak-text:focus { outline: none; border-color: var(--acc); }
 .ak-form .ctl { height: 36px; }
 .ak-foot { margin-top: 8px; display: flex; justify-content: flex-end; }
 
 /* Hint under the session rows: hooks missing on a machine. */
-.hint { margin: 0 10px 8px; padding: 6px 8px; background: #0D0D12; border: 2px solid #FFA94D; font-size: 13px; line-height: 18px; word-break: break-word; user-select: text; }
+.hint { margin: 0 10px 8px; padding: 6px 8px; background: var(--deep); border: 2px solid #FFA94D; font-size: 13px; line-height: 18px; word-break: break-word; user-select: text; }
 .hint small { display: block; }
-.hint code { color: #BFF0D4; font: inherit; }
+.hint code { color: var(--acc); font: inherit; }
 
 /* Peek: the agent's last message under an expanded session row. */
 .rw.pk-able { cursor: pointer; }
-.pk { margin: 0 10px 8px; padding: 6px 8px; background: #0D0D12; border: 2px solid #2A2A35; font-size: 13px; line-height: 18px;
+.pk { margin: 0 10px 8px; padding: 6px 8px; background: var(--deep); border: 2px solid var(--line); font-size: 13px; line-height: 18px;
   max-height: 126px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; user-select: text; }
 .pk small { display: block; margin-bottom: 4px; }
+
+/* Art of the other themes (assets/themes/<name>): same files, same sizes as Mochi. */
+html[data-theme=honey] .p-sleep { background-image: url(assets/themes/honey/pet/pet_sleep.png); }
+html[data-theme=honey] .p-working { background-image: url(assets/themes/honey/pet/pet_working.png); }
+html[data-theme=honey] .p-need { background-image: url(assets/themes/honey/pet/pet_need.png); }
+html[data-theme=honey] .p-done { background-image: url(assets/themes/honey/pet/pet_done.png); }
+html[data-theme=honey] .p-idle_happy { background-image: url(assets/themes/honey/pet/pet_idle_happy.png); }
+html[data-theme=honey] .p-error { background-image: url(assets/themes/honey/pet/pet_error.png); }
+html[data-theme=honey] .p-error_hold { background-image: url(assets/themes/honey/pet/pet_error_hold.png); }
+html[data-theme=honey] .p-wake { background-image: url(assets/themes/honey/pet/pet_wake.png); }
+html[data-theme=honey] .p-drag { background-image: url(assets/themes/honey/pet/pet_drag.png); }
+html[data-theme=honey] .p-poke { background-image: url(assets/themes/honey/pet/pet_poke.png); }
+html[data-theme=honey] .p-hover { background-image: url(assets/themes/honey/pet/pet_hover.png); }
+html[data-theme=honey] .b-sleep { -webkit-mask-image: url(assets/themes/honey/ui/badge_sleep.png); mask-image: url(assets/themes/honey/ui/badge_sleep.png); }
+html[data-theme=honey] .b-working { -webkit-mask-image: url(assets/themes/honey/ui/badge_working.png); mask-image: url(assets/themes/honey/ui/badge_working.png); }
+html[data-theme=honey] .b-need { -webkit-mask-image: url(assets/themes/honey/ui/badge_need.png); mask-image: url(assets/themes/honey/ui/badge_need.png); }
+html[data-theme=honey] .b-done { -webkit-mask-image: url(assets/themes/honey/ui/badge_done.png); mask-image: url(assets/themes/honey/ui/badge_done.png); }
+html[data-theme=honey] .b-error { -webkit-mask-image: url(assets/themes/honey/ui/badge_error.png); mask-image: url(assets/themes/honey/ui/badge_error.png); }
+html[data-theme=honey] .pn, html[data-theme=honey] .pm { border-image-source: url(assets/themes/honey/ui/panel_9slice.png); }
+html[data-theme=honey] .tt-need { background-image: url(assets/themes/honey/ui/toast_need_right.png); }
+html[data-theme=honey] .fx .tt-need { background-image: url(assets/themes/honey/ui/toast_need_left.png); }
+html[data-theme=honey] .tt-done { background-image: url(assets/themes/honey/ui/toast_done_right.png); }
+html[data-theme=honey] .fx .tt-done { background-image: url(assets/themes/honey/ui/toast_done_left.png); }
+html[data-theme=honey] .tt-error { background-image: url(assets/themes/honey/ui/toast_error_right.png); }
+html[data-theme=honey] .fx .tt-error { background-image: url(assets/themes/honey/ui/toast_error_left.png); }
+html[data-theme=jelly] .p-sleep { background-image: url(assets/themes/jelly/pet/pet_sleep.png); }
+html[data-theme=jelly] .p-working { background-image: url(assets/themes/jelly/pet/pet_working.png); }
+html[data-theme=jelly] .p-need { background-image: url(assets/themes/jelly/pet/pet_need.png); }
+html[data-theme=jelly] .p-done { background-image: url(assets/themes/jelly/pet/pet_done.png); }
+html[data-theme=jelly] .p-idle_happy { background-image: url(assets/themes/jelly/pet/pet_idle_happy.png); }
+html[data-theme=jelly] .p-error { background-image: url(assets/themes/jelly/pet/pet_error.png); }
+html[data-theme=jelly] .p-error_hold { background-image: url(assets/themes/jelly/pet/pet_error_hold.png); }
+html[data-theme=jelly] .p-wake { background-image: url(assets/themes/jelly/pet/pet_wake.png); }
+html[data-theme=jelly] .p-drag { background-image: url(assets/themes/jelly/pet/pet_drag.png); }
+html[data-theme=jelly] .p-poke { background-image: url(assets/themes/jelly/pet/pet_poke.png); }
+html[data-theme=jelly] .p-hover { background-image: url(assets/themes/jelly/pet/pet_hover.png); }
+html[data-theme=jelly] .b-sleep { -webkit-mask-image: url(assets/themes/jelly/ui/badge_sleep.png); mask-image: url(assets/themes/jelly/ui/badge_sleep.png); }
+html[data-theme=jelly] .b-working { -webkit-mask-image: url(assets/themes/jelly/ui/badge_working.png); mask-image: url(assets/themes/jelly/ui/badge_working.png); }
+html[data-theme=jelly] .b-need { -webkit-mask-image: url(assets/themes/jelly/ui/badge_need.png); mask-image: url(assets/themes/jelly/ui/badge_need.png); }
+html[data-theme=jelly] .b-done { -webkit-mask-image: url(assets/themes/jelly/ui/badge_done.png); mask-image: url(assets/themes/jelly/ui/badge_done.png); }
+html[data-theme=jelly] .b-error { -webkit-mask-image: url(assets/themes/jelly/ui/badge_error.png); mask-image: url(assets/themes/jelly/ui/badge_error.png); }
+html[data-theme=jelly] .pn, html[data-theme=jelly] .pm { border-image-source: url(assets/themes/jelly/ui/panel_9slice.png); }
+html[data-theme=jelly] .tt-need { background-image: url(assets/themes/jelly/ui/toast_need_right.png); }
+html[data-theme=jelly] .fx .tt-need { background-image: url(assets/themes/jelly/ui/toast_need_left.png); }
+html[data-theme=jelly] .tt-done { background-image: url(assets/themes/jelly/ui/toast_done_right.png); }
+html[data-theme=jelly] .fx .tt-done { background-image: url(assets/themes/jelly/ui/toast_done_left.png); }
+html[data-theme=jelly] .tt-error { background-image: url(assets/themes/jelly/ui/toast_error_right.png); }
+html[data-theme=jelly] .fx .tt-error { background-image: url(assets/themes/jelly/ui/toast_error_left.png); }
 
 @media (prefers-reduced-motion: reduce) { .sp, .bd { animation: none !important; } }

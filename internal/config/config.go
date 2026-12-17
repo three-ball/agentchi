@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // Anchor is the bottom-right corner of the window in screen pixels. The
@@ -200,8 +201,34 @@ func nearestArea(r Rect, areas []Area) Area {
 // Settings are the choices made in the menu. The zero value means "defaults".
 type Settings struct {
 	Lang  string `json:"lang,omitempty"`  // "vi", "en", or empty to follow AGENTCHI_LANG / LANG
-	Scale int    `json:"scale,omitempty"` // pet size: 2, 3 (default) or 4 times the 32 px sprite
+	Scale int    `json:"scale,omitempty"` // pet size: 2 to 6 times the 32 px sprite (3 is the default)
+	Theme string `json:"theme,omitempty"` // "mochi" (default), "honey" or "jelly"
+	Sound string `json:"sound,omitempty"` // "off", "low", "mid" (default) or "high": volume of the 8-bit sounds
 }
+
+// Themes lists the pet themes in the order Settings shows them. Each has frontend/assets/themes/<name>.
+var Themes = []string{"mochi", "honey", "jelly"}
+
+// Sounds lists the sound levels in the order Settings shows them.
+var Sounds = []string{"off", "low", "mid", "high"}
+
+// Scale limits: 2x (64 px) up to 6x (192 px).
+const (
+	MinScale = 2
+	MaxScale = 6
+)
+
+// DefaultTheme and DefaultSound apply when nothing was chosen.
+const (
+	DefaultTheme = "mochi"
+	DefaultSound = "mid"
+)
+
+// ValidTheme reports whether name is a known theme.
+func ValidTheme(name string) bool { return slices.Contains(Themes, name) }
+
+// ValidSound reports whether name is a known sound level.
+func ValidSound(name string) bool { return slices.Contains(Sounds, name) }
 
 // DefaultScale is the design's pet size (96 px).
 const DefaultScale = 3
@@ -211,8 +238,14 @@ func (s Settings) Normalize() Settings {
 	if s.Lang != "vi" && s.Lang != "en" {
 		s.Lang = ""
 	}
-	if s.Scale < 2 || s.Scale > 4 {
+	if s.Scale < MinScale || s.Scale > MaxScale {
 		s.Scale = DefaultScale
+	}
+	if !ValidTheme(s.Theme) {
+		s.Theme = DefaultTheme
+	}
+	if !ValidSound(s.Sound) {
+		s.Sound = DefaultSound
 	}
 	return s
 }

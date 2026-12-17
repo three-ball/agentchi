@@ -107,14 +107,14 @@ func TestSettings(t *testing.T) {
 	if s := LoadSettings(p); s.Lang != "" || s.Scale != DefaultScale {
 		t.Fatalf("missing file: %+v", s)
 	}
-	if err := SaveSettings(p, Settings{Lang: "vi", Scale: 4}); err != nil {
+	if err := SaveSettings(p, Settings{Lang: "vi", Scale: 6, Theme: "jelly", Sound: "low"}); err != nil {
 		t.Fatal(err)
 	}
-	if s := LoadSettings(p); s.Lang != "vi" || s.Scale != 4 {
+	if s := LoadSettings(p); s.Lang != "vi" || s.Scale != 6 || s.Theme != "jelly" || s.Sound != "low" {
 		t.Fatalf("round trip: %+v", s)
 	}
 	// Unknown values fall back instead of breaking the app.
-	if s := (Settings{Lang: "fr", Scale: 9}).Normalize(); s.Lang != "" || s.Scale != DefaultScale {
+	if s := (Settings{Lang: "fr", Scale: 9, Theme: "x", Sound: "y"}).Normalize(); s.Lang != "" || s.Scale != DefaultScale || s.Theme != DefaultTheme || s.Sound != DefaultSound {
 		t.Fatalf("normalize: %+v", s)
 	}
 }

@@ -119,8 +119,20 @@ func TestSettings(t *testing.T) {
 	if c := post(`{"Scale":4}`); c != http.StatusNoContent || cur.Lang != "vi" || cur.Scale != 4 {
 		t.Fatalf("scale keeps the language: code=%d cur=%+v", c, cur)
 	}
-	if c := post(`{"Scale":7}`); c != http.StatusBadRequest || cur.Scale != 4 {
+	if c := post(`{"Scale":6}`); c != http.StatusNoContent || cur.Scale != 6 {
+		t.Fatalf("6x: code=%d cur=%+v", c, cur)
+	}
+	if c := post(`{"Scale":7}`); c != http.StatusBadRequest || cur.Scale != 6 {
 		t.Fatalf("bad scale: code=%d cur=%+v", c, cur)
+	}
+	if c := post(`{"Theme":"honey","Sound":"high"}`); c != http.StatusNoContent || cur.Theme != "honey" || cur.Sound != "high" || cur.Scale != 6 {
+		t.Fatalf("theme and sound: code=%d cur=%+v", c, cur)
+	}
+	if c := post(`{"Theme":"neon"}`); c != http.StatusBadRequest || cur.Theme != "honey" {
+		t.Fatalf("bad theme: code=%d cur=%+v", c, cur)
+	}
+	if c := post(`{"Sound":"loud"}`); c != http.StatusBadRequest || cur.Sound != "high" {
+		t.Fatalf("bad sound: code=%d cur=%+v", c, cur)
 	}
 	if c := post(`{"Lang":"fr"}`); c != http.StatusBadRequest || cur.Lang != "vi" {
 		t.Fatalf("bad lang: code=%d cur=%+v", c, cur)
@@ -130,8 +142,10 @@ func TestSettings(t *testing.T) {
 	var st struct {
 		Lang  string
 		Scale int
+		Theme string
+		Sound string
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil || st.Lang != "vi" || st.Scale != 4 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil || st.Lang != "vi" || st.Scale != 6 || st.Theme != "honey" || st.Sound != "high" {
 		t.Fatalf("state: %+v (%v)", st, err)
 	}
 }

@@ -50,7 +50,7 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 <p align="center"><img src="docs/images/toasts.png" alt="Toasts: needs your attention, finished with a summary, hit an error" width="60%"></p>
 
-**Settings** (button on the panel, left click on the tray icon, or the tray menu): language VI / EN and Mochi size 2x / 3x / 4x.
+**Settings** (button on the panel, left click on the tray icon, or the tray menu): language VI / EN, pet size 2x to 6x, theme (Mochi, Honey Giraffe, Jelly Cat) and 8-bit sound volume (Off / Low / Mid / High). Screenshots are refreshed at the next release.
 
 <p align="center"><img src="docs/images/settings.png" alt="Settings in English and Vietnamese" width="100%"></p>
 
