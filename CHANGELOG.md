@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Settings: language (Tiếng Việt / English) and Mochi size (2x, 3x, 4x) are picked from a Settings button on the session panel, by a left click on the tray icon, or from the tray menu; saved in ~/.config/agentchi/settings.json. The language also applies to notifications and the tray
 - Clicking Mochi while the panel is open closes it; the panel opens on hover, and the Settings button keeps it open
