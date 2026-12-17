@@ -16,5 +16,7 @@
 - [ ] Mochi looks a different physical size on each monitor's DPI; a per-monitor size is not planned (X11 has one scale)
 - [ ] LLM-written reply summary (opt-in, needs an API key; today it is the first sentence of the answer)
 - [ ] Quick reply to a plain-text question (no AskUserQuestion): hooks cannot type into the prompt, see docs/claude-hooks.md
-- [ ] v2: Codex adapter, GNOME Wayland support
+- [ ] v2: Codex adapter
+- [x] GNOME Wayland: XWayland backend chosen at startup (`internal/session`), checked on headless mutter
+- [ ] Not needed yet: a GNOME Shell extension for native Wayland (only if XWayland goes away)
 - [x] Tunnel hardening: stop ssh on quit/signal, clear a stale remote sshd, skip duplicate hosts

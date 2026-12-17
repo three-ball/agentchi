@@ -7,6 +7,8 @@
 - `agentchi hooks install` (also `--ssh HOST`) adds a `PreToolUse` hook that matches only `AskUserQuestion`. A `PermissionRequest` that carries a question is answered the same way
 - Hint in the session list when a hook is missing, on this machine or on an SSH server (checked read-only every 10 minutes), with the command to run
 - Run `agentchi hooks install` again after updating (and with `--ssh HOST`); restart open Claude sessions
+- GNOME on Wayland: on a Wayland session the app starts GTK with the X11 backend (XWayland) so the window stays on top, keeps its position, flips and lets clicks through, as on X11. It is also shown on every workspace and left out of Alt+Tab. `AGENTCHI_BACKEND=x11|wayland|auto` overrides; a `GDK_BACKEND` you set is respected
+- `E2E_WAYLAND=1 scripts/e2e-x11.sh` runs the end-to-end checks on a headless mutter (GNOME's compositor)
 
 ## 0.3.0
 

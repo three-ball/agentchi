@@ -1,16 +1,32 @@
 #!/bin/bash
 # End-to-end check on a throwaway X server (needs Xvfb, openbox, xdotool, curl, xcompmgr; build tag gtk3).
 #   scripts/e2e-x11.sh            builds the app and runs the checks
+#   E2E_WAYLAND=1 scripts/e2e-x11.sh   the same checks on a headless GNOME compositor (mutter) through XWayland
 # Checks: click-through on the empty part of the window, the panel flipping down/right at a screen edge,
 # and an Allow/Deny round trip (PermissionRequest hook blocks, a click on the card answers it).
 set -u
 cd "$(dirname "$0")/.."
 go build -tags gtk3 -o /tmp/agentchi-e2e . || exit 1
-export DISPLAY=:98 HOME=$(mktemp -d)
-Xvfb :98 -screen 0 1920x1080x24 >/dev/null 2>&1 & XVFB=$!
-sleep 1; openbox >/dev/null 2>&1 & OB=$!; xcompmgr -n >/dev/null 2>&1 & CM=$!
+export HOME=$(mktemp -d)
+if [ "${E2E_WAYLAND:-}" = 1 ]; then
+  # GNOME's own compositor, headless, with XWayland: needs mutter, xwayland, dbus-run-session (Ubuntu 24.04: mutter 46).
+  # The app starts as it would in a GNOME session (XDG_SESSION_TYPE=wayland) and must pick XWayland by itself.
+  export XDG_RUNTIME_DIR=$(mktemp -d) XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME WAYLAND_DISPLAY=wayland-e2e
+  mkdir -p /tmp/.X11-unix 2>/dev/null; chmod 1777 /tmp/.X11-unix 2>/dev/null
+  rm -f /tmp/.X11-unix/X0 /tmp/.X0-lock
+  dbus-run-session -- mutter --headless --wayland --wayland-display=$WAYLAND_DISPLAY --virtual-monitor 1920x1080 >/dev/null 2>&1 & XVFB=$!
+  for _ in $(seq 20); do sleep 0.5; pgrep -x Xwayland >/dev/null && break; done
+  sleep 1
+  export DISPLAY=:0 XAUTHORITY=$(ls -t "$XDG_RUNTIME_DIR"/.mutter-Xwaylandauth.* | head -1)
+  # dbus-run-session gave mutter its own bus; the app only needs one for notifications/tray, which the checks turn off.
+  OB= CM=
+else
+  export DISPLAY=:98
+  Xvfb :98 -screen 0 1920x1080x24 >/dev/null 2>&1 & XVFB=$!
+  sleep 1; openbox >/dev/null 2>&1 & OB=$!; xcompmgr -n >/dev/null 2>&1 & CM=$!
+fi
 APP=
-trap 'kill $APP $OB $CM $XVFB 2>/dev/null' EXIT
+trap 'kill $APP $OB $CM $XVFB 2>/dev/null; pkill -x Xwayland 2>/dev/null' EXIT
 fail=0; ok() { echo "ok   $1"; }; bad() { echo "FAIL $1"; fail=1; }
 event() { curl -s -X POST "localhost:47821/event" -d "{\"session_id\":\"$1\",\"cwd\":\"/w/$1\",\"hook_event_name\":\"$2\"}"; }
 flip() { curl -s localhost:47821/api/state | python3 -c "import sys,json; f=json.load(sys.stdin)['flip']; print(f['x'], f['y'])"; }
@@ -27,6 +43,20 @@ start() {  # (the app is killed and restarted) # start RIGHT BOTTOM: pet's windo
 start 1900 1060
 empty=$(under 1710 870); pet=$(under 1836 1010)  # empty first: hovering the pet opens the panel
 [ "$pet" != "$empty" ] && ok "empty corner of the window is click-through" || bad "empty corner still takes the mouse (window $empty)"
+
+# 1b. GNOME on Wayland: the app chose XWayland by itself, shows on every workspace, and stays above a raised window.
+if [ "${E2E_WAYLAND:-}" = 1 ]; then
+  pet=$(xdotool search --onlyvisible --name agentchi | tail -1)
+  st=$(xprop -id "$pet" _NET_WM_STATE)
+  case "$st" in *ABOVE*) ok "window is above (XWayland)";; *) bad "no _NET_WM_STATE_ABOVE: $st";; esac
+  case "$st" in *STICKY*) ok "window is on all workspaces";; *) bad "not sticky: $st";; esac
+  case "$st" in *SKIP_TASKBAR*) ok "window is out of the taskbar";; *) bad "taskbar not skipped: $st";; esac
+  xterm -geometry 80x30+1500+700 -e sleep 30 >/dev/null 2>&1 & XT=$!
+  sleep 2; xw=$(xdotool search --class xterm | head -1); xdotool windowactivate "$xw" 2>/dev/null; xdotool windowraise "$xw"; sleep 0.7
+  top=$(xprop -root _NET_CLIENT_LIST_STACKING | sed 's/.*, //')
+  [ "$((top))" = "$((pet))" ] && ok "pet stays above a raised, focused window" || bad "top of stack is $top, pet is $pet"
+  kill $XT 2>/dev/null
+fi
 
 # 2. Flip: pet in the top-left corner, open the panel by hovering the pet.
 start 128 144

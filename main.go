@@ -27,6 +27,7 @@ import (
 	"github.com/three-ball/agentchi/internal/notify"
 	"github.com/three-ball/agentchi/internal/perm"
 	"github.com/three-ball/agentchi/internal/server"
+	"github.com/three-ball/agentchi/internal/session"
 	"github.com/three-ball/agentchi/internal/state"
 	"github.com/three-ball/agentchi/internal/tunnel"
 )
@@ -71,6 +72,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: agentchi                 start the app\n       agentchi hooks ...       manage Claude Code hooks (see `agentchi hooks`)\n       agentchi hosts ...       manage SSH hosts (see `agentchi hosts`)")
 		os.Exit(code)
 	}
+	sess := chooseBackend()
 	store := state.NewStore()
 
 	// Choices made in the menu: language (default: AGENTCHI_LANG / LANG) and pet size.
@@ -350,6 +352,10 @@ func main() {
 	})
 
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		if sess.Wayland {
+			// GNOME: show on every workspace, stay above, stay out of Alt+Tab.
+			application.InvokeSync(func() { setDockHints(win.NativeWindow()) })
+		}
 		restoring.Lock()
 		// Some window managers ignore the initial size of a frameless window.
 		win.SetSize(petW, petH)
@@ -404,6 +410,26 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+// chooseBackend picks the GDK backend before GTK starts. On a Wayland session it asks for XWayland, where the dock can
+// stay on top and remember its position (see internal/session). AGENTCHI_BACKEND=x11|wayland|auto overrides.
+func chooseBackend() session.Info {
+	info := session.Detect(session.Env{
+		SessionType:    os.Getenv("XDG_SESSION_TYPE"),
+		WaylandDisplay: os.Getenv("WAYLAND_DISPLAY"),
+		Display:        os.Getenv("DISPLAY"),
+		GdkBackend:     os.Getenv("GDK_BACKEND"),
+		Override:       os.Getenv("AGENTCHI_BACKEND"),
+		Desktop:        os.Getenv("XDG_CURRENT_DESKTOP"),
+	})
+	if info.Backend != "" {
+		os.Setenv("GDK_BACKEND", info.Backend)
+	}
+	if info.Note != "" {
+		log.Printf("agentchi: %s", info.Note)
+	}
+	return info
 }
 
 func workAreas(app *application.App) []config.Area {

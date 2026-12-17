@@ -15,7 +15,7 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - The dock tells you to run `agentchi hooks install` again when a hook is missing, here or on an SSH server
 - Click a session to peek at the agent's last message
 - Reads Claude Code hooks (Codex later)
-- Linux first (Linux Mint / Ubuntu X11). Go + [Wails v3](https://v3.wails.io)
+- Linux first (Linux Mint / Ubuntu on X11, and GNOME on Wayland through XWayland). Go + [Wails v3](https://v3.wails.io)
 
 > Status: early. Pet window, session panel, toasts, desktop notifications and hook intake work.
 > Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)). Allow/Deny from the dock works for local and remote sessions (see [Allow / Deny](#allow--deny-from-the-dock)).
@@ -54,7 +54,7 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 
 ## Install
 
-Download the `.deb` from the [Releases](https://github.com/three-ball/agentchi/releases) page (Ubuntu 24.04 / Linux Mint 22, amd64, X11):
+Download the `.deb` from the [Releases](https://github.com/three-ball/agentchi/releases) page (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)):
 
 ```bash
 sudo apt install ./agentchi_*_amd64.deb
@@ -116,6 +116,15 @@ If a hook is missing (an older install), the session list shows an orange hint w
 
 ![Hint to run agentchi hooks install](docs/images/hooks-hint.png)
 
+## GNOME on Wayland
+
+GNOME on Wayland (the Ubuntu default) does not let an ordinary app keep its window on top, place it at a screen position or read where it is. Those only work for X11 windows, so on a Wayland session Agentchi starts GTK with its X11 backend and runs through **XWayland**, which GNOME ships by default. You do not have to do anything: it reads `XDG_SESSION_TYPE` / `WAYLAND_DISPLAY`, sets `GDK_BACKEND=x11` before GTK starts and logs one line saying so. On GNOME the window also shows on every workspace and stays out of Alt+Tab.
+
+- `AGENTCHI_BACKEND=x11|wayland|auto` forces a choice (`wayland` runs natively, but then the window cannot stay on top or remember its place). A `GDK_BACKEND` you set yourself is left alone.
+- If `DISPLAY` is empty (no XWayland), the app runs natively and says so in the log; the pet then behaves like any normal window.
+- The tray icon needs the AppIndicator extension. Ubuntu enables it by default; on stock GNOME install "AppIndicator and KStatusNotifierItem Support".
+- Checked on mutter 46 (Ubuntu 24.04's compositor), headless, with `E2E_WAYLAND=1 scripts/e2e-x11.sh`: stays above a raised window, flips, click-through, Allow/Deny. Not checked on a real GNOME session: dragging with a real mouse, the tray icon, several monitors with different scales, and NVIDIA drivers.
+
 ## Remote servers over SSH
 
 Run Claude Code on a server and still see it in the pet. Agentchi owns an SSH reverse tunnel, so the server's hooks reach the app on your desktop.
@@ -137,7 +146,7 @@ bin/agentchi hosts list | add HOST | remove HOST   # tunnels without touching ho
 
 If port 47821 is busy on the server, set `{"ssh": "my-server", "remote_port": 47900}` in `hosts.json`, then run `hooks uninstall --ssh` and `hooks install --ssh` again. To check the tunnel, run on the server: `curl -s -X POST 127.0.0.1:47821/event -d '{}'` should answer with HTTP 204. Run only one Agentchi at a time, otherwise the second one cannot take the server port.
 
-Environment: `AGENTCHI_ADDR` (listen address), `AGENTCHI_LANG=vi|en` (UI language, defaults to `LANG`), `AGENTCHI_NOTIFY=0` (turn off desktop notifications), `AGENTCHI_TRAY=0` (no tray icon). Language and Mochi size are picked in the settings (button on the session panel, left click on the tray icon, or the tray menu) and saved in `~/.config/agentchi/settings.json`; a saved language wins over `AGENTCHI_LANG` / `LANG`.
+Environment: `AGENTCHI_ADDR` (listen address), `AGENTCHI_LANG=vi|en` (UI language, defaults to `LANG`), `AGENTCHI_NOTIFY=0` (turn off desktop notifications), `AGENTCHI_TRAY=0` (no tray icon), `AGENTCHI_BACKEND=x11|wayland|auto` (see [GNOME on Wayland](#gnome-on-wayland)). Language and Mochi size are picked in the settings (button on the session panel, left click on the tray icon, or the tray menu) and saved in `~/.config/agentchi/settings.json`; a saved language wins over `AGENTCHI_LANG` / `LANG`.
 
 ## How it works
 
