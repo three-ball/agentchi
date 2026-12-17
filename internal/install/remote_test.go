@@ -39,7 +39,7 @@ func TestRemoteMatchesGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := py(t, "install", "127.0.0.1:47821", b)
-	if len(r.Events) != 6 {
+	if len(r.Events) != len(Events) {
 		t.Fatalf("events %v", r.Events)
 	}
 	ja, jb := map[string]any{}, map[string]any{}
@@ -53,7 +53,7 @@ func TestRemoteMatchesGo(t *testing.T) {
 	if again := py(t, "install", "127.0.0.1:47821", b); len(again.Events) != 0 {
 		t.Fatalf("not idempotent: %v", again.Events)
 	}
-	if st := py(t, "status", "x", b); len(st.Events) != 6 {
+	if st := py(t, "status", "x", b); len(st.Events) != len(Events) {
 		t.Fatalf("status %v", st.Events)
 	}
 	if _, err := os.Stat(b + ".agentchi.bak"); err != nil {

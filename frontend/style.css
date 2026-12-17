@@ -86,4 +86,28 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .grp { display: flex; gap: 6px; }
 .grp .ctl { flex: 1; height: 44px; }
 
+/* Permission card (Allow / Deny from the dock): same 9-slice frame as the panel, always visible while a request waits. */
+.pm { border-image-source: url(assets/ui/panel_9slice.png); }
+.pm .hd { color: #FFA94D; }
+.pm-body { padding: 0 10px 10px; }
+.pm-who { display: flex; justify-content: space-between; gap: 8px; }
+.pm-who small { max-width: 170px; }
+.pm-tool { color: #FFA94D; margin-top: 2px; }
+#pm-cmd { margin: 6px 0 8px; padding: 6px 8px; font: inherit; font-size: 13px; line-height: 18px; background: #0D0D12; border: 2px solid #2A2A35;
+  max-height: 62px; overflow: hidden; white-space: pre-wrap; word-break: break-all; user-select: text; }
+.pm-btns { display: flex; gap: 8px; }
+.pm-btns .ctl { flex: 1; height: 36px; }
+.pm .ctl.ok { border-color: #43D18B; } .pm .ctl.no { border-color: #FF7A7A; }
+.pm .ctl.ok:hover, .pm .ctl.no:hover { color: #000; }
+.pm .ctl.ok:hover { background: #43D18B; } .pm .ctl.no:hover { background: #FF7A7A; }
+.pm-sug { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.pm-sug .ctl { height: 30px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-sug:empty { display: none; }
+
+/* Peek: the agent's last message under an expanded session row. */
+.rw.pk-able { cursor: pointer; }
+.pk { margin: 0 10px 8px; padding: 6px 8px; background: #0D0D12; border: 2px solid #2A2A35; font-size: 13px; line-height: 18px;
+  max-height: 126px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; user-select: text; }
+.pk small { display: block; margin-bottom: 4px; }
+
 @media (prefers-reduced-motion: reduce) { .sp, .bd { animation: none !important; } }

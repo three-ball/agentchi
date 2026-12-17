@@ -17,6 +17,17 @@ type payload struct {
 	HookEventName    string `json:"hook_event_name"`
 	Message          string `json:"message"`
 	NotificationType string `json:"notification_type"`
+	LastMessage      string `json:"last_assistant_message"`
+}
+
+// maxLast caps the stored last message (runes); the panel shows a scrollable excerpt.
+const maxLast = 2000
+
+func clip(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n-1]) + "…"
+	}
+	return s
 }
 
 // ParseClaude reads one Claude Code hook payload. host is the machine the
@@ -34,6 +45,8 @@ func ParseClaude(r io.Reader, host string) (state.Event, error) {
 		Host:      host,
 		CWD:       p.CWD,
 		Message:   p.Message,
+		Hook:      p.HookEventName,
+		Last:      clip(p.LastMessage, maxLast),
 	}
 	if p.CWD != "" {
 		e.Name = filepath.Base(p.CWD)

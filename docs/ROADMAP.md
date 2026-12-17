@@ -10,6 +10,6 @@
 - [x] Tunnel status in the panel, toast and notification when a tunnel drops or recovers
 - [x] First .deb release (nfpm-free: dpkg-deb script + GitHub release workflow)
 - [x] Tray icon with the 5 state icons
-- [ ] v1.1: Allow / Deny from the dock (PermissionRequest hook), last-message peek
+- [x] v0.3.0: Allow / Deny from the dock (PermissionRequest hook, blocking, with Claude's suggested options), last-message peek
 - [ ] v2: quick replies, Codex adapter, GNOME Wayland support
 - [x] Tunnel hardening: stop ssh on quit/signal, clear a stale remote sshd, skip duplicate hosts

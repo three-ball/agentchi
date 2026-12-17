@@ -40,3 +40,15 @@ func TestParseClaudeErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestParseLastMessage(t *testing.T) {
+	e, err := ParseClaude(strings.NewReader(`{"session_id":"s","hook_event_name":"Stop","last_assistant_message":"All tests pass."}`), "h")
+	if err != nil || e.Last != "All tests pass." || e.Hook != "Stop" {
+		t.Fatalf("got %+v err=%v", e, err)
+	}
+	long := strings.Repeat("é", 5000)
+	e, _ = ParseClaude(strings.NewReader(`{"session_id":"s","hook_event_name":"Stop","last_assistant_message":"`+long+`"}`), "h")
+	if n := len([]rune(e.Last)); n != maxLast {
+		t.Fatalf("clipped to %d runes, want %d", n, maxLast)
+	}
+}

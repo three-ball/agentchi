@@ -25,6 +25,7 @@ import (
 	"github.com/three-ball/agentchi/internal/config"
 	"github.com/three-ball/agentchi/internal/install"
 	"github.com/three-ball/agentchi/internal/notify"
+	"github.com/three-ball/agentchi/internal/perm"
 	"github.com/three-ball/agentchi/internal/server"
 	"github.com/three-ball/agentchi/internal/state"
 	"github.com/three-ball/agentchi/internal/tunnel"
@@ -108,6 +109,8 @@ func main() {
 			_ = notify.NotifySend(title, body)
 		}
 	}
+	// Pending Allow/Deny requests from the PermissionRequest hook; answered from the dock (server.UIHandler).
+	broker := perm.New()
 	// The window does not exist yet; the API calls the real window operations once they are set.
 	api := server.Handler(store, curLang(), &server.WindowOps{
 		Settings: func() (string, config.Settings) { return curLang(), getSettings() },
@@ -147,7 +150,7 @@ func main() {
 			}
 			return fn(r)
 		},
-	}, tm.Statuses)
+	}, tm.Statuses, server.WithPermissions(broker, 0))
 
 	addr := os.Getenv("AGENTCHI_ADDR")
 	if addr == "" {
@@ -193,6 +196,7 @@ func main() {
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/api/", api)
+	mux.Handle("/ui/", server.UIHandler(broker)) // not on the hook port: remote machines reach that one through the tunnels
 	mux.Handle("/", http.FileServer(http.FS(sub)))
 
 	app := application.New(application.Options{

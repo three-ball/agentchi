@@ -34,7 +34,8 @@ The `|| true` keeps Claude Code working when Agentchi is not running.
 |---|---|
 | SessionStart | idle |
 | UserPromptSubmit, PostToolUse | working (PostToolUse flips back after you approve a prompt) |
-| Notification, PermissionRequest | need |
+| Notification | need |
+| PermissionRequest | need, and the dock can answer it (see below) |
 | Stop | done |
 | StopFailure | error |
 | SessionEnd | session removed |
@@ -53,3 +54,27 @@ and reconnects with backoff when the link drops. It uses your normal `ssh`, so `
 the server's hostname. Manage hosts with `agentchi hosts list|add|remove`; remove the hooks with
 `agentchi hooks uninstall --ssh my-server`. Set `"remote_port"` in a host entry if 47821 is taken on the server.
 Restart Claude sessions already running on the server: hooks load at session start.
+
+## Allow / Deny (PermissionRequest)
+
+`agentchi hooks install` adds a blocking `PermissionRequest` hook next to the others. By hand:
+
+```json
+"PermissionRequest": [{ "hooks": [{ "type": "command", "timeout": 130,
+  "command": "curl -s -m 125 -X POST \"http://127.0.0.1:47821/permission?host=$(hostname)\" --data-binary @- 2>/dev/null || true" }] }]
+```
+
+Claude Code sends the request (tool name, tool input, `permission_suggestions`) on stdin. Agentchi shows a card and
+answers with the JSON Claude Code expects on stdout:
+
+```json
+{"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}}
+{"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "deny", "message": "Denied from Agentchi", "interrupt": false}}}
+```
+
+Picking a suggestion allows the request and sends that suggestion back unchanged as `updatedPermissions`.
+No answer is an empty stdout (HTTP 204): Claude Code then asks in the terminal. That happens when Agentchi is not running,
+nobody answers within 110 seconds (the hook timeout is 130), the SSH tunnel is down, or the session moves on
+(`Stop`, `UserPromptSubmit`, `SessionEnd`, `SessionStart`) while the card waits.
+
+The last message of a session (the panel's peek) comes from `last_assistant_message` in the `Stop` payload.

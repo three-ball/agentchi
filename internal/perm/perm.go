@@ -1,0 +1,175 @@
+// Package perm holds the permission requests that Claude Code's PermissionRequest
+// hook is waiting on, until the user answers them in the dock.
+package perm
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Suggestion is one of the "always allow ..." style options Claude Code offers with a request
+// (permission_suggestions). Raw is sent back untouched as updatedPermissions when the user picks it.
+type Suggestion struct {
+	Type     string          `json:"type"`
+	Text     string          `json:"text"`
+	Behavior string          `json:"behavior,omitempty"`
+	Raw      json.RawMessage `json:"-"`
+}
+
+// Request is one pending permission prompt.
+type Request struct {
+	ID          string       `json:"id"`
+	Host        string       `json:"host"`
+	SessionID   string       `json:"session"`
+	Name        string       `json:"name"`
+	Tool        string       `json:"tool"`
+	Summary     string       `json:"summary"`
+	Detail      string       `json:"detail"`
+	Suggestions []Suggestion `json:"suggest"`
+	Since       time.Time    `json:"since"`
+}
+
+// Decision is the user's answer.
+type Decision struct {
+	Allow      bool
+	Suggestion *Suggestion // set when the user picked one of the suggestions (always an allow)
+}
+
+// Outcome says how Wait ended.
+type Outcome int
+
+const (
+	Decided   Outcome = iota // the user answered
+	TimedOut                 // nobody answered in time: let Claude Code ask in the terminal
+	Cancelled                // the hook went away or the session moved on: the terminal answered
+)
+
+// ErrUnknown means the request is gone already (answered elsewhere, timed out or cancelled).
+var ErrUnknown = errors.New("no such pending request")
+
+type entry struct {
+	req Request
+	ch  chan Decision
+	off chan struct{} // closed on cancel
+}
+
+// Broker tracks pending requests. The zero value is not usable; call New.
+type Broker struct {
+	mu   sync.Mutex
+	seq  int
+	pend map[string]*entry
+	now  func() time.Time
+}
+
+// New returns an empty broker.
+func New() *Broker { return &Broker{pend: map[string]*entry{}, now: time.Now} }
+
+// Wait registers r and blocks until the user decides, timeout passes or done is closed.
+func (b *Broker) Wait(r Request, timeout time.Duration, done <-chan struct{}) (Decision, Outcome) {
+	b.mu.Lock()
+	b.seq++
+	r.ID = fmt.Sprintf("p%d", b.seq)
+	r.Since = b.now()
+	e := &entry{req: r, ch: make(chan Decision, 1), off: make(chan struct{})}
+	b.pend[r.ID] = e
+	b.mu.Unlock()
+	defer func() { b.mu.Lock(); delete(b.pend, r.ID); b.mu.Unlock() }()
+
+	t := time.NewTimer(timeout)
+	defer t.Stop()
+	select {
+	case d := <-e.ch:
+		return d, Decided
+	case <-t.C:
+		return Decision{}, TimedOut
+	case <-e.off:
+		return Decision{}, Cancelled
+	case <-done:
+		return Decision{}, Cancelled
+	}
+}
+
+// Decide answers request id with choice: "allow", "deny" or "s<N>" (the N-th suggestion).
+func (b *Broker) Decide(id, choice string) error {
+	b.mu.Lock()
+	e := b.pend[id]
+	b.mu.Unlock()
+	if e == nil {
+		return ErrUnknown
+	}
+	var d Decision
+	switch {
+	case choice == "allow":
+		d.Allow = true
+	case choice == "deny":
+	case strings.HasPrefix(choice, "s"):
+		var n int
+		if _, err := fmt.Sscanf(choice[1:], "%d", &n); err != nil || n < 0 || n >= len(e.req.Suggestions) {
+			return errors.New("unknown suggestion")
+		}
+		s := e.req.Suggestions[n]
+		d = Decision{Allow: true, Suggestion: &s}
+	default:
+		return errors.New("unknown choice")
+	}
+	select {
+	case e.ch <- d:
+		return nil
+	default:
+		return ErrUnknown // already answered
+	}
+}
+
+// List returns the pending requests, oldest first.
+func (b *Broker) List() []Request {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out := make([]Request, 0, len(b.pend))
+	for _, e := range b.pend {
+		out = append(out, e.req)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].Since.Before(out[j].Since) || (out[i].Since.Equal(out[j].Since) && out[i].ID < out[j].ID)
+	})
+	return out
+}
+
+// CancelSession drops every pending request of a session (the terminal answered, or the session ended).
+func (b *Broker) CancelSession(host, sessionID string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, e := range b.pend {
+		if e.req.Host == host && e.req.SessionID == sessionID {
+			select {
+			case <-e.off:
+			default:
+				close(e.off)
+			}
+		}
+	}
+}
+
+// Output is the JSON a PermissionRequest hook prints for Claude Code.
+func Output(d Decision) []byte {
+	dec := map[string]any{}
+	if d.Allow {
+		dec["behavior"] = "allow"
+		if d.Suggestion != nil && len(d.Suggestion.Raw) > 0 {
+			dec["updatedPermissions"] = []json.RawMessage{d.Suggestion.Raw}
+		}
+	} else {
+		dec["behavior"] = "deny"
+		dec["message"] = "Denied from Agentchi"
+		dec["interrupt"] = false
+	}
+	b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{
+		"hookEventName": "PermissionRequest",
+		"decision":      dec,
+	}})
+	return b
+}

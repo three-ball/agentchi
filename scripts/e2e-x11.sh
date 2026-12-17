@@ -1,7 +1,8 @@
 #!/bin/bash
 # End-to-end check on a throwaway X server (needs Xvfb, openbox, xdotool, curl, xcompmgr; build tag gtk3).
 #   scripts/e2e-x11.sh            builds the app and runs the checks
-# Checks: click-through on the empty part of the window, and the panel flipping down/right at a screen edge.
+# Checks: click-through on the empty part of the window, the panel flipping down/right at a screen edge,
+# and an Allow/Deny round trip (PermissionRequest hook blocks, a click on the card answers it).
 set -u
 cd "$(dirname "$0")/.."
 go build -tags gtk3 -o /tmp/agentchi-e2e . || exit 1
@@ -15,7 +16,7 @@ event() { curl -s -X POST "localhost:47821/event" -d "{\"session_id\":\"$1\",\"c
 flip() { curl -s localhost:47821/api/state | python3 -c "import sys,json; f=json.load(sys.stdin)['flip']; print(f['x'], f['y'])"; }
 under() { xdotool mousemove "$1" "$2"; sleep 0.3; xdotool getmouselocation --shell | sed -n 's/^WINDOW=//p'; }
 
-start() { # start RIGHT BOTTOM: pet's window corner
+start() {  # (the app is killed and restarted) # start RIGHT BOTTOM: pet's window corner
   [ -n "$APP" ] && kill $APP 2>/dev/null; sleep 0.5; mkdir -p "$HOME/.config/agentchi"
   echo "{\"right\":$1,\"bottom\":$2}" > "$HOME/.config/agentchi/window.json"
   AGENTCHI_NOTIFY=0 AGENTCHI_TRAY=0 /tmp/agentchi-e2e >/dev/null 2>&1 & APP=$!
@@ -38,4 +39,29 @@ start 1000 800
 event a UserPromptSubmit; sleep 1
 xdotool mousemove 936 760; sleep 1.5
 [ "$(flip)" = "False False" ] && ok "panel opens up and left in the middle of the screen" || bad "flip is '$(flip)', want 'False False'"
+
+# 4. Permission card: the hook command blocks until the Allow button is clicked, and prints Claude Code's answer.
+start 1000 800
+PAY='{"session_id":"p1","cwd":"/w/shop","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"npm test"},"permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"npm test:*"}],"behavior":"allow","destination":"localSettings"},{"type":"setMode","mode":"acceptEdits","destination":"session"}]}'
+HOOK='curl -s -m 125 -X POST "http://127.0.0.1:47821/permission?host=e2e" --data-binary @- 2>/dev/null || true'
+card_click() { # card_click Y_FROM_WINDOW_BOTTOM X_FROM_WINDOW_LEFT: click a card button (layout is anchored bottom-right)
+  eval "$(xdotool search --onlyvisible --name agentchi | tail -1 | xargs xdotool getwindowgeometry --shell)"
+  xdotool mousemove $((X + $2)) $((Y + HEIGHT - $1)); sleep 0.4; xdotool click 1; sleep 1
+}
+echo "$PAY" | bash -c "$HOOK" > "$HOME/allow.out" & H=$!
+sleep 2; xdotool mousemove 1 1
+card_click 221 117   # Allow
+wait $H
+grep -q '"behavior":"allow"' "$HOME/allow.out" && ok "Allow button answers the blocked hook" || bad "no allow answer: $(cat $HOME/allow.out)"
+echo "$PAY" | bash -c "$HOOK" > "$HOME/deny.out" & H=$!
+sleep 2; xdotool mousemove 1 1
+card_click 221 300   # Deny
+wait $H
+grep -q '"behavior":"deny"' "$HOME/deny.out" && ok "Deny button answers the blocked hook" || bad "no deny answer: $(cat $HOME/deny.out)"
+echo "$PAY" | bash -c "$HOOK" > "$HOME/sug.out" & H=$!
+sleep 2; xdotool mousemove 1 1
+card_click 181 200   # first suggestion ("Always allow ...")
+wait $H
+grep -q '"updatedPermissions"' "$HOME/sug.out" && ok "a suggested option is passed back as updatedPermissions" || bad "no updatedPermissions: $(cat $HOME/sug.out)"
+[ "$(curl -s -o /dev/null -w %{http_code} localhost:47821/ui/permissions)" = 404 ] && ok "answers are not reachable on the hook port" || bad "/ui/permissions is served on the hook port"
 exit $fail

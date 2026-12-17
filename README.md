@@ -9,11 +9,13 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - Tray icon that follows the state (Needs you / Error / Working / Done / Idle): left click shows or hides the pet, the menu has a summary, the SSH tunnel status and Quit
 - Near a screen edge the session list and toasts open the other way, so they stay on the pet's monitor; the empty part of the window lets clicks through
 - Hover or click the pet for the session list; toast + desktop notification when a session needs you, finishes or fails
+- **Allow / Deny from the dock**: when Claude Code asks for permission, the dock shows the tool and command with Allow, Deny and the options Claude suggests (such as "Always allow ..."). Answer in the terminal instead and the card disappears
+- Click a session to peek at the agent's last message
 - Reads Claude Code hooks (Codex later)
 - Linux first (Linux Mint / Ubuntu X11). Go + [Wails v3](https://v3.wails.io)
 
 > Status: early. Pet window, session panel, toasts, desktop notifications and hook intake work.
-> Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)). Allow/Deny is on the [roadmap](docs/ROADMAP.md).
+> Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)). Allow/Deny from the dock works for local and remote sessions (see [Allow / Deny](#allow--deny-from-the-dock)).
 
 ## Screenshots
 
@@ -24,6 +26,14 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 **Hover or click the pet for the session list**, including the SSH tunnels to your remote servers (Up / Connecting / Down).
 
 ![Session panel with four sessions and two SSH tunnels](docs/images/panel.png)
+
+**Allow / Deny** appears when Claude Code asks for permission. It shows the tool and the command, plus any options Claude suggests.
+
+![Permission card with Allow, Deny and Always allow](docs/images/permission.png)
+
+**Click a session** to peek at the agent's last message (click again to close).
+
+![Session panel with the last message of a session open](docs/images/peek.png)
 
 **A toast pops up** when a session needs you, finishes or fails (a desktop notification goes out too).
 
@@ -72,12 +82,22 @@ To connect real Claude Code sessions see [docs/claude-hooks.md](docs/claude-hook
 ## Local Claude Code
 
 ```bash
-bin/agentchi hooks install      # adds 6 hooks to ~/.claude/settings.json (backup kept, safe to repeat)
+bin/agentchi hooks install      # adds 7 hooks to ~/.claude/settings.json (backup kept, safe to repeat)
 bin/agentchi hooks status
 bin/agentchi hooks uninstall
 ```
 
 Restart Claude sessions that were already open: hooks load when a session starts.
+
+## Allow / Deny from the dock
+
+`hooks install` also adds a `PermissionRequest` hook. While Claude Code waits for you, that hook waits for the dock:
+
+- **Allow** and **Deny** answer the request. Extra buttons appear when Claude Code offers options, for example "Always allow Bash(npm test:*)" or "Switch mode to acceptEdits"; picking one allows this request and applies that option.
+- If you do not answer within about 110 seconds, or Agentchi is not running, or the tunnel to a remote server is down, the hook prints nothing and Claude Code shows its normal prompt in the terminal. Answering in the terminal first also removes the card.
+- Several requests queue up (1/2, ...). Only the dock itself can answer: the endpoint is not on the hook port, so other users of a remote server cannot approve anything through the tunnel.
+
+Run `agentchi hooks install` (and `--ssh HOST` for servers) again after updating from 0.2; it only adds what is missing. Restart Claude sessions that were already open.
 
 ## Remote servers over SSH
 
@@ -110,6 +130,10 @@ Claude Code hook --POST /event--> 127.0.0.1:47821 --> state.Store --> /api/state
 
 The pet always shows the most urgent session: need > error > working > done > sleep.
 
+```
+PermissionRequest hook --POST /permission (blocks)--> dock card --Allow/Deny--> JSON on the hook's stdout --> Claude Code
+```
+
 ## Layout
 
 | Path | What |
@@ -117,7 +141,8 @@ The pet always shows the most urgent session: need > error > working > done > sl
 | `main.go` | Wails window and local servers |
 | `internal/state` | session store and priority |
 | `internal/hook` | Claude Code hook payload to event |
-| `internal/server` | `/event`, `/api/state`, `/api/window` |
+| `internal/server` | `/event`, `/permission`, `/api/state`, `/api/window` |
+| `internal/perm` | pending Allow/Deny requests and the hook's answer |
 | `internal/notify` | desktop notifications via `notify-send` |
 | `internal/config` | saved window position, remote host list |
 | `internal/tunnel` | supervised SSH reverse tunnels |

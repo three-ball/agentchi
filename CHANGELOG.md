@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Allow / Deny from the dock: `agentchi hooks install` (also `--ssh HOST`) adds a blocking `PermissionRequest` hook. While Claude Code waits for permission, a card shows the tool and command with **Allow**, **Deny** and the options Claude Code suggests ("Always allow ...", "Switch mode to ..."); a suggestion is returned to Claude Code as `updatedPermissions`. Requests queue (1/2, ...)
+- No answer in about 110 s, Agentchi not running, tunnel down, or an answer given in the terminal first: the hook prints nothing and Claude Code asks in the terminal as before; the card goes away when the session moves on
+- Answers cannot come through the SSH tunnel: `/ui/permissions` is served only to the dock's own window, not on the hook port
+- Peek: click a session in the panel to see the agent's last message (from the `Stop` hook's `last_assistant_message`)
+- The session list is no longer rebuilt on every refresh, so clicks are not lost and the peek keeps its scroll position
+- `scripts/e2e-x11.sh` also clicks Allow, Deny and a suggestion on a real card
+- Run `agentchi hooks install` again after updating (and with `--ssh HOST` for servers); it adds only the new hook
+
 ## 0.2.0
 
 - Settings: language (Tiếng Việt / English) and Mochi size (2x, 3x, 4x) are picked from a Settings button on the session panel, by a left click on the tray icon, or from the tray menu; saved in ~/.config/agentchi/settings.json. The language also applies to notifications and the tray

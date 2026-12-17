@@ -3,12 +3,26 @@
 import json, os, sys
 
 MARKER = "# agentchi"
-EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "Stop", "SessionEnd"]
+EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "PermissionRequest", "Stop", "SessionEnd"]
+PERMISSION_TIMEOUT = 130  # seconds; must outlast the server wait (110 s) and the curl limit (125 s)
 
 
 def command(addr):
     return ('curl -s -m 2 -X POST "http://%s/event?host=$(hostname)" --data-binary @- '
             '>/dev/null 2>&1 || true %s' % (addr, MARKER))
+
+
+def permission_command(addr):
+    return ('curl -s -m 125 -X POST "http://%s/permission?host=$(hostname)" --data-binary @- '
+            '2>/dev/null || true %s' % (addr, MARKER))
+
+
+def hook_entry(ev, addr):
+    h = {"type": "command", "command": command(addr)}
+    if ev == "PermissionRequest":
+        h["command"] = permission_command(addr)
+        h["timeout"] = PERMISSION_TIMEOUT
+    return {"hooks": [h]}
 
 
 def load(path):
@@ -68,7 +82,7 @@ def install(path, addr):
             sys.exit("hooks.%s is not a list" % ev)
         if any(ours(e) for e in lst):
             continue
-        lst.append({"hooks": [{"type": "command", "command": command(addr)}]})
+        lst.append(hook_entry(ev, addr))
         hooks[ev] = lst
         added.append(ev)
     if added:

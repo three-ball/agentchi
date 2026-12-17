@@ -16,12 +16,33 @@ import (
 const Marker = "# agentchi"
 
 // Events are the Claude Code hook events Agentchi listens to.
-var Events = []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "Stop", "SessionEnd"}
+var Events = []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "PermissionRequest", "Stop", "SessionEnd"}
+
+// PermissionTimeout is the hook timeout (seconds) written for PermissionRequest. That hook blocks while the dock waits
+// for an answer, so it must outlast server.DefaultPermTimeout (110 s) and the curl limit below (125 s).
+const PermissionTimeout = 130
 
 // Command returns the shell command a hook runs. It never fails, so Claude
 // Code keeps working when Agentchi is not running.
 func Command(addr string) string {
 	return fmt.Sprintf(`curl -s -m 2 -X POST "http://%s/event?host=$(hostname)" --data-binary @- >/dev/null 2>&1 || true %s`, addr, Marker)
+}
+
+// PermissionCommand returns the command for the PermissionRequest hook. It prints the dock's decision (JSON for
+// Claude Code) and prints nothing when the dock is not running, unanswered or unreachable, so Claude Code then asks in
+// its own prompt as before.
+func PermissionCommand(addr string) string {
+	return fmt.Sprintf(`curl -s -m 125 -X POST "http://%s/permission?host=$(hostname)" --data-binary @- 2>/dev/null || true %s`, addr, Marker)
+}
+
+// hookEntry is the settings.json entry Agentchi adds for event ev.
+func hookEntry(ev, addr string) map[string]any {
+	h := map[string]any{"type": "command", "command": Command(addr)}
+	if ev == "PermissionRequest" {
+		h["command"] = PermissionCommand(addr)
+		h["timeout"] = PermissionTimeout
+	}
+	return map[string]any{"hooks": []any{h}}
 }
 
 // DefaultSettingsPath is ~/.claude/settings.json.
@@ -119,9 +140,7 @@ func Install(path, addr string) (added []string, err error) {
 		if has {
 			continue
 		}
-		list = append(list, map[string]any{
-			"hooks": []any{map[string]any{"type": "command", "command": Command(addr)}},
-		})
+		list = append(list, hookEntry(ev, addr))
 		hooks[ev] = list
 		added = append(added, ev)
 	}

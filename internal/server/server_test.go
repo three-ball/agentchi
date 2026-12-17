@@ -6,8 +6,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/three-ball/agentchi/internal/config"
+	"github.com/three-ball/agentchi/internal/perm"
 	"github.com/three-ball/agentchi/internal/state"
 )
 
@@ -131,5 +133,115 @@ func TestSettings(t *testing.T) {
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil || st.Lang != "vi" || st.Scale != 4 {
 		t.Fatalf("state: %+v (%v)", st, err)
+	}
+}
+
+const permBody = `{"session_id":"s1","cwd":"/w/api","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"rm -rf build"},"permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"rm -rf build"}],"behavior":"allow","destination":"localSettings"}]}`
+
+// postPermission sends a permission request in the background and returns a channel with the recorded response.
+func postPermission(h http.Handler, body string) <-chan *httptest.ResponseRecorder {
+	out := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/permission?host=vps", strings.NewReader(body)))
+		out <- rec
+	}()
+	return out
+}
+
+func waitPending(t *testing.T, b *perm.Broker) perm.Request {
+	t.Helper()
+	for i := 0; i < 400; i++ {
+		if l := b.List(); len(l) > 0 {
+			return l[0]
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("request never became pending")
+	return perm.Request{}
+}
+
+func TestPermissionAllowFlow(t *testing.T) {
+	store, b := state.NewStore(), perm.New()
+	h := Handler(store, "en", nil, nil, WithPermissions(b, 5*time.Second))
+	ui := UIHandler(b)
+	res := postPermission(h, permBody)
+	req := waitPending(t, b)
+	if req.Tool != "Bash" || req.Summary != "rm -rf build" || req.Host != "vps" || len(req.Suggestions) != 1 {
+		t.Fatalf("pending %+v", req)
+	}
+	if snap := store.Snapshot(); snap.Top != "need" {
+		t.Fatalf("pet should ask for you while waiting, got %q", snap.Top)
+	}
+	rec := httptest.NewRecorder()
+	ui.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/permissions", nil))
+	if !strings.Contains(rec.Body.String(), `"tool":"Bash"`) {
+		t.Fatalf("list: %s", rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	ui.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/ui/permissions/decide", strings.NewReader(`{"ID":"`+req.ID+`","Choice":"s0"}`)))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("decide = %d %s", rec.Code, rec.Body.String())
+	}
+	got := <-res
+	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), `"behavior":"allow"`) || !strings.Contains(got.Body.String(), `"updatedPermissions"`) {
+		t.Fatalf("hook answer %d %s", got.Code, got.Body.String())
+	}
+	if snap := store.Snapshot(); snap.Top != "working" {
+		t.Fatalf("after the answer the session works again, got %q", snap.Top)
+	}
+	rec = httptest.NewRecorder()
+	ui.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/ui/permissions/decide", strings.NewReader(`{"ID":"`+req.ID+`","Choice":"deny"}`)))
+	if rec.Code != http.StatusGone {
+		t.Fatalf("late answer = %d, want 410", rec.Code)
+	}
+}
+
+func TestPermissionDeny(t *testing.T) {
+	b := perm.New()
+	h := Handler(state.NewStore(), "en", nil, nil, WithPermissions(b, 5*time.Second))
+	res := postPermission(h, permBody)
+	if err := b.Decide(waitPending(t, b).ID, "deny"); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-res; !strings.Contains(got.Body.String(), `"behavior":"deny"`) {
+		t.Fatalf("answer %s", got.Body.String())
+	}
+}
+
+func TestPermissionFallsBack(t *testing.T) {
+	// No answer in time: 204 and no body, so Claude Code asks in the terminal.
+	h := Handler(state.NewStore(), "en", nil, nil, WithPermissions(perm.New(), 30*time.Millisecond))
+	if got := <-postPermission(h, permBody); got.Code != http.StatusNoContent || got.Body.Len() != 0 {
+		t.Fatalf("timeout: %d %q", got.Code, got.Body.String())
+	}
+	// Dock not enabled at all.
+	h = Handler(state.NewStore(), "en", nil, nil)
+	if got := <-postPermission(h, permBody); got.Code != http.StatusNoContent {
+		t.Fatalf("no broker: %d", got.Code)
+	}
+	// Bad payload.
+	h = Handler(state.NewStore(), "en", nil, nil, WithPermissions(perm.New(), time.Second))
+	if got := <-postPermission(h, `{}`); got.Code != http.StatusBadRequest {
+		t.Fatalf("bad payload: %d", got.Code)
+	}
+}
+
+func TestPermissionCancelledByTerminal(t *testing.T) {
+	b := perm.New()
+	h := Handler(state.NewStore(), "en", nil, nil, WithPermissions(b, 5*time.Second))
+	res := postPermission(h, permBody)
+	waitPending(t, b)
+	// A PostToolUse of another tool must not cancel it...
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/event?host=vps", strings.NewReader(`{"session_id":"s1","hook_event_name":"PostToolUse"}`)))
+	time.Sleep(30 * time.Millisecond)
+	if len(b.List()) != 1 {
+		t.Fatal("PostToolUse cancelled the request")
+	}
+	// ...but the session moving on (here: Stop) does.
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/event?host=vps", strings.NewReader(`{"session_id":"s1","hook_event_name":"Stop"}`)))
+	if got := <-res; got.Code != http.StatusNoContent {
+		t.Fatalf("cancelled request answered %d", got.Code)
 	}
 }

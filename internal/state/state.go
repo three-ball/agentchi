@@ -27,6 +27,7 @@ type Session struct {
 	Status  Status    `json:"status"`
 	Since   time.Time `json:"since"`
 	Message string    `json:"message,omitempty"`
+	Last    string    `json:"last,omitempty"` // the agent's last message, shown by the panel's peek
 }
 
 // Event is a normalized status change coming from an agent adapter.
@@ -37,7 +38,9 @@ type Event struct {
 	CWD       string
 	Status    Status
 	Message   string
-	End       bool // the session is gone, remove it
+	Last      string // the agent's last message (only set by the event that carries it)
+	Hook      string // the hook event name that produced this event, when known
+	End       bool   // the session is gone, remove it
 }
 
 // Snapshot is what the frontend renders.
@@ -106,6 +109,9 @@ func (s *Store) apply(e Event) (prev Status, now Session, changed bool, subs []f
 		cur.Since = s.now()
 	}
 	cur.Message = e.Message
+	if e.Last != "" {
+		cur.Last = e.Last
+	}
 	if cur.Status == "" {
 		cur.Status = Idle
 		cur.Since = s.now()

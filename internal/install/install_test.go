@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -90,5 +91,25 @@ func TestMissingFileAndBadJSON(t *testing.T) {
 	bad := write(t, `{not json`)
 	if _, err := Install(bad, addr); err == nil {
 		t.Fatal("bad JSON must be an error, not overwritten")
+	}
+}
+
+func TestPermissionHookBlocksWithLongTimeout(t *testing.T) {
+	p := write(t, `{}`)
+	if _, err := Install(p, addr); err != nil {
+		t.Fatal(err)
+	}
+	h := read(t, p)["hooks"].(map[string]any)["PermissionRequest"].([]any)[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)
+	cmd, _ := h["command"].(string)
+	if !strings.Contains(cmd, "/permission?host=") || !strings.HasSuffix(cmd, Marker) {
+		t.Fatalf("command %q", cmd)
+	}
+	if h["timeout"] != float64(PermissionTimeout) {
+		t.Fatalf("timeout %v", h["timeout"])
+	}
+	// The other hooks stay fire-and-forget with no custom timeout.
+	s := read(t, p)["hooks"].(map[string]any)["Stop"].([]any)[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)
+	if _, has := s["timeout"]; has || !strings.Contains(s["command"].(string), "/event?host=") {
+		t.Fatalf("Stop hook %v", s)
 	}
 }

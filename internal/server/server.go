@@ -5,9 +5,11 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/three-ball/agentchi/internal/config"
 	"github.com/three-ball/agentchi/internal/hook"
+	"github.com/three-ball/agentchi/internal/perm"
 	"github.com/three-ball/agentchi/internal/state"
 	"github.com/three-ball/agentchi/internal/tunnel"
 )
@@ -33,9 +35,34 @@ type WindowOps struct {
 	MenuSeq     func() int                              // changes whenever the tray asks the pet to open its settings
 }
 
+// Option customises Handler.
+type Option func(*options)
+
+type options struct {
+	broker  *perm.Broker
+	timeout time.Duration
+}
+
+// DefaultPermTimeout is how long POST /permission waits for an answer before it lets Claude Code ask in the terminal.
+// The installed hook's own timeout (install.PermissionTimeout) is a little longer.
+const DefaultPermTimeout = 110 * time.Second
+
+// WithPermissions enables POST /permission: the PermissionRequest hook blocks there until the user decides in the dock
+// (via UIHandler), timeout passes, or the hook goes away. A zero timeout means DefaultPermTimeout.
+func WithPermissions(b *perm.Broker, timeout time.Duration) Option {
+	return func(o *options) { o.broker, o.timeout = b, timeout }
+}
+
 // Handler returns the API handler backed by store. lang ("vi" or "en") is reported to the frontend. win (optional)
 // serves POST /api/window and POST /api/shape.
-func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []tunnel.Status) http.Handler {
+func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []tunnel.Status, opts ...Option) http.Handler {
+	var o options
+	for _, f := range opts {
+		f(&o)
+	}
+	if o.timeout <= 0 {
+		o.timeout = DefaultPermTimeout
+	}
 	if win == nil {
 		win = &WindowOps{}
 	}
@@ -55,7 +82,46 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			return
 		}
 		store.Apply(e)
+		// The terminal moved on, so a request still waiting in the dock is stale. (PostToolUse does not count:
+		// another tool of the same turn can finish while this one waits.)
+		if o.broker != nil {
+			switch e.Hook {
+			case "UserPromptSubmit", "Stop", "StopFailure", "SessionStart", "SessionEnd":
+				o.broker.CancelSession(e.Host, e.SessionID)
+			}
+		}
 		w.WriteHeader(http.StatusNoContent)
+	})
+	// POST /permission: the PermissionRequest hook. The answer is the JSON Claude Code expects on stdout; 204 (no
+	// body) means "no decision", and Claude Code then shows its own prompt as usual.
+	mux.HandleFunc("/permission", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		if o.broker == nil {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		host := r.URL.Query().Get("host")
+		if host == "" {
+			host = "local"
+		}
+		p, err := perm.Parse(r.Body, host)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		name := p.Request.Name
+		store.Apply(state.Event{SessionID: p.SessionID, Host: host, CWD: p.CWD, Name: name, Status: state.Need, Message: "permission: " + p.Request.Tool})
+		d, out := o.broker.Wait(p.Request, o.timeout, r.Context().Done())
+		if out != perm.Decided {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		store.Apply(state.Event{SessionID: p.SessionID, Host: host, Status: state.Working})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(perm.Output(d))
 	})
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -150,6 +216,43 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	})
+	return mux
+}
+
+// UIHandler serves the dock's own view of the permission requests: GET /ui/permissions and
+// POST /ui/permissions/decide. Mount it only where the webview can reach it, never on the hook listener,
+// because the hook port can be reached from remote machines through the SSH tunnels and they must not
+// be able to answer requests.
+func UIHandler(b *perm.Broker) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ui/permissions", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		list := b.List()
+		if list == nil {
+			list = []perm.Request{}
+		}
+		_ = json.NewEncoder(w).Encode(list)
+	})
+	mux.HandleFunc("/ui/permissions/decide", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		var req struct{ ID, Choice string }
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		switch err := b.Decide(req.ID, req.Choice); err {
+		case nil:
+			w.WriteHeader(http.StatusNoContent)
+		case perm.ErrUnknown:
+			http.Error(w, err.Error(), http.StatusGone)
+		default:
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
 	})
 	return mux
 }

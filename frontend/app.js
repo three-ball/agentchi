@@ -10,17 +10,19 @@
     vi: { need: 'Cần bạn', working: 'Đang làm', done: 'Xong', error: 'Lỗi', idle: 'Ngủ', count: (n) => n + ' phiên', none: 'Chưa có phiên nào',
           tNeed: 'Cần bạn xác nhận', tDone: 'Đã hoàn tất', tError: 'Gặp lỗi',
           up: 'Thông', connecting: 'Đang nối', down: 'Ngắt', ssh: 'ĐƯỜNG SSH', tDown: 'Mất kết nối SSH', tUp: 'Đã nối lại SSH', s: 'giây', m: 'phút', h: 'giờ',
-          gear: 'Cài đặt', back: 'Xong', settings: 'CÀI ĐẶT', lang: 'Ngôn ngữ', size: 'Cỡ Mochi' },
+          gear: 'Cài đặt', back: 'Xong', settings: 'CÀI ĐẶT', lang: 'Ngôn ngữ', size: 'Cỡ Mochi',
+          perm: 'XIN QUYỀN', allow: 'Cho phép', deny: 'Từ chối', always: 'Luôn cho phép', mode: 'Chuyển chế độ', dirs: 'Thêm thư mục', last: 'Tin nhắn cuối' },
     en: { need: 'Needs you', working: 'Working', done: 'Done', error: 'Error', idle: 'Idle', count: (n) => n + (n === 1 ? ' session' : ' sessions'), none: 'No sessions yet',
           tNeed: 'Needs your attention', tDone: 'Finished', tError: 'Hit an error',
           up: 'Up', connecting: 'Connecting', down: 'Down', ssh: 'SSH TUNNELS', tDown: 'SSH tunnel is down', tUp: 'SSH tunnel is back', s: 's', m: 'm', h: 'h',
-          gear: 'Settings', back: 'Done', settings: 'SETTINGS', lang: 'Language', size: 'Mochi size' },
+          gear: 'Settings', back: 'Done', settings: 'SETTINGS', lang: 'Language', size: 'Mochi size',
+          perm: 'PERMISSION', allow: 'Allow', deny: 'Deny', always: 'Always allow', mode: 'Switch mode to', dirs: 'Add directory', last: 'Last message' },
   };
   let TXT = STR.en; // switched to the app language (AGENTCHI_LANG / LANG) after the first poll
 
   const $ = (id) => document.getElementById(id);
   const pet = $('pet'), badge = $('badge'), panel = $('panel'), rows = $('rows'), toast = $('toast');
-  let top = null, anim = null, animTimer = null, snap = { top: 'sleep', sessions: [], tunnels: [] };
+  let top = null, anim = null, animTimer = null, snap = { top: 'sleep', sessions: [], tunnels: [] }, perms = [];
   let view = 'list', menuSeen = null, scale = 3, hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '';
 
   // ---- pet animations ----
@@ -73,7 +75,7 @@
   const sendShape = () => {
     const pad = 8; // also covers the gap between pet and panel, so the pointer can cross it
     const rects = [];
-    for (const id of ['wrap', 'badge', 'panel', 'toast']) {
+    for (const id of ['wrap', 'badge', 'panel', 'perm', 'toast']) {
       const e = $(id);
       if (e.hidden) continue;
       const r = e.getBoundingClientRect();
@@ -120,26 +122,34 @@
     choice($('g-lang'), LANGS, snap.lang, (v) => save({ Lang: v }));
     choice($('g-size'), SIZES, scale, (v) => save({ Scale: v }));
   };
-  const renderPanel = () => {
-    const st = view === 'settings';
-    $('rows').hidden = st;
-    $('settings').hidden = !st;
-    $('title').textContent = st ? TXT.settings : 'AGENTCHI';
-    $('count').textContent = st ? '' : TXT.count(snap.sessions.length);
-    $('gear').textContent = st ? TXT.back : TXT.gear;
-    if (st) return renderSettings();
-    settingsKey = '';
+  const expanded = new Set(); // sessions whose last message is open
+  let rowsKey = '';
+  const skey = (s) => s.host + '/' + s.id;
+  const buildRows = () => {
     rows.replaceChildren();
     if (!snap.sessions.length) rows.append(el('div', 'empty', TXT.none));
     for (const s of snap.sessions) {
-      const r = el('div', 'rw');
-      const b = el('i', 'bd b-' + (s.status === 'idle' ? 'sleep' : s.status) + ' c-' + (s.status === 'idle' ? 'sleep' : s.status));
+      const open = !!s.last && expanded.has(skey(s));
+      const r = el('div', s.last ? 'rw pk-able' : 'rw');
+      const k = s.status === 'idle' ? 'sleep' : s.status;
+      const b = el('i', 'bd b-' + k + ' c-' + k);
       const nm = el('span', 'nm', s.name || s.id.slice(0, 8));
-      nm.append(el('small', 'gy', s.host));
+      nm.append(el('small', 'gy', s.host + (s.last ? (open ? '  [-]' : '  [+]') : '')));
       const st = el('span', null, TXT[s.status] || s.status);
       st.style.color = COLOR[s.status] || '#fff';
-      r.append(b, nm, st, el('small', 'gy', ago(s.since)));
+      const ag = el('small', 'gy', ago(s.since));
+      ag.dataset.since = s.since;
+      r.append(b, nm, st, ag);
+      if (s.last) r.addEventListener('click', () => {
+        if (expanded.has(skey(s))) expanded.delete(skey(s)); else expanded.add(skey(s));
+        rowsKey = ''; renderPanel(); requestAnimationFrame(fitWindow);
+      });
       rows.append(r);
+      if (open) {
+        const pk = el('div', 'pk');
+        pk.append(el('small', 'gy', TXT.last), document.createTextNode(s.last));
+        rows.append(pk);
+      }
     }
     if (snap.tunnels.length) rows.append(el('div', 'sub', TXT.ssh));
     for (const t of snap.tunnels) { // badge: up = done, connecting = working, down = error
@@ -149,9 +159,27 @@
       if (t.lastErr) nm.append(el('small', 'gy', t.lastErr));
       const st = el('span', null, TXT[t.state] || t.state);
       st.style.color = COLOR[k];
-      r.append(el('i', 'bd b-' + k + ' c-' + k), nm, st, el('small', 'gy', ago(t.since)));
+      const tag = el('small', 'gy', ago(t.since));
+      tag.dataset.since = t.since;
+      r.append(el('i', 'bd b-' + k + ' c-' + k), nm, st, tag);
       rows.append(r);
     }
+  };
+  const renderPanel = () => {
+    const st = view === 'settings';
+    $('rows').hidden = st;
+    $('settings').hidden = !st;
+    $('title').textContent = st ? TXT.settings : 'AGENTCHI';
+    $('count').textContent = st ? '' : TXT.count(snap.sessions.length);
+    $('gear').textContent = st ? TXT.back : TXT.gear;
+    if (st) { rowsKey = ''; return renderSettings(); }
+    settingsKey = '';
+    // Rebuild the rows only when something shown changed, so a click is never lost to a re-render and the
+    // peek keeps its scroll position. The "ago" texts are refreshed in place.
+    const key = JSON.stringify([snap.lang, snap.sessions.map((s) => [s.host, s.id, s.name, s.status, s.since, s.last ? (expanded.has(skey(s)) ? s.last : 1) : 0]),
+      snap.tunnels.map((t) => [t.host, t.state, t.lastErr, t.since])]);
+    if (key !== rowsKey) { rowsKey = key; buildRows(); }
+    for (const e of rows.querySelectorAll('[data-since]')) e.textContent = ago(e.dataset.since);
   };
   const showPanel = () => {
     const open = hover || pinned;
@@ -162,8 +190,53 @@
     requestAnimationFrame(fitWindow);
   };
 
+  // ---- permission card: Allow / Deny (and the options Claude Code suggests) for the hook that is waiting ----
+  let permKey = '';
+  const perm = $('perm');
+  const sugLabel = (s) => ({ addRules: TXT.always, setMode: TXT.mode, addDirectories: TXT.dirs }[s.type] || s.type) + ' ' + s.text;
+  const decide = (p, choice) => {
+    perms = perms.filter((x) => x.id !== p.id); // optimistic: the next poll confirms
+    permKey = '';
+    renderPerm();
+    fetch('/ui/permissions/decide', { method: 'POST', body: JSON.stringify({ ID: p.id, Choice: choice }) }).then(poll).catch(() => {});
+  };
+  const renderPerm = () => {
+    const p = perms[0];
+    if (!p) {
+      if (!perm.hidden) { perm.hidden = true; permKey = ''; requestAnimationFrame(fitWindow); }
+      return;
+    }
+    const key = JSON.stringify([snap.lang, perms.length, p.id]);
+    if (key === permKey && !perm.hidden) return; // keep the buttons while the pointer is on them
+    permKey = key;
+    $('pm-title').textContent = TXT.perm;
+    $('pm-count').textContent = perms.length > 1 ? '1/' + perms.length : '';
+    $('pm-name').textContent = p.name || p.session.slice(0, 8);
+    $('pm-host').textContent = p.host;
+    $('pm-tool').textContent = p.tool;
+    $('pm-cmd').textContent = p.detail || p.summary;
+    $('pm-cmd').hidden = !(p.detail || p.summary);
+    const btns = $('pm-btns'), sug = $('pm-sug');
+    btns.replaceChildren(); sug.replaceChildren();
+    const b = (cls, text, choice, parent) => {
+      const e = el('button', 'ctl ' + cls, text);
+      e.type = 'button';
+      e.addEventListener('click', (ev) => { ev.stopPropagation(); decide(p, choice); });
+      parent.append(e);
+      return e;
+    };
+    b('ok', TXT.allow, 'allow', btns);
+    b('no', TXT.deny, 'deny', btns);
+    (p.suggest || []).forEach((s, i) => { b('sg', sugLabel(s), 's' + i, sug).title = sugLabel(s); });
+    perm.hidden = false;
+    requestAnimationFrame(fitWindow);
+  };
+
   // ---- toast ----
-  const showToast = (s) => show(s.status, { need: TXT.tNeed, done: TXT.tDone, error: TXT.tError }[s.status], (s.name || s.id.slice(0, 8)) + ' · ' + s.host);
+  const showToast = (s) => {
+    if (s.status === 'need' && perms.some((p) => p.host === s.host && p.session === s.id)) return; // the permission card already asks
+    show(s.status, { need: TXT.tNeed, done: TXT.tDone, error: TXT.tError }[s.status], (s.name || s.id.slice(0, 8)) + ' · ' + s.host);
+  };
   const show = (kind, title, sub) => {
     toast.className = 'tt tt-' + kind;
     $('tt-title').textContent = title;
@@ -204,8 +277,12 @@
   // ---- polling ----
   const poll = async () => {
     try {
-      const res = await fetch('/api/state', { cache: 'no-store' });
+      const [res, pres] = await Promise.all([
+        fetch('/api/state', { cache: 'no-store' }),
+        fetch('/ui/permissions', { cache: 'no-store' }).catch(() => null),
+      ]);
       snap = await res.json();
+      perms = pres && pres.ok ? (await pres.json()) || [] : [];
       snap.sessions = snap.sessions || [];
       TXT = STR[snap.lang] || STR.en;
       applyFlip(snap.flip); // also after a drag, when the app re-places the open panel
@@ -218,6 +295,7 @@
       menuSeen = snap.menu;
       snap.tunnels = snap.tunnels || [];
       detectToast(snap.sessions);
+      renderPerm();
       detectTunnelToast(snap.tunnels);
       if (snap.top !== top) {
         const prev = top;
