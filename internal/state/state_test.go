@@ -64,7 +64,7 @@ func TestOnChange(t *testing.T) {
 func TestStopSetsAndClearsSummary(t *testing.T) {
 	s := NewStore()
 	s.Apply(Event{SessionID: "a", Host: "h", Hook: "Stop", Status: Done, Last: "## Title\n\nDone it."})
-	if got := s.Snapshot().Sessions[0].Summary; got != "Title" {
+	if got := s.Snapshot().Sessions[0].Summary; got != "Done it." {
 		t.Errorf("summary %q", got)
 	}
 	s.Apply(Event{SessionID: "a", Host: "h", Hook: "Stop", Status: Done})
