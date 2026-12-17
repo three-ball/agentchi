@@ -36,11 +36,18 @@ const defaultAddr = "127.0.0.1:47821"
 // defaultPort is the port hooks use on a remote machine (its own loopback).
 const defaultPort = 47821
 
+// version is set at build time: -ldflags "-X main.version=1.2.3".
+var version = "dev"
+
 // Window size when only the pet is shown. The frontend asks for bigger sizes
 // when the session panel or a toast is visible.
 const petW, petH = 128, 144
 
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "--version") {
+		fmt.Println("agentchi", version)
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "hooks" {
 		os.Exit(hooksCmd(os.Args[2:]))
 	}

@@ -11,7 +11,19 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 > Status: early. Pet window, session panel, toasts, desktop notifications and hook intake work.
 > Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)). Allow/Deny is on the [roadmap](docs/ROADMAP.md).
 
-## Run
+## Install
+
+Download the `.deb` from the [Releases](https://github.com/three-ball/agentchi/releases) page (Ubuntu 24.04 / Linux Mint 22, amd64, X11):
+
+```bash
+sudo apt install ./agentchi_*_amd64.deb
+agentchi                                                   # or find Agentchi in the app menu
+cp /usr/share/applications/agentchi.desktop ~/.config/autostart/   # optional: start on login
+```
+
+Build the package yourself with `make deb`. `agentchi version` prints the installed version.
+
+## Run from source
 
 ```bash
 make deps   # GTK3 + WebKitGTK 4.1 dev packages and notify-send (Debian/Ubuntu/Mint)

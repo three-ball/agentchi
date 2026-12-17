@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Agentchi
+Comment=A tiny pet that shows what your AI coding agents are doing
+Exec=agentchi
+Icon=agentchi
+Categories=Utility;
+Terminal=false
+StartupNotify=false
