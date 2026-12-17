@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/three-ball/agentchi/internal/config"
 	"github.com/three-ball/agentchi/internal/hook"
 	"github.com/three-ball/agentchi/internal/state"
 	"github.com/three-ball/agentchi/internal/tunnel"
@@ -26,6 +27,10 @@ type WindowOps struct {
 	Resize func(w, h int) Flips     // POST /api/window: resize around the pet, reports the growth direction
 	Flips  func() Flips             // current direction, reported by GET /api/state
 	Shape  func(rects []Rect) error // POST /api/shape: only these parts of the window take mouse input
+
+	Settings    func() (lang string, s config.Settings) // language in use and the saved choices, reported by GET /api/state
+	SetSettings func(config.Settings)                   // POST /api/settings
+	MenuSeq     func() int                              // changes whenever the tray asks the pet to open its settings
 }
 
 // Handler returns the API handler backed by store. lang ("vi" or "en") is reported to the frontend. win (optional)
@@ -63,12 +68,24 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		if win.Flips != nil {
 			fl = win.Flips()
 		}
+		menu := 0
+		if win.MenuSeq != nil {
+			menu = win.MenuSeq()
+		}
+		cur, scale := lang, config.DefaultScale
+		if win.Settings != nil {
+			var st config.Settings
+			cur, st = win.Settings()
+			scale = st.Scale
+		}
 		_ = json.NewEncoder(w).Encode(struct {
 			state.Snapshot
 			Lang    string          `json:"lang"`
+			Scale   int             `json:"scale"`
 			Tunnels []tunnel.Status `json:"tunnels"`
 			Flip    Flips           `json:"flip"`
-		}{store.Snapshot(), lang, ts, fl})
+			Menu    int             `json:"menu"`
+		}{store.Snapshot(), cur, scale, ts, fl, menu})
 	})
 	mux.HandleFunc("/api/window", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || win.Resize == nil {
@@ -86,6 +103,37 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(win.Resize(req.W, req.H))
+	})
+	mux.HandleFunc("/api/settings", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || win.Settings == nil || win.SetSettings == nil {
+			http.Error(w, "not available", http.StatusMethodNotAllowed)
+			return
+		}
+		var req struct {
+			Lang  *string
+			Scale *int
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		_, cur := win.Settings()
+		if req.Lang != nil {
+			if *req.Lang != "vi" && *req.Lang != "en" && *req.Lang != "" {
+				http.Error(w, "unknown language", http.StatusBadRequest)
+				return
+			}
+			cur.Lang = *req.Lang
+		}
+		if req.Scale != nil {
+			if *req.Scale < 2 || *req.Scale > 4 {
+				http.Error(w, "scale must be 2, 3 or 4", http.StatusBadRequest)
+				return
+			}
+			cur.Scale = *req.Scale
+		}
+		win.SetSettings(cur)
+		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("/api/shape", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || win.Shape == nil {

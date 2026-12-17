@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -42,9 +43,10 @@ const defaultPort = 47821
 // version is set at build time: -ldflags "-X main.version=1.2.3".
 var version = "dev"
 
-// Window size when only the pet is shown. The frontend asks for bigger sizes
-// when the session panel or a toast is visible.
-const petW, petH = 128, 144
+// petBox is the window size when only the pet is shown: the 32 px sprite at the chosen scale, plus 16 px each side
+// and 40 px above / 8 px below (see frontend/style.css). The frontend asks for bigger sizes when the session panel or
+// a toast is visible.
+func petBox(scale int) (w, h int) { return 32*scale + 32, 32*scale + 48 }
 
 func main() {
 	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "--version") {
@@ -69,8 +71,30 @@ func main() {
 		os.Exit(code)
 	}
 	store := state.NewStore()
+
+	// Choices made in the menu: language (default: AGENTCHI_LANG / LANG) and pet size.
+	var (
+		setMu   sync.Mutex
+		cfg     = config.LoadSettings(config.SettingsPath())
+		menuSeq atomic.Int64 // bumped when the tray asks the pet to open its settings
+	)
+	getSettings := func() config.Settings {
+		setMu.Lock()
+		defer setMu.Unlock()
+		return cfg
+	}
+	curLang := func() string {
+		if l := getSettings().Lang; l != "" {
+			return l
+		}
+		return notify.Lang()
+	}
+	petW, petH := petBox(getSettings().Scale)
+
 	if os.Getenv("AGENTCHI_NOTIFY") != "0" {
-		store.OnChange(notify.Subscriber(notify.NotifySend, notify.Lang()))
+		store.OnChange(func(prev state.Status, s state.Session) {
+			notify.Subscriber(notify.NotifySend, curLang())(prev, s)
+		})
 	}
 
 	var (
@@ -79,14 +103,23 @@ func main() {
 	)
 	tm := &tunnel.Manager{LocalAddr: envOr("AGENTCHI_ADDR", defaultAddr), Logf: log.Printf}
 	if os.Getenv("AGENTCHI_NOTIFY") != "0" {
-		lang := notify.Lang()
 		tm.OnAlert = func(host string, up bool, lastErr string) {
-			title, body := notify.TunnelMessage(lang, host, up, lastErr)
+			title, body := notify.TunnelMessage(curLang(), host, up, lastErr)
 			_ = notify.NotifySend(title, body)
 		}
 	}
 	// The window does not exist yet; the API calls the real window operations once they are set.
-	api := server.Handler(store, notify.Lang(), &server.WindowOps{
+	api := server.Handler(store, curLang(), &server.WindowOps{
+		Settings: func() (string, config.Settings) { return curLang(), getSettings() },
+		SetSettings: func(ns config.Settings) {
+			mu.Lock()
+			fn := ops.SetSettings
+			mu.Unlock()
+			if fn != nil {
+				fn(ns)
+			}
+		},
+		MenuSeq: func() int { return int(menuSeq.Load()) },
 		Resize: func(w, h int) server.Flips {
 			mu.Lock()
 			fn := ops.Resize
@@ -221,8 +254,17 @@ func main() {
 	setHome := func(a config.Anchor) {
 		layoutMu.Lock()
 		defer layoutMu.Unlock()
-		a = config.Clamp(a, petW, petH, workAreas(app))
-		home = config.Rect{X: a.Right - petW, Y: a.Bottom - petH, W: petW, H: petH}
+		pw, ph := petBox(getSettings().Scale)
+		a = config.Clamp(a, pw, ph, workAreas(app))
+		home = config.Rect{X: a.Right - pw, Y: a.Bottom - ph, W: pw, H: ph}
+	}
+	saveHome := func() {
+		layoutMu.Lock()
+		a := config.Anchor{Right: home.X + home.W, Bottom: home.Y + home.H}
+		layoutMu.Unlock()
+		if err := config.Save(cfgPath, a); err != nil {
+			log.Printf("agentchi: cannot save window position: %v", err)
+		}
 	}
 
 	mu.Lock()
@@ -235,6 +277,29 @@ func main() {
 		layoutMu.Lock()
 		defer layoutMu.Unlock()
 		return flips
+	}
+	ops.SetSettings = func(ns config.Settings) {
+		ns = ns.Normalize()
+		setMu.Lock()
+		old := cfg
+		cfg = ns
+		setMu.Unlock()
+		if err := config.SaveSettings(config.SettingsPath(), ns); err != nil {
+			log.Printf("agentchi: cannot save settings: %v", err)
+		}
+		if ns.Scale == old.Scale {
+			return
+		}
+		// A bigger or smaller Mochi grows or shrinks around its bottom-right corner, which stays where it was.
+		restoring.Lock()
+		defer restoring.Unlock()
+		layoutMu.Lock()
+		a := config.Anchor{Right: home.X + home.W, Bottom: home.Y + home.H}
+		rw, rh := reqW, reqH
+		layoutMu.Unlock()
+		setHome(a)
+		layout(rw, rh)
+		saveHome()
 	}
 	ops.Shape = func(rects []server.Rect) error {
 		flat := make([][4]int, 0, len(rects))
@@ -263,22 +328,17 @@ func main() {
 		layoutMu.Lock()
 		a := config.Anchor{Right: x + w, Bottom: y + h}
 		if flips.X { // the window grows to the right: its left edge is the pet's
-			a.Right = x + petW
+			a.Right = x + home.W
 		}
 		if flips.Y {
-			a.Bottom = y + petH
+			a.Bottom = y + home.H
 		}
 		rw, rh := reqW, reqH
 		layoutMu.Unlock()
 		setHome(a)
 		// Dropped near an edge or off screen: re-place the window (and flip an open panel) around the pet.
 		layout(rw, rh)
-		layoutMu.Lock()
-		a = config.Anchor{Right: home.X + petW, Bottom: home.Y + petH}
-		layoutMu.Unlock()
-		if err := config.Save(cfgPath, a); err != nil {
-			log.Printf("agentchi: cannot save window position: %v", err)
-		}
+		saveHome()
 	})
 
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
@@ -298,7 +358,17 @@ func main() {
 			log.Printf("agentchi: work areas %+v, home %+v", workAreas(app), home)
 		}
 		if os.Getenv("AGENTCHI_TRAY") != "0" {
-			startTray(app, win, store, tm, notify.Lang(), func(show bool) {
+			startTray(app, store, tm, trayOps{
+				lang:     curLang,
+				settings: getSettings,
+				set: func(ns config.Settings) {
+					mu.Lock()
+					fn := ops.SetSettings
+					mu.Unlock()
+					fn(ns)
+				},
+				openSettings: func() { menuSeq.Add(1) },
+			}, func(show bool) {
 				restoring.Lock()
 				defer restoring.Unlock()
 				if !show {

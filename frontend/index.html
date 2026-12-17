@@ -8,8 +8,12 @@
 <body>
 <main id="stack" aria-label="Agentchi">
   <section id="panel" class="pn" hidden aria-label="Sessions">
-    <div class="hd"><span>AGENTCHI</span><span id="count"></span></div>
+    <div class="hd"><span id="title">AGENTCHI</span><span class="hr"><span id="count"></span><button id="gear" class="ctl sm" type="button"></button></span></div>
     <div id="rows"></div>
+    <div id="settings" hidden>
+      <div class="rw st"><span id="l-lang"></span><span class="grp" id="g-lang"></span></div>
+      <div class="rw st"><span id="l-size"></span><span class="grp" id="g-size"></span></div>
+    </div>
   </section>
   <div id="bottom">
     <div id="toast" class="tt" hidden role="status"><span id="tt-title"></span><br><span id="tt-sub"></span></div>

@@ -196,3 +196,55 @@ func nearestArea(r Rect, areas []Area) Area {
 	}
 	return best
 }
+
+// Settings are the choices made in the menu. The zero value means "defaults".
+type Settings struct {
+	Lang  string `json:"lang,omitempty"`  // "vi", "en", or empty to follow AGENTCHI_LANG / LANG
+	Scale int    `json:"scale,omitempty"` // pet size: 2, 3 (default) or 4 times the 32 px sprite
+}
+
+// DefaultScale is the design's pet size (96 px).
+const DefaultScale = 3
+
+// Normalize drops values the app does not know.
+func (s Settings) Normalize() Settings {
+	if s.Lang != "vi" && s.Lang != "en" {
+		s.Lang = ""
+	}
+	if s.Scale < 2 || s.Scale > 4 {
+		s.Scale = DefaultScale
+	}
+	return s
+}
+
+// SettingsPath is ~/.config/agentchi/settings.json next to the window config.
+func SettingsPath() string {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(dir, "agentchi", "settings.json")
+}
+
+// LoadSettings returns the saved settings, or the defaults when there are none.
+func LoadSettings(path string) Settings {
+	var s Settings
+	if path != "" {
+		if b, err := os.ReadFile(path); err == nil {
+			_ = json.Unmarshal(b, &s)
+		}
+	}
+	return s.Normalize()
+}
+
+// SaveSettings writes the settings, creating the folder if needed.
+func SaveSettings(path string, s Settings) error {
+	if path == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	b, _ := json.MarshalIndent(s.Normalize(), "", "  ")
+	return os.WriteFile(path, append(b, '\n'), 0o644)
+}

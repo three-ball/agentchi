@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/three-ball/agentchi/internal/config"
 	"github.com/three-ball/agentchi/internal/state"
 )
 
@@ -90,5 +91,45 @@ func TestWindowShape(t *testing.T) {
 	Handler(state.NewStore(), "en", nil, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/shape", strings.NewReader(`{}`)))
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("code=%d, want 405", rec.Code)
+	}
+}
+
+func TestSettings(t *testing.T) {
+	cur := config.Settings{Scale: 3}
+	win := &WindowOps{
+		Settings: func() (string, config.Settings) {
+			if cur.Lang != "" {
+				return cur.Lang, cur
+			}
+			return "en", cur
+		},
+		SetSettings: func(s config.Settings) { cur = s },
+	}
+	h := Handler(state.NewStore(), "en", win, nil)
+	post := func(body string) int {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(body)))
+		return rec.Code
+	}
+	if c := post(`{"Lang":"vi"}`); c != http.StatusNoContent || cur.Lang != "vi" || cur.Scale != 3 {
+		t.Fatalf("lang: code=%d cur=%+v", c, cur)
+	}
+	if c := post(`{"Scale":4}`); c != http.StatusNoContent || cur.Lang != "vi" || cur.Scale != 4 {
+		t.Fatalf("scale keeps the language: code=%d cur=%+v", c, cur)
+	}
+	if c := post(`{"Scale":7}`); c != http.StatusBadRequest || cur.Scale != 4 {
+		t.Fatalf("bad scale: code=%d cur=%+v", c, cur)
+	}
+	if c := post(`{"Lang":"fr"}`); c != http.StatusBadRequest || cur.Lang != "vi" {
+		t.Fatalf("bad lang: code=%d cur=%+v", c, cur)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/state", nil))
+	var st struct {
+		Lang  string
+		Scale int
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil || st.Lang != "vi" || st.Scale != 4 {
+		t.Fatalf("state: %+v (%v)", st, err)
 	}
 }

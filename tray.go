@@ -8,6 +8,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/three-ball/agentchi/internal/config"
 	"github.com/three-ball/agentchi/internal/state"
 	"github.com/three-ball/agentchi/internal/tunnel"
 )
@@ -20,10 +21,12 @@ var trayIcons embed.FS
 var trayText = map[string]map[string]string{
 	"vi": {"need": "Cần bạn", "error": "Lỗi", "working": "Đang làm", "done": "Xong", "sleep": "Ngủ",
 		"none": "Chưa có phiên nào", "sessions": "%d phiên", "show": "Hiện Mochi", "hide": "Ẩn Mochi", "quit": "Thoát Agentchi",
-		"ssh": "SSH: %d/%d thông"},
+		"ssh": "SSH: %d/%d thông", "lang": "Ngôn ngữ", "size": "Cỡ Mochi", "small": "Nhỏ (2x)", "medium": "Vừa (3x)", "large": "Lớn (4x)",
+		"settings": "Cài đặt…"},
 	"en": {"need": "Needs you", "error": "Error", "working": "Working", "done": "Done", "sleep": "Idle",
 		"none": "No sessions yet", "sessions": "%d sessions", "show": "Show Mochi", "hide": "Hide Mochi", "quit": "Quit Agentchi",
-		"ssh": "SSH: %d/%d up"},
+		"ssh": "SSH: %d/%d up", "lang": "Language", "size": "Mochi size", "small": "Small (2x)", "medium": "Medium (3x)", "large": "Large (4x)",
+		"settings": "Settings…"},
 }
 
 // trayStatus is what the tray shows; it is rebuilt from the store twice a second.
@@ -33,6 +36,9 @@ type trayStatus struct {
 	tunUp    int
 	tunTotal int
 	visible  bool
+	lang     string // language in use
+	choice   string // language picked in the menu ("" = automatic)
+	scale    int
 }
 
 // summary is the tooltip and the first (disabled) menu line.
@@ -43,23 +49,36 @@ func (s trayStatus) summary(t map[string]string) string {
 	return "Agentchi · " + t[s.top] + " · " + fmt.Sprintf(t["sessions"], s.sessions)
 }
 
-func statusOf(store *state.Store, tunnels []tunnel.Status, visible bool) trayStatus {
+func statusOf(store *state.Store, tunnels []tunnel.Status, visible bool, lang string, st config.Settings) trayStatus {
 	snap := store.Snapshot()
-	st := trayStatus{top: snap.Top, sessions: len(snap.Sessions), tunTotal: len(tunnels), visible: visible}
+	ts := trayStatus{top: snap.Top, sessions: len(snap.Sessions), tunTotal: len(tunnels), visible: visible,
+		lang: lang, choice: st.Lang, scale: st.Scale}
 	for _, t := range tunnels {
 		if t.State == "up" {
-			st.tunUp++
+			ts.tunUp++
 		}
 	}
-	return st
+	return ts
 }
 
-// startTray adds the system tray icon. The icon follows the pet state; the left click shows or hides the pet and the
-// menu has the session summary, the tunnel summary, show/hide and quit. Call it after the app started.
-func startTray(app *application.App, win *application.WebviewWindow, store *state.Store, tm *tunnel.Manager, lang string, showHide func(show bool)) {
-	t := trayText[lang]
-	if t == nil {
-		t = trayText["en"]
+// trayOps connects the tray to the app's settings.
+type trayOps struct {
+	lang         func() string
+	settings     func() config.Settings
+	set          func(config.Settings)
+	openSettings func() // ask the pet to open its settings panel
+}
+
+// startTray adds the system tray icon. The icon follows the pet state. A StatusNotifier host sends the left click to
+// the app and shows the menu itself on right click (the protocol has no way for an app to open it), so the left click
+// shows Mochi and opens the settings panel next to it, and the menu has the same choices: language and pet size,
+// plus the session and tunnel summary, show/hide and quit. Call it after the app started.
+func startTray(app *application.App, store *state.Store, tm *tunnel.Manager, o trayOps, showHide func(show bool)) {
+	text := func() map[string]string {
+		if t := trayText[o.lang()]; t != nil {
+			return t
+		}
+		return trayText["en"]
 	}
 	icon := func(top string) []byte {
 		b, err := trayIcons.ReadFile("packaging/icons/tray_" + top + "_24.png")
@@ -71,27 +90,73 @@ func startTray(app *application.App, win *application.WebviewWindow, store *stat
 
 	var mu sync.Mutex
 	visible := true
+	setVisible := func(v bool) {
+		mu.Lock()
+		changed := visible != v
+		visible = v
+		mu.Unlock()
+		if changed {
+			showHide(v)
+		}
+	}
 	toggle := func() {
 		mu.Lock()
-		visible = !visible
-		v := visible
+		v := !visible
 		mu.Unlock()
-		showHide(v)
+		setVisible(v)
 	}
 
 	tray := app.SystemTray.New()
 	tray.SetLabel("Agentchi")
 	tray.SetIcon(icon("sleep"))
-	menu := app.NewMenu()
-	head := menu.Add(t["none"]).SetEnabled(false)
-	tun := menu.Add("").SetEnabled(false).SetHidden(true)
-	menu.AddSeparator()
-	toggleItem := menu.Add(t["hide"])
-	toggleItem.OnClick(func(*application.Context) { toggle() })
-	menu.AddSeparator()
-	menu.Add(t["quit"]).OnClick(func(*application.Context) { app.Quit() })
+	// The menu is built again when the language changes: a submenu's title cannot be changed afterwards.
+	var (
+		menu                                          *application.Menu
+		head, tun, settingsItem, toggleItem, quitItem *application.MenuItem
+		langs                                         map[string]*application.MenuItem
+		sizes                                         map[int]*application.MenuItem
+	)
+	build := func(t map[string]string) {
+		menu = app.NewMenu()
+		head = menu.Add("").SetEnabled(false)
+		tun = menu.Add("").SetEnabled(false).SetHidden(true)
+		menu.AddSeparator()
+		settingsItem = menu.Add(t["settings"])
+		settingsItem.OnClick(func(*application.Context) { setVisible(true); o.openSettings() })
+		langMenu := menu.AddSubmenu(t["lang"])
+		langs = map[string]*application.MenuItem{}
+		for _, l := range []struct{ code, name string }{{"vi", "Tiếng Việt"}, {"en", "English"}} {
+			code := l.code
+			langs[code] = langMenu.AddCheckbox(l.name, false)
+			langs[code].OnClick(func(*application.Context) {
+				s := o.settings()
+				s.Lang = code
+				o.set(s)
+			})
+		}
+		sizeMenu := menu.AddSubmenu(t["size"])
+		sizes = map[int]*application.MenuItem{}
+		for _, sc := range []struct {
+			scale int
+			key   string
+		}{{2, "small"}, {3, "medium"}, {4, "large"}} {
+			scale := sc.scale
+			sizes[scale] = sizeMenu.AddCheckbox(t[sc.key], false)
+			sizes[scale].OnClick(func(*application.Context) {
+				s := o.settings()
+				s.Scale = scale
+				o.set(s)
+			})
+		}
+		menu.AddSeparator()
+		toggleItem = menu.Add("")
+		toggleItem.OnClick(func(*application.Context) { toggle() })
+		quitItem = menu.Add(t["quit"])
+		quitItem.OnClick(func(*application.Context) { app.Quit() })
+	}
+	build(text())
 	tray.SetMenu(menu)
-	tray.OnClick(toggle)
+	tray.OnClick(func() { setVisible(true); o.openSettings() })
 	tray.Run()
 
 	go func() {
@@ -101,9 +166,13 @@ func startTray(app *application.App, win *application.WebviewWindow, store *stat
 			mu.Lock()
 			v := visible
 			mu.Unlock()
-			st := statusOf(store, tm.Statuses(), v)
+			st := statusOf(store, tm.Statuses(), v, o.lang(), o.settings())
 			if !first && st == last {
 				continue
+			}
+			t := text()
+			if !first && st.lang != last.lang {
+				build(t)
 			}
 			if first || st.top != last.top {
 				tray.SetIcon(icon(st.top))
@@ -113,6 +182,12 @@ func startTray(app *application.App, win *application.WebviewWindow, store *stat
 			tun.SetHidden(st.tunTotal == 0)
 			if st.tunTotal > 0 {
 				tun.SetLabel(fmt.Sprintf(t["ssh"], st.tunUp, st.tunTotal))
+			}
+			for code, it := range langs {
+				it.SetChecked(code == st.lang)
+			}
+			for scale, it := range sizes {
+				it.SetChecked(scale == st.scale)
 			}
 			if st.visible {
 				toggleItem.SetLabel(t["hide"])

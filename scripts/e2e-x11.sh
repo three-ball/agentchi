@@ -27,15 +27,15 @@ start 1900 1060
 empty=$(under 1710 870); pet=$(under 1836 1010)  # empty first: hovering the pet opens the panel
 [ "$pet" != "$empty" ] && ok "empty corner of the window is click-through" || bad "empty corner still takes the mouse (window $empty)"
 
-# 2. Flip: pet in the top-left corner, open the panel by clicking the pet.
+# 2. Flip: pet in the top-left corner, open the panel by hovering the pet.
 start 128 144
 event a UserPromptSubmit; event b Notification; sleep 7
-xdotool mousemove 63 100; sleep 0.3; xdotool click 1; sleep 1.5
+xdotool mousemove 63 100; sleep 1.5
 [ "$(flip)" = "True True" ] && ok "panel flips down and right in the top-left corner" || bad "flip is '$(flip)', want 'True True'"
 
 # 3. No flip in the middle of the screen.
 start 1000 800
 event a UserPromptSubmit; sleep 1
-xdotool mousemove 936 760; sleep 0.3; xdotool click 1; sleep 1.5
+xdotool mousemove 936 760; sleep 1.5
 [ "$(flip)" = "False False" ] && ok "panel opens up and left in the middle of the screen" || bad "flip is '$(flip)', want 'False False'"
 exit $fail

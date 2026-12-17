@@ -9,17 +9,19 @@
   const STR = {
     vi: { need: 'Cần bạn', working: 'Đang làm', done: 'Xong', error: 'Lỗi', idle: 'Ngủ', count: (n) => n + ' phiên', none: 'Chưa có phiên nào',
           tNeed: 'Cần bạn xác nhận', tDone: 'Đã hoàn tất', tError: 'Gặp lỗi',
-          up: 'Thông', connecting: 'Đang nối', down: 'Ngắt', ssh: 'ĐƯỜNG SSH', tDown: 'Mất kết nối SSH', tUp: 'Đã nối lại SSH', s: 'giây', m: 'phút', h: 'giờ' },
+          up: 'Thông', connecting: 'Đang nối', down: 'Ngắt', ssh: 'ĐƯỜNG SSH', tDown: 'Mất kết nối SSH', tUp: 'Đã nối lại SSH', s: 'giây', m: 'phút', h: 'giờ',
+          gear: 'Cài đặt', back: 'Xong', settings: 'CÀI ĐẶT', lang: 'Ngôn ngữ', size: 'Cỡ Mochi' },
     en: { need: 'Needs you', working: 'Working', done: 'Done', error: 'Error', idle: 'Idle', count: (n) => n + (n === 1 ? ' session' : ' sessions'), none: 'No sessions yet',
           tNeed: 'Needs your attention', tDone: 'Finished', tError: 'Hit an error',
-          up: 'Up', connecting: 'Connecting', down: 'Down', ssh: 'SSH TUNNELS', tDown: 'SSH tunnel is down', tUp: 'SSH tunnel is back', s: 's', m: 'm', h: 'h' },
+          up: 'Up', connecting: 'Connecting', down: 'Down', ssh: 'SSH TUNNELS', tDown: 'SSH tunnel is down', tUp: 'SSH tunnel is back', s: 's', m: 'm', h: 'h',
+          gear: 'Settings', back: 'Done', settings: 'SETTINGS', lang: 'Language', size: 'Mochi size' },
   };
   let TXT = STR.en; // switched to the app language (AGENTCHI_LANG / LANG) after the first poll
 
   const $ = (id) => document.getElementById(id);
   const pet = $('pet'), badge = $('badge'), panel = $('panel'), rows = $('rows'), toast = $('toast');
   let top = null, anim = null, animTimer = null, snap = { top: 'sleep', sessions: [], tunnels: [] };
-  let hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '';
+  let view = 'list', menuSeen = null, scale = 3, hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '';
 
   // ---- pet animations ----
   let dragging = false, dragMoved = false, pressed = false, resume = null;
@@ -96,8 +98,37 @@
     return Math.floor(sec / 3600) + ' ' + TXT.h;
   };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const SIZES = [[2, '2x'], [3, '3x'], [4, '4x']], LANGS = [['vi', 'VI'], ['en', 'EN']];
+  const choice = (parent, items, current, onPick) => {
+    parent.replaceChildren();
+    for (const [v, label] of items) {
+      const b = el('button', 'ctl', label);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(v === current));
+      b.addEventListener('click', (e) => { e.stopPropagation(); onPick(v); });
+      parent.append(b);
+    }
+  };
+  const save = (body) => fetch('/api/settings', { method: 'POST', body: JSON.stringify(body) }).then(poll).catch(() => {});
+  let settingsKey = '';
+  const renderSettings = () => {
+    const key = [snap.lang, scale].join();
+    if (key === settingsKey && $('g-lang').childElementCount) return; // keep the buttons while the pointer is on them
+    settingsKey = key;
+    $('l-lang').textContent = TXT.lang;
+    $('l-size').textContent = TXT.size;
+    choice($('g-lang'), LANGS, snap.lang, (v) => save({ Lang: v }));
+    choice($('g-size'), SIZES, scale, (v) => save({ Scale: v }));
+  };
   const renderPanel = () => {
-    $('count').textContent = TXT.count(snap.sessions.length);
+    const st = view === 'settings';
+    $('rows').hidden = st;
+    $('settings').hidden = !st;
+    $('title').textContent = st ? TXT.settings : 'AGENTCHI';
+    $('count').textContent = st ? '' : TXT.count(snap.sessions.length);
+    $('gear').textContent = st ? TXT.back : TXT.gear;
+    if (st) return renderSettings();
+    settingsKey = '';
     rows.replaceChildren();
     if (!snap.sessions.length) rows.append(el('div', 'empty', TXT.none));
     for (const s of snap.sessions) {
@@ -124,6 +155,7 @@
   };
   const showPanel = () => {
     const open = hover || pinned;
+    if (!open) view = 'list'; // the next time it opens it shows the sessions
     if (open) renderPanel();
     if (panel.hidden === !open) { if (open) fitWindow(); return; }
     panel.hidden = !open;
@@ -177,6 +209,13 @@
       snap.sessions = snap.sessions || [];
       TXT = STR[snap.lang] || STR.en;
       applyFlip(snap.flip); // also after a drag, when the app re-places the open panel
+      if (snap.scale && snap.scale !== scale) {
+        scale = snap.scale;
+        document.documentElement.style.setProperty('--s', scale);
+        requestAnimationFrame(fitWindow);
+      }
+      if (menuSeen !== null && snap.menu !== menuSeen) { view = 'settings'; pinned = true; hover = false; } // tray asked for the settings
+      menuSeen = snap.menu;
       snap.tunnels = snap.tunnels || [];
       detectToast(snap.sessions);
       detectTunnelToast(snap.tunnels);
@@ -186,7 +225,7 @@
         if (prev === null) { setBadge(top); setAnim(top === 'done' ? 'idle_happy' : top); }
         else transition(prev, top);
       }
-      if (!panel.hidden) renderPanel();
+      showPanel();
     } catch (_) { /* app is starting or restarting: try again next tick */ }
   };
   setInterval(poll, 400);
@@ -220,6 +259,12 @@
     clearTimeout(animTimer);
     setAnim('poke');
     animTimer = setTimeout(() => setAnim(back), len('poke'));
+  });
+  $('gear').addEventListener('click', () => { // settings view of the panel and back
+    view = view === 'settings' ? 'list' : 'settings';
+    pinned = true;
+    showPanel();
+    requestAnimationFrame(fitWindow);
   });
   fitWindow();
   scheduleShape();

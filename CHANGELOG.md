@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Settings: language (Tiếng Việt / English) and Mochi size (2x, 3x, 4x) are picked from a Settings button on the session panel, by a left click on the tray icon, or from the tray menu; saved in ~/.config/agentchi/settings.json. The language also applies to notifications and the tray
+- Clicking Mochi while the panel is open closes it; the panel opens on hover, and the Settings button keeps it open
+
 - Tray icon (StatusNotifier, works on Linux Mint Cinnamon, KDE and others) with the five design-kit state icons. Left click shows or hides Mochi; the menu has the session summary, the SSH tunnel count, Show/Hide and Quit. `AGENTCHI_TRAY=0` turns it off
 - The session panel and toasts flip when Mochi sits near a screen edge: down when it is near the top, to the right when it is near the left edge (toasts then use the left-tail art). The panel stays on Mochi's own monitor, so it works across several screens, and a drag that ends near an edge re-flips an open panel
 - Click-through: only Mochi, the panel and the toast take the mouse; the rest of the transparent window lets clicks reach the windows below (X11 input shape)

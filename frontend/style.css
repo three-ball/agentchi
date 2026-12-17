@@ -6,7 +6,9 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 /* The stack is anchored bottom-right; the window is resized to fit it (see app.js fitWindow). */
 #stack { position: absolute; right: 16px; bottom: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 #bottom { display: flex; align-items: center; }
-#wrap { position: relative; width: 96px; height: 96px; flex: none; }
+/* --s is the pet scale (2, 3 or 4); the app sets it from the saved choice. Everything but the pet stays at 1x. */
+:root { --s: 3; --pet: calc(32px * var(--s)); }
+#wrap { position: relative; width: var(--pet); height: var(--pet); flex: none; }
 [hidden] { display: none !important; }
 
 /* Near a screen edge the app flips the stack (see app.js applyFlip): .fy grows the panel down below the pet,
@@ -16,13 +18,13 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 #stack.fx { right: auto; left: 16px; align-items: flex-start; }
 #stack.fx #bottom { flex-direction: row-reverse; }
 
-/* Pet sprite: 32x32 frames, shown at 3x (96px). */
+/* Pet sprite: 32x32 frames, shown at 2x, 3x (default, 96px) or 4x. */
 .sp {
-  position: absolute; left: 0; top: 0; width: 96px; height: 96px;
-  background-size: auto 96px; background-repeat: no-repeat; image-rendering: pixelated;
+  position: absolute; left: 0; top: 0; width: var(--pet); height: var(--pet);
+  background-size: auto var(--pet); background-repeat: no-repeat; image-rendering: pixelated;
   animation: spr calc(var(--n) * var(--ms)) steps(var(--n), end) infinite;
 }
-@keyframes spr { to { background-position-x: calc(var(--n) * -96px); } }
+@keyframes spr { to { background-position-x: calc(var(--n) * var(--pet) * -1); } }
 .p-sleep      { background-image: url(assets/pet/pet_sleep.png);      --n: 4; --ms: 400ms; }
 .p-working    { background-image: url(assets/pet/pet_working.png);    --n: 6; --ms: 150ms; }
 .p-need       { background-image: url(assets/pet/pet_need.png);       --n: 6; --ms: 120ms; }
@@ -74,5 +76,14 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .fx .tt-need  { background-image: url(assets/ui/toast_need_left.png); }
 .fx .tt-done  { background-image: url(assets/ui/toast_done_left.png); }
 .fx .tt-error { background-image: url(assets/ui/toast_error_left.png); }
+
+/* Settings view inside the panel: same frame and rows, controls as in the design kit's board (.ctl). */
+.hr { display: flex; align-items: center; gap: 10px; }
+.ctl { font: inherit; color: #fff; background: #1A1A22; border: 2px solid #40867E; cursor: pointer; padding: 0 8px; height: 28px; min-width: 44px; }
+.ctl:hover, .ctl[aria-pressed=true] { color: #000; background: #BFF0D4; }
+.ctl:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+.rw.st { grid-template-columns: 110px 1fr; }
+.grp { display: flex; gap: 6px; }
+.grp .ctl { flex: 1; height: 44px; }
 
 @media (prefers-reduced-motion: reduce) { .sp, .bd { animation: none !important; } }

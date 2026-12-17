@@ -101,3 +101,20 @@ func TestPlace(t *testing.T) {
 		t.Errorf("no areas: got %+v", l)
 	}
 }
+
+func TestSettings(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "sub", "settings.json")
+	if s := LoadSettings(p); s.Lang != "" || s.Scale != DefaultScale {
+		t.Fatalf("missing file: %+v", s)
+	}
+	if err := SaveSettings(p, Settings{Lang: "vi", Scale: 4}); err != nil {
+		t.Fatal(err)
+	}
+	if s := LoadSettings(p); s.Lang != "vi" || s.Scale != 4 {
+		t.Fatalf("round trip: %+v", s)
+	}
+	// Unknown values fall back instead of breaking the app.
+	if s := (Settings{Lang: "fr", Scale: 9}).Normalize(); s.Lang != "" || s.Scale != DefaultScale {
+		t.Fatalf("normalize: %+v", s)
+	}
+}
