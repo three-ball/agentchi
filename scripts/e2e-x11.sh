@@ -71,7 +71,7 @@ CXPERM=$(python3 -c "import json,os; print(json.load(open(os.environ['HOME']+'/.
 CXPAY='{"session_id":"cx1","cwd":"/w/codexproj","hook_event_name":"PermissionRequest","model":"gpt-5","turn_id":"t1","tool_name":"Bash","tool_input":{"command":"npm test"}}'
 echo "$CXPAY" | bash -c "$CXPERM" > "$HOME/cx.out" & H=$!
 sleep 2; xdotool mousemove 1 1
-card_click 181 117   # Allow (no suggestions on a Codex card, so the buttons sit lower)
+card_click 148 117   # Allow (no suggestions on a Codex card, so the buttons sit lower)
 wait $H
 grep -q '"behavior":"allow"' "$HOME/cx.out" && ! grep -q updatedPermissions "$HOME/cx.out" && ok "Codex Allow answers in Codex's shape" || bad "no Codex allow answer: $(cat $HOME/cx.out)"
 [ "$(curl -s localhost:47821/api/state | python3 -c "import sys,json; print([s['agent'] for s in json.load(sys.stdin)['sessions'] if s['id']=='cx1'][0])")" = codex ] && ok "session is labelled codex" || bad "session not labelled codex"
