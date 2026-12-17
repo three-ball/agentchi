@@ -3,7 +3,7 @@
 import json, os, sys
 
 MARKER = "# agentchi"
-EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "PermissionRequest", "Stop", "SessionEnd"]
+EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "PermissionRequest", "PreToolUse", "Stop", "SessionEnd"]
 PERMISSION_TIMEOUT = 130  # seconds; must outlast the server wait (110 s) and the curl limit (125 s)
 
 
@@ -19,10 +19,13 @@ def permission_command(addr):
 
 def hook_entry(ev, addr):
     h = {"type": "command", "command": command(addr)}
-    if ev == "PermissionRequest":
+    if ev in ("PermissionRequest", "PreToolUse"):
         h["command"] = permission_command(addr)
         h["timeout"] = PERMISSION_TIMEOUT
-    return {"hooks": [h]}
+    e = {"hooks": [h]}
+    if ev == "PreToolUse":
+        e["matcher"] = "AskUserQuestion"
+    return e
 
 
 def load(path):

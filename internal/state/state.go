@@ -29,7 +29,7 @@ type Session struct {
 	Status  Status    `json:"status"`
 	Since   time.Time `json:"since"`
 	Message string    `json:"message,omitempty"`
-	Last    string    `json:"last,omitempty"` // the agent's last message, shown by the panel's peek
+	Last    string    `json:"last,omitempty"`    // the agent's last message, shown by the panel's peek
 	Summary string    `json:"summary,omitempty"` // one line of Last, for the toast and the notification when a session finishes
 }
 

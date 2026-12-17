@@ -21,23 +21,44 @@ type Suggestion struct {
 	Raw      json.RawMessage `json:"-"`
 }
 
-// Request is one pending permission prompt.
+// Option is one choice of a question Claude asks (AskUserQuestion).
+type Option struct {
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+}
+
+// Question is one question of an AskUserQuestion call. The answer is an option label, several joined by ", "
+// (Multi), or any free text.
+type Question struct {
+	Question string   `json:"question"`
+	Header   string   `json:"header,omitempty"`
+	Options  []Option `json:"options"`
+	Multi    bool     `json:"multi"`
+}
+
+// Request is one pending permission prompt, or (Kind "question") one AskUserQuestion call.
 type Request struct {
-	ID          string       `json:"id"`
-	Host        string       `json:"host"`
-	SessionID   string       `json:"session"`
-	Name        string       `json:"name"`
-	Tool        string       `json:"tool"`
-	Summary     string       `json:"summary"`
-	Detail      string       `json:"detail"`
-	Suggestions []Suggestion `json:"suggest"`
-	Since       time.Time    `json:"since"`
+	Kind        string          `json:"kind"` // "permission" or "question"
+	Questions   []Question      `json:"questions,omitempty"`
+	Hook        string          `json:"-"` // the hook event that asked: PermissionRequest or PreToolUse
+	Input       json.RawMessage `json:"-"` // the tool_input, returned with the answers added
+	ID          string          `json:"id"`
+	Host        string          `json:"host"`
+	SessionID   string          `json:"session"`
+	Name        string          `json:"name"`
+	Tool        string          `json:"tool"`
+	Summary     string          `json:"summary"`
+	Detail      string          `json:"detail"`
+	Suggestions []Suggestion    `json:"suggest"`
+	Since       time.Time       `json:"since"`
 }
 
 // Decision is the user's answer.
 type Decision struct {
 	Allow      bool
-	Suggestion *Suggestion // set when the user picked one of the suggestions (always an allow)
+	Suggestion *Suggestion       // set when the user picked one of the suggestions (always an allow)
+	Answers    map[string]string // question text -> answer, for a question
+	Skip       bool              // "answer in the terminal": no decision
 }
 
 // Outcome says how Wait ended.
@@ -107,6 +128,8 @@ func (b *Broker) Decide(id, choice string) error {
 	case choice == "allow":
 		d.Allow = true
 	case choice == "deny":
+	case choice == "skip":
+		d.Skip = true
 	case strings.HasPrefix(choice, "s"):
 		var n int
 		if _, err := fmt.Sscanf(choice[1:], "%d", &n); err != nil || n < 0 || n >= len(e.req.Suggestions) {
@@ -122,6 +145,33 @@ func (b *Broker) Decide(id, choice string) error {
 		return nil
 	default:
 		return ErrUnknown // already answered
+	}
+}
+
+// Answer answers a question request: one non-empty answer for every question.
+func (b *Broker) Answer(id string, answers map[string]string) error {
+	b.mu.Lock()
+	e := b.pend[id]
+	b.mu.Unlock()
+	if e == nil {
+		return ErrUnknown
+	}
+	if e.req.Kind != "question" {
+		return errors.New("not a question")
+	}
+	out := map[string]string{}
+	for _, q := range e.req.Questions {
+		a := strings.TrimSpace(answers[q.Question])
+		if a == "" {
+			return errors.New("missing answer to: " + q.Question)
+		}
+		out[q.Question] = a
+	}
+	select {
+	case e.ch <- Decision{Allow: true, Answers: out}:
+		return nil
+	default:
+		return ErrUnknown
 	}
 }
 
@@ -152,6 +202,26 @@ func (b *Broker) CancelSession(host, sessionID string) {
 			}
 		}
 	}
+}
+
+// Reply is what the hook that asked r prints for Claude Code. Answers go back as updatedInput (the original
+// tool_input plus "answers"), through PermissionRequest or PreToolUse, whichever asked.
+func Reply(r Request, d Decision) []byte {
+	if d.Answers == nil {
+		return Output(d)
+	}
+	in := map[string]json.RawMessage{}
+	_ = json.Unmarshal(r.Input, &in)
+	in["answers"], _ = json.Marshal(d.Answers)
+	if r.Hook == "PreToolUse" {
+		b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{
+			"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": in}})
+		return b
+	}
+	b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{
+		"hookEventName": "PermissionRequest",
+		"decision":      map[string]any{"behavior": "allow", "updatedInput": in}}})
+	return b
 }
 
 // Output is the JSON a PermissionRequest hook prints for Claude Code.

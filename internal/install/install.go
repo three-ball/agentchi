@@ -16,7 +16,7 @@ import (
 const Marker = "# agentchi"
 
 // Events are the Claude Code hook events Agentchi listens to.
-var Events = []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "PermissionRequest", "Stop", "SessionEnd"}
+var Events = []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "PermissionRequest", "PreToolUse", "Stop", "SessionEnd"}
 
 // PermissionTimeout is the hook timeout (seconds) written for PermissionRequest. That hook blocks while the dock waits
 // for an answer, so it must outlast server.DefaultPermTimeout (110 s) and the curl limit below (125 s).
@@ -38,11 +38,15 @@ func PermissionCommand(addr string) string {
 // hookEntry is the settings.json entry Agentchi adds for event ev.
 func hookEntry(ev, addr string) map[string]any {
 	h := map[string]any{"type": "command", "command": Command(addr)}
-	if ev == "PermissionRequest" {
+	if ev == "PermissionRequest" || ev == "PreToolUse" {
 		h["command"] = PermissionCommand(addr)
 		h["timeout"] = PermissionTimeout
 	}
-	return map[string]any{"hooks": []any{h}}
+	e := map[string]any{"hooks": []any{h}}
+	if ev == "PreToolUse" { // only questions: the dock answers AskUserQuestion; every other tool is untouched
+		e["matcher"] = "AskUserQuestion"
+	}
+	return e
 }
 
 // DefaultSettingsPath is ~/.claude/settings.json.

@@ -33,6 +33,7 @@ type Parsed struct {
 func Parse(r io.Reader, host string) (Parsed, error) {
 	var p struct {
 		SessionID   string            `json:"session_id"`
+		Hook        string            `json:"hook_event_name"`
 		CWD         string            `json:"cwd"`
 		ToolName    string            `json:"tool_name"`
 		ToolInput   json.RawMessage   `json:"tool_input"`
@@ -44,9 +45,16 @@ func Parse(r io.Reader, host string) (Parsed, error) {
 	if p.SessionID == "" || p.ToolName == "" {
 		return Parsed{}, errors.New("missing session_id or tool_name")
 	}
-	req := Request{Host: host, SessionID: p.SessionID, Tool: p.ToolName}
+	req := Request{Kind: "permission", Host: host, SessionID: p.SessionID, Tool: p.ToolName, Hook: p.Hook, Input: p.ToolInput}
 	if i := strings.LastIndex(strings.TrimRight(p.CWD, "/"), "/"); i >= 0 {
 		req.Name = strings.TrimRight(p.CWD, "/")[i+1:]
+	}
+	if p.ToolName == "AskUserQuestion" {
+		req.Kind, req.Questions = "question", questions(p.ToolInput)
+		if len(req.Questions) == 0 {
+			return Parsed{}, errors.New("AskUserQuestion without questions")
+		}
+		return Parsed{SessionID: p.SessionID, CWD: p.CWD, Request: req}, nil
 	}
 	req.Summary, req.Detail = describe(p.ToolInput)
 	for _, raw := range p.Suggestions {
@@ -60,6 +68,37 @@ func Parse(r io.Reader, host string) (Parsed, error) {
 		req.Suggestions = append(req.Suggestions, Suggestion{Type: s.Type, Text: suggestionText(s), Behavior: s.Behavior, Raw: raw})
 	}
 	return Parsed{SessionID: p.SessionID, CWD: p.CWD, Request: req}, nil
+}
+
+// questions reads the AskUserQuestion tool_input; text is cut to what the card can show.
+func questions(raw json.RawMessage) []Question {
+	var in struct {
+		Questions []struct {
+			Question string `json:"question"`
+			Header   string `json:"header"`
+			Options  []struct {
+				Label       string `json:"label"`
+				Description string `json:"description"`
+			} `json:"options"`
+			MultiSelect bool `json:"multiSelect"`
+		} `json:"questions"`
+	}
+	if json.Unmarshal(raw, &in) != nil {
+		return nil
+	}
+	var out []Question
+	for _, q := range in.Questions {
+		if q.Question == "" {
+			continue
+		}
+		// shortcut: Question text is the answers' key, so it is kept whole; only the display copy of options is clipped.
+		x := Question{Question: q.Question, Header: clip(q.Header, 24), Multi: q.MultiSelect}
+		for _, o := range q.Options {
+			x.Options = append(x.Options, Option{Label: o.Label, Description: clip(o.Description, 120)})
+		}
+		out = append(out, x)
+	}
+	return out
 }
 
 func suggestionText(s suggestion) string {

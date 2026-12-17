@@ -115,13 +115,13 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		name := p.Request.Name
 		store.Apply(state.Event{SessionID: p.SessionID, Host: host, CWD: p.CWD, Name: name, Status: state.Need, Message: "permission: " + p.Request.Tool})
 		d, out := o.broker.Wait(p.Request, o.timeout, r.Context().Done())
-		if out != perm.Decided {
+		if out != perm.Decided || d.Skip {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		store.Apply(state.Event{SessionID: p.SessionID, Host: host, Status: state.Working})
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(perm.Output(d))
+		_, _ = w.Write(perm.Reply(p.Request, d))
 	})
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -245,14 +245,34 @@ func UIHandler(b *perm.Broker) http.Handler {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		switch err := b.Decide(req.ID, req.Choice); err {
-		case nil:
-			w.WriteHeader(http.StatusNoContent)
-		case perm.ErrUnknown:
-			http.Error(w, err.Error(), http.StatusGone)
-		default:
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		reply(w, b.Decide(req.ID, req.Choice))
+	})
+	// POST /ui/permissions/answer {ID, Answers: {question: answer}}: the reply to an AskUserQuestion card.
+	mux.HandleFunc("/ui/permissions/answer", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", http.StatusMethodNotAllowed)
+			return
 		}
+		var req struct {
+			ID      string
+			Answers map[string]string
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		reply(w, b.Answer(req.ID, req.Answers))
 	})
 	return mux
+}
+
+func reply(w http.ResponseWriter, err error) {
+	switch err {
+	case nil:
+		w.WriteHeader(http.StatusNoContent)
+	case perm.ErrUnknown:
+		http.Error(w, err.Error(), http.StatusGone)
+	default:
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	}
 }

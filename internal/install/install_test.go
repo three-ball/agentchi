@@ -113,3 +113,15 @@ func TestPermissionHookBlocksWithLongTimeout(t *testing.T) {
 		t.Fatalf("Stop hook %v", s)
 	}
 }
+
+func TestPreToolUseHookOnlyMatchesQuestions(t *testing.T) {
+	p := write(t, `{}`)
+	if _, err := Install(p, addr); err != nil {
+		t.Fatal(err)
+	}
+	e := read(t, p)["hooks"].(map[string]any)["PreToolUse"].([]any)[0].(map[string]any)
+	h := e["hooks"].([]any)[0].(map[string]any)
+	if e["matcher"] != "AskUserQuestion" || !strings.Contains(h["command"].(string), "/permission?host=") || h["timeout"] != float64(PermissionTimeout) {
+		t.Fatalf("entry %v", e)
+	}
+}

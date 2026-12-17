@@ -245,3 +245,62 @@ func TestPermissionCancelledByTerminal(t *testing.T) {
 		t.Fatalf("cancelled request answered %d", got.Code)
 	}
 }
+
+const askBody = `{"session_id":"q1","cwd":"/w/shop","hook_event_name":"PreToolUse","tool_name":"AskUserQuestion",
+"tool_input":{"questions":[{"question":"Which framework?","header":"Framework","options":[{"label":"React","description":"UI"},{"label":"Vue","description":"UI 2"}],"multiSelect":false}]}}`
+
+func TestQuestionAnswerFlow(t *testing.T) {
+	store, b := state.NewStore(), perm.New()
+	h := Handler(store, "en", nil, nil, WithPermissions(b, 5*time.Second))
+	ui := UIHandler(b)
+	res := postPermission(h, askBody)
+	req := waitPending(t, b)
+	if req.Kind != "question" || len(req.Questions) != 1 || req.Questions[0].Options[1].Label != "Vue" {
+		t.Fatalf("pending %+v", req)
+	}
+	post := func(path, body string) int {
+		rec := httptest.NewRecorder()
+		ui.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+		return rec.Code
+	}
+	if c := post("/ui/permissions/answer", `{"ID":"`+req.ID+`","Answers":{}}`); c != http.StatusBadRequest {
+		t.Fatalf("empty answer = %d, want 400", c)
+	}
+	// Free text, not one of the options, with unicode.
+	if c := post("/ui/permissions/answer", `{"ID":"`+req.ID+`","Answers":{"Which framework?":"Svelte, nhé"}}`); c != http.StatusNoContent {
+		t.Fatalf("answer = %d", c)
+	}
+	got := <-res
+	var out struct {
+		Hook struct {
+			Updated struct {
+				Questions []any             `json:"questions"`
+				Answers   map[string]string `json:"answers"`
+			} `json:"updatedInput"`
+			PD string `json:"permissionDecision"`
+		} `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal(got.Body.Bytes(), &out); err != nil || out.Hook.PD != "allow" ||
+		out.Hook.Updated.Answers["Which framework?"] != "Svelte, nhé" || len(out.Hook.Updated.Questions) != 1 {
+		t.Fatalf("PreToolUse reply %v: %s", err, got.Body.String())
+	}
+}
+
+func TestQuestionViaPermissionRequestAndSkip(t *testing.T) {
+	b := perm.New()
+	h := Handler(state.NewStore(), "en", nil, nil, WithPermissions(b, 5*time.Second))
+	res := postPermission(h, strings.Replace(askBody, "PreToolUse", "PermissionRequest", 1))
+	req := waitPending(t, b)
+	if err := b.Answer(req.ID, map[string]string{"Which framework?": "React"}); err != nil {
+		t.Fatal(err)
+	}
+	if body := (<-res).Body.String(); !strings.Contains(body, `"decision":{"behavior":"allow","updatedInput"`) || !strings.Contains(body, `"answers":{"Which framework?":"React"}`) {
+		t.Fatalf("PermissionRequest reply %s", body)
+	}
+	res = postPermission(h, askBody)
+	req = waitPending(t, b)
+	_ = b.Decide(req.ID, "skip")
+	if got := <-res; got.Code != http.StatusNoContent {
+		t.Fatalf("skip = %d, want 204 (terminal asks)", got.Code)
+	}
+}
