@@ -9,7 +9,7 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - Linux first (Linux Mint / Ubuntu X11). Go + [Wails v3](https://v3.wails.io)
 
 > Status: early. Pet window, session panel, toasts, desktop notifications and hook intake work.
-> The SSH tunnel and Allow/Deny are on the [roadmap](docs/ROADMAP.md).
+> Remote servers work through an SSH tunnel: `agentchi hooks install --ssh my-server` (see [docs](docs/claude-hooks.md)). Allow/Deny is on the [roadmap](docs/ROADMAP.md).
 
 ## Run
 

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"fmt"
 	"io/fs"
@@ -10,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,6 +23,7 @@ import (
 	"github.com/three-ball/agentchi/internal/notify"
 	"github.com/three-ball/agentchi/internal/server"
 	"github.com/three-ball/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/tunnel"
 )
 
 //go:embed all:frontend
@@ -30,6 +33,9 @@ var frontend embed.FS
 // reach it through an SSH reverse tunnel, never directly.
 const defaultAddr = "127.0.0.1:47821"
 
+// defaultPort is the port hooks use on a remote machine (its own loopback).
+const defaultPort = 47821
+
 // Window size when only the pet is shown. The frontend asks for bigger sizes
 // when the session panel or a toast is visible.
 const petW, petH = 128, 144
@@ -37,6 +43,9 @@ const petW, petH = 128, 144
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "hooks" {
 		os.Exit(hooksCmd(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "hosts" {
+		os.Exit(hostsCmd(os.Args[2:]))
 	}
 	store := state.NewStore()
 	if os.Getenv("AGENTCHI_NOTIFY") != "0" {
@@ -66,6 +75,19 @@ func main() {
 	}
 	go func() { log.Fatal(http.Serve(ln, api)) }()
 	log.Printf("agentchi: listening for hook events on http://%s/event", addr)
+
+	// One supervised SSH reverse tunnel per remote machine in hosts.json.
+	tctx, stopTunnels := context.WithCancel(context.Background())
+	defer stopTunnels()
+	if hosts, err := config.LoadHosts(config.HostsPath()); err != nil {
+		log.Printf("agentchi: ignoring hosts.json: %v", err)
+	} else {
+		tm := &tunnel.Manager{LocalAddr: addr, Logf: log.Printf}
+		for _, h := range hosts {
+			log.Printf("agentchi: opening tunnel to %s (remote port %d)", h.SSH, h.Port(defaultPort))
+			go tm.Run(tctx, h.SSH, h.Port(defaultPort))
+		}
+	}
 
 	sub, err := fs.Sub(frontend, "frontend")
 	if err != nil {
@@ -164,19 +186,71 @@ func main() {
 	}
 }
 
-// hooksCmd implements `agentchi hooks install|uninstall|status [settings.json]`.
+// hooksCmd implements
+//
+//	agentchi hooks install|uninstall|status [--ssh HOST] [settings.json]
+//
+// With --ssh the hooks are changed on that machine instead (it needs python3
+// and curl there). The remote hooks post to 127.0.0.1:<remote port>, which the
+// tunnel started by the app forwards back to this machine.
 func hooksCmd(args []string) int {
 	usage := func() int {
-		fmt.Fprintln(os.Stderr, "usage: agentchi hooks install|uninstall|status [path/to/settings.json]")
+		fmt.Fprintln(os.Stderr, "usage: agentchi hooks install|uninstall|status [--ssh HOST] [path/to/settings.json]")
 		return 2
 	}
 	if len(args) == 0 {
 		return usage()
 	}
-	path := ""
-	if len(args) > 1 {
-		path = args[1]
-	} else {
+	action := args[0]
+	var sshHost, path string
+	rest := args[1:]
+	for i := 0; i < len(rest); i++ {
+		switch {
+		case rest[i] == "--ssh" && i+1 < len(rest):
+			sshHost = rest[i+1]
+			i++
+		case strings.HasPrefix(rest[i], "-"):
+			return usage()
+		default:
+			path = rest[i]
+		}
+	}
+	if action != "install" && action != "uninstall" && action != "status" {
+		return usage()
+	}
+	addr := os.Getenv("AGENTCHI_ADDR")
+	if addr == "" {
+		addr = defaultAddr
+	}
+
+	if sshHost != "" {
+		port := defaultPort
+		hosts, _ := config.LoadHosts(config.HostsPath())
+		for _, h := range hosts {
+			if h.SSH == sshHost {
+				port = h.Port(defaultPort)
+			}
+		}
+		r, err := install.Remote("", sshHost, action, fmt.Sprintf("127.0.0.1:%d", port), path)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "agentchi:", err)
+			return 1
+		}
+		fmt.Printf("%s:%s %s: hooks on %v\n", sshHost, r.Path, action, r.Events)
+		if action == "install" {
+			// Remember the machine so the app opens its tunnel.
+			if hosts, added := config.AddHost(hosts, sshHost); added {
+				if err := config.SaveHosts(config.HostsPath(), hosts); err != nil {
+					fmt.Fprintln(os.Stderr, "agentchi: cannot save host list:", err)
+					return 1
+				}
+				fmt.Printf("added %s to %s (the tunnel opens next time Agentchi starts)\n", sshHost, config.HostsPath())
+			}
+		}
+		return 0
+	}
+
+	if path == "" {
 		p, err := install.DefaultSettingsPath()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -184,15 +258,11 @@ func hooksCmd(args []string) int {
 		}
 		path = p
 	}
-	addr := os.Getenv("AGENTCHI_ADDR")
-	if addr == "" {
-		addr = defaultAddr
-	}
 	var (
 		list []string
 		err  error
 	)
-	switch args[0] {
+	switch action {
 	case "install":
 		list, err = install.Install(path, addr)
 		if err == nil {
@@ -212,12 +282,51 @@ func hooksCmd(args []string) int {
 		if err == nil {
 			fmt.Printf("%s: agentchi hooks on %v\n", path, list)
 		}
-	default:
-		return usage()
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "agentchi:", err)
 		return 1
 	}
 	return 0
+}
+
+// hostsCmd implements `agentchi hosts add|remove|list`: the machines whose
+// hooks reach Agentchi through an SSH reverse tunnel.
+func hostsCmd(args []string) int {
+	usage := func() int {
+		fmt.Fprintln(os.Stderr, "usage: agentchi hosts list | add HOST | remove HOST   (HOST is anything `ssh` accepts)")
+		return 2
+	}
+	if len(args) == 0 {
+		return usage()
+	}
+	path := config.HostsPath()
+	hosts, err := config.LoadHosts(path)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "agentchi:", err)
+		return 1
+	}
+	switch {
+	case args[0] == "list":
+		for _, h := range hosts {
+			fmt.Printf("%s (remote port %d)\n", h.SSH, h.Port(defaultPort))
+		}
+		return 0
+	case (args[0] == "add" || args[0] == "remove") && len(args) == 2:
+		var changed bool
+		if args[0] == "add" {
+			hosts, changed = config.AddHost(hosts, args[1])
+		} else {
+			hosts, changed = config.RemoveHost(hosts, args[1])
+		}
+		if changed {
+			if err := config.SaveHosts(path, hosts); err != nil {
+				fmt.Fprintln(os.Stderr, "agentchi:", err)
+				return 1
+			}
+		}
+		fmt.Printf("%s: %s %s\n", args[0], args[1], map[bool]string{true: "done", false: "nothing to change"}[changed])
+		return 0
+	}
+	return usage()
 }

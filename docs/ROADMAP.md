@@ -6,7 +6,7 @@
 - [x] Remember window position
 - [ ] Keep the window on screen when the pet sits near an edge (flip the panel)
 - [ ] Click-through for the empty part of the window
-- [ ] SSH reverse tunnel owned by Agentchi, one-command hook installer for remote servers
+- [x] SSH reverse tunnel owned by Agentchi, one-command hook installer for remote servers
 - [ ] Tray icon with the 5 state icons
 - [ ] v1.1: Allow / Deny from the dock (PermissionRequest hook), last-message peek
 - [ ] v2: quick replies, Codex adapter, GNOME Wayland support

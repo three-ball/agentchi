@@ -39,6 +39,17 @@ The `|| true` keeps Claude Code working when Agentchi is not running.
 | StopFailure | error |
 | SessionEnd | session removed |
 
-**Remote machines (SSH)** are not wired up yet: the plan is an SSH reverse tunnel that Agentchi
-owns, so hooks on the server can keep posting to `127.0.0.1:47821`. Until then you can run
-`ssh -R 47821:127.0.0.1:47821 your-server` by hand and install the same hooks there.
+**Remote machines (SSH).** Agentchi can keep an SSH reverse tunnel open for you and install the hooks on the server:
+
+```sh
+agentchi hooks install --ssh my-server     # needs python3 and curl on the server
+```
+
+This edits `~/.claude/settings.json` on the server (same rules as locally: other keys kept, backup
+`settings.json.agentchi.bak`, safe to repeat) and remembers `my-server` in `~/.config/agentchi/hosts.json`.
+When Agentchi starts it runs `ssh -N -R 127.0.0.1:47821:127.0.0.1:47821 my-server` for every host in that file
+and reconnects with backoff when the link drops. It uses your normal `ssh`, so `~/.ssh/config`, keys, agent and
+`ProxyJump` all work; it must log in without a password prompt (`BatchMode`). Hooks on the server show up with
+the server's hostname. Manage hosts with `agentchi hosts list|add|remove`; remove the hooks with
+`agentchi hooks uninstall --ssh my-server`. Set `"remote_port"` in a host entry if 47821 is taken on the server.
+Restart Claude sessions already running on the server: hooks load at session start.
