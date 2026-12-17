@@ -3,7 +3,7 @@
 A tiny pixel pet that floats on your desktop and shows what your AI coding agents are doing.
 Working, waiting for you, done, or failed: glance at the pet instead of watching windows.
 
-<p align="center"><img src="docs/images/demo.gif" alt="Mochi goes from sleeping to working, asks for you, then celebrates; the session list opens on hover" width="440"></p>
+<p align="center"><img src="docs/images/demo.gif" alt="Mochi goes from sleeping to working, asks for you, then celebrates; the session list opens on hover" width="480"></p>
 
 - Always-on-top, transparent, frameless, drag it anywhere on screen (it stays inside your monitors and remembers the spot)
 - Tray icon that follows the state (Needs you / Error / Working / Done / Idle): left click shows or hides the pet, the menu has a summary, the SSH tunnel status and Quit
@@ -17,40 +17,48 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - Reads Claude Code and Codex CLI hooks; each session carries a CC / CX tag ([docs/codex-hooks.md](docs/codex-hooks.md))
 - Linux first (Linux Mint / Ubuntu on X11, and GNOME on Wayland through XWayland). Go + [Wails v3](https://v3.wails.io)
 
-> Status: early. Pet window, session panel, toasts, desktop notifications and hook intake work.
+> Status: early. Pet window, session panel, toasts, desktop notifications and hook intake work for Claude Code and Codex.
 > Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)). Allow/Deny from the dock works for local and remote sessions (see [Allow / Deny](#allow--deny-from-the-dock)).
 
 ## Screenshots
 
+All screenshots are the real UI rendered at 3x and show the whole window, so nothing is cropped.
+
 **Mochi shows the most urgent state.**
 
-![Mochi: idle, working, needs you, done, error](docs/images/states.png)
+<p align="center"><img src="docs/images/states.png" alt="Mochi: idle, working, needs you, done, error" width="100%"></p>
 
-**Hover or click the pet for the session list**, including the SSH tunnels to your remote servers (Up / Connecting / Down).
+**Hover or click the pet for the session list** (left), with a CC (Claude Code) or CX (Codex) tag on every session and the SSH tunnels to your remote servers (Up / Connecting / Down). **Click a session** to peek at the agent's last message, click again to close (right).
 
-![Session panel with four sessions and two SSH tunnels](docs/images/panel.png)
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/panel.png" alt="Session panel with four sessions and two SSH tunnels" width="100%"></td>
+<td width="50%" valign="top"><img src="docs/images/peek.png" alt="Session panel with the last message of a session open" width="100%"></td>
+</tr>
+</table>
 
-**Allow / Deny** appears when Claude Code asks for permission. It shows the tool and the command, plus any options Claude suggests.
+**Allow / Deny** appears when an agent asks for permission. It shows the tool and the command, plus any options the agent suggests. **Quick replies** show the options of a question the agent asks.
 
-![Permission card with Allow, Deny and Always allow](docs/images/permission.png)
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/permission.png" alt="Permission card with Allow, Deny and Always allow" width="100%"></td>
+<td width="50%" valign="top"><img src="docs/images/question-card.png" alt="Question card with options and a text box" width="100%"></td>
+</tr>
+</table>
 
-**Click a session** to peek at the agent's last message (click again to close).
+**A toast pops up** when a session needs you, finishes (with the first sentence of the answer) or fails. A desktop notification goes out too.
 
-![Session panel with the last message of a session open](docs/images/peek.png)
-
-**A toast pops up** when a session needs you, finishes or fails (a desktop notification goes out too).
-
-![Toasts: needs your attention, finished, hit an error](docs/images/toasts.png)
+<p align="center"><img src="docs/images/toasts.png" alt="Toasts: needs your attention, finished with a summary, hit an error" width="60%"></p>
 
 **Settings** (button on the panel, left click on the tray icon, or the tray menu): language VI / EN and Mochi size 2x / 3x / 4x.
 
-![Settings in English and Vietnamese](docs/images/settings.png)
+<p align="center"><img src="docs/images/settings.png" alt="Settings in English and Vietnamese" width="100%"></p>
 
 **Tray icon** follows the state: left click shows or hides the pet, the menu has a summary, the SSH tunnel status and Quit.
 
-![Tray icons: idle, working, needs you, done, error](docs/images/tray.png)
+<p align="center"><img src="docs/images/tray.png" alt="Tray icons: idle, working, needs you, done, error" width="80%"></p>
 
-> The screenshots are the real UI captured on a virtual X11 screen with fake events (`scripts/fake-event.sh`); the tray icons are the shipped icon files on a mock panel.
+> The screenshots are the shipped `frontend/` with fake sessions; the tray icons are the shipped icon files (`packaging/icons`) on a mock panel. To try the same states yourself, use `scripts/fake-event.sh`.
 
 ## Install
 
@@ -85,36 +93,47 @@ To connect real Claude Code sessions see [docs/claude-hooks.md](docs/claude-hook
 ## Local Claude Code
 
 ```bash
-bin/agentchi hooks install      # adds 7 hooks to ~/.claude/settings.json (backup kept, safe to repeat)
+bin/agentchi hooks install      # adds 8 hooks to ~/.claude/settings.json (backup kept, safe to repeat)
 bin/agentchi hooks status
 bin/agentchi hooks uninstall
 ```
 
 Restart Claude sessions that were already open: hooks load when a session starts.
 
+## Codex CLI
+
+```bash
+bin/agentchi hooks install --agent codex            # merges 6 hooks into ~/.codex/hooks.json (backup kept, safe to repeat)
+bin/agentchi hooks status --agent codex
+bin/agentchi hooks uninstall --agent codex
+bin/agentchi hooks install --agent codex --ssh HOST # same on a server
+```
+
+Codex runs new hooks only after you trust them: open Codex and run `/hooks` once (again after an Agentchi update). Codex sessions show working / needs you / done with the reply summary, and Allow / Deny works too; they carry a **CX** tag next to Claude Code's **CC**. Codex has no `SessionEnd`, `Notification` or `StopFailure` hook, so a finished session stays Done until you quit Agentchi and there is no Error state. Details: [docs/codex-hooks.md](docs/codex-hooks.md).
+
 ## Allow / Deny from the dock
 
-`hooks install` also adds a `PermissionRequest` hook. While Claude Code waits for you, that hook waits for the dock:
+Works for Claude Code and Codex. `hooks install` also adds a `PermissionRequest` hook. While Claude Code waits for you, that hook waits for the dock:
 
 - **Allow** and **Deny** answer the request. Extra buttons appear when Claude Code offers options, for example "Always allow Bash(npm test:*)" or "Switch mode to acceptEdits"; picking one allows this request and applies that option.
 - If you do not answer within about 110 seconds, or Agentchi is not running, or the tunnel to a remote server is down, the hook prints nothing and Claude Code shows its normal prompt in the terminal. Answering in the terminal first also removes the card.
 - Several requests queue up (1/2, ...). Only the dock itself can answer: the endpoint is not on the hook port, so other users of a remote server cannot approve anything through the tunnel.
 
-Run `agentchi hooks install` (and `--ssh HOST` for servers) again after updating from 0.2; it only adds what is missing. Restart Claude sessions that were already open.
+Run `agentchi hooks install` (and `--ssh HOST` for servers) again after updating from an older version; it only adds what is missing. Restart Claude sessions that were already open.
 
 ## Quick replies and the reply summary
 
 `hooks install` also adds a `PreToolUse` hook that matches only `AskUserQuestion`. When Claude asks you a question, the dock shows a card with its options; pick one (several for multi-select), or type your own text, and Claude gets that answer. "Reply in terminal" hands the question back to the terminal. Not answered in about 110 seconds, Agentchi not running or the tunnel down: Claude asks in the terminal as before.
 
-![Question card with options and a text box](docs/images/question-card.jpg)
+<p align="center"><img src="docs/images/question-card.png" alt="Question card with options and a text box" width="60%"></p>
 
 When a session finishes, the toast and notification carry the first meaningful sentence of Claude's last message, taken from the `Stop` hook (so it works over SSH too). An LLM summary is on the [roadmap](docs/ROADMAP.md).
 
-![Finished toast with a summary of the answer](docs/images/toast-summary.png)
+<p align="center"><img src="docs/images/toast-summary.png" alt="Finished toast with a summary of the answer" width="60%"></p>
 
 If a hook is missing (an older install), the session list shows an orange hint with the command to run, for this machine and for each SSH server (checked read-only every 10 minutes).
 
-![Hint to run agentchi hooks install](docs/images/hooks-hint.png)
+<p align="center"><img src="docs/images/hooks-hint.png" alt="Hint to run agentchi hooks install" width="60%"></p>
 
 ## GNOME on Wayland
 
