@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-17)
 
 - Codex CLI support: `agentchi hooks install|uninstall|status --agent codex [--ssh HOST]` manages `~/.codex/hooks.json` (other hooks kept). Codex sessions show working / needs you / done, with the reply summary in the toast; Allow / Deny works through Codex's `PermissionRequest` hook. Codex asks you to trust new hooks once: run `/hooks` in Codex after installing. See docs/codex-hooks.md
 - Each session in the panel, toast and permission card carries a small CC (Claude Code) or CX (Codex) tag in the Mochi palette
 - `/event` and `/permission` take an optional `agent=codex` query parameter (default Claude Code)
+- GNOME on Wayland: on a Wayland session the app starts GTK with the X11 backend (XWayland) so the window stays on top, keeps its position, flips and lets clicks through, as on X11. It is also shown on every workspace and left out of Alt+Tab. `AGENTCHI_BACKEND=x11|wayland|auto` overrides; a `GDK_BACKEND` you set is respected
+- `E2E_WAYLAND=1 scripts/e2e-x11.sh` runs the end-to-end checks on a headless mutter (GNOME's compositor)
 
 ## 0.4.0
 

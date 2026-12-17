@@ -25,6 +25,16 @@ static int set_input_shape(void *win, int *r, int n) {
 	cairo_region_destroy(reg);
 	return 1;
 }
+
+// Dock behaviour for desktops that do not give a plain window these by itself (GNOME): visible on every
+// workspace, kept above other windows, and left out of the taskbar and Alt+Tab.
+static void set_dock_hints(void *win) {
+	GtkWindow *w = GTK_WINDOW(win);
+	gtk_window_stick(w);
+	gtk_window_set_keep_above(w, TRUE);
+	gtk_window_set_skip_taskbar_hint(w, TRUE);
+	gtk_window_set_skip_pager_hint(w, TRUE);
+}
 */
 import "C"
 
@@ -50,4 +60,11 @@ func setInputShape(win unsafe.Pointer, rects [][4]int) error {
 		return errors.New("window is not realized yet")
 	}
 	return nil
+}
+
+// setDockHints must run on the GTK main thread. win is the GtkWindow.
+func setDockHints(win unsafe.Pointer) {
+	if win != nil {
+		C.set_dock_hints(win)
+	}
 }

@@ -11,3 +11,6 @@ import (
 func setInputShape(unsafe.Pointer, [][4]int) error {
 	return errors.New("click-through is not supported here")
 }
+
+// setDockHints is only needed on GTK3.
+func setDockHints(unsafe.Pointer) {}
