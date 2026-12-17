@@ -7,6 +7,7 @@
 - Click-through: only Mochi, the panel and the toast take the mouse; the rest of the transparent window lets clicks reach the windows below (X11 input shape)
 - `scripts/e2e-x11.sh` checks click-through and flipping on a throwaway X server
 - Toast text that is too long (e.g. a long project name and host) is now cut with an ellipsis inside the frame instead of running over its border
+- Clicking Mochi again to unpin the session panel now closes it even while the pointer is still over Mochi
 
 ## 0.1.2
 

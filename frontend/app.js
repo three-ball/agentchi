@@ -211,7 +211,9 @@
   }, true);
   pet.addEventListener('click', () => { // click: poke, and pin or unpin the panel
     if (dragMoved) { dragMoved = false; return; } // that was a drop, not a click
-    pinned = !pinned;
+    clearTimeout(hoverTimer);
+    // Hovering already opens the panel, so a click while it is open must close it: drop hover too.
+    if (hover || pinned) hover = pinned = false; else pinned = true;
     showPanel();
     if (anim === 'poke') return;
     const back = anim;
