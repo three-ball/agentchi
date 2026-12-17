@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"sort"
 	"sync"
 	"time"
 )
@@ -26,11 +27,23 @@ func Args(host string, remotePort int, localAddr string) []string {
 	}
 }
 
+// Tunnel states.
+const (
+	Connecting = "connecting"
+	Up         = "up"
+	Down       = "down"
+)
+
 // Status is the last known state of one tunnel.
 type Status struct {
-	Host    string
-	Up      bool
-	LastErr string
+	Host       string    `json:"host"`
+	State      string    `json:"state"`
+	LastErr    string    `json:"lastErr,omitempty"`
+	Reconnects int       `json:"reconnects"` // times a working tunnel dropped
+	Since      time.Time `json:"since"`
+	// Alerted is true while a drop has lasted longer than DownGrace, so the UI
+	// only shouts about real outages, not a reconnect that takes a second.
+	Alerted bool `json:"alerted"`
 }
 
 // Manager runs one supervised tunnel per host.
@@ -43,9 +56,15 @@ type Manager struct {
 	MinUp time.Duration
 	// Backoff bounds, defaults 2s and 60s.
 	BackoffMin, BackoffMax time.Duration
+	// DownGrace is how long a tunnel may stay down before OnAlert(host, false, err)
+	// fires, default 10s. When it comes back after such an alert,
+	// OnAlert(host, true, "") fires once.
+	DownGrace time.Duration
+	OnAlert   func(host string, up bool, lastErr string)
 
 	mu     sync.Mutex
 	status map[string]*Status
+	timers map[string]*time.Timer
 }
 
 func (m *Manager) logf(f string, a ...any) {
@@ -54,16 +73,71 @@ func (m *Manager) logf(f string, a ...any) {
 	}
 }
 
-func (m *Manager) set(host string, up bool, err string) {
+// set records a state change and drives the debounced alerts.
+func (m *Manager) set(host, state, err string) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	if m.status == nil {
 		m.status = map[string]*Status{}
+		m.timers = map[string]*time.Timer{}
 	}
-	m.status[host] = &Status{Host: host, Up: up, LastErr: err}
+	s := m.status[host]
+	if s == nil {
+		s = &Status{Host: host, Since: time.Now()}
+		m.status[host] = s
+	}
+	wasUp := s.State == Up
+	if s.State != state {
+		s.Since = time.Now()
+	}
+	s.State, s.LastErr = state, err
+	var fire func()
+	switch {
+	case state == Up:
+		if t := m.timers[host]; t != nil {
+			t.Stop()
+			delete(m.timers, host)
+		}
+		if s.Alerted {
+			s.Alerted = false
+			fire = func() { m.alert(host, true, "") }
+		}
+	case m.timers[host] == nil && !s.Alerted: // first non-up moment of an outage
+		if wasUp {
+			s.Reconnects++
+		}
+		grace := m.DownGrace
+		if grace == 0 {
+			grace = 10 * time.Second
+		}
+		m.timers[host] = time.AfterFunc(grace, func() { m.graceOver(host) })
+	}
+	m.mu.Unlock()
+	if fire != nil {
+		fire()
+	}
 }
 
-// Statuses returns a copy of every tunnel's state.
+func (m *Manager) graceOver(host string) {
+	m.mu.Lock()
+	s := m.status[host]
+	delete(m.timers, host)
+	if s == nil || s.State == Up || s.Alerted {
+		m.mu.Unlock()
+		return
+	}
+	s.Alerted = true
+	msg := s.LastErr
+	m.mu.Unlock()
+	m.alert(host, false, msg)
+}
+
+func (m *Manager) alert(host string, up bool, msg string) {
+	if m.OnAlert != nil {
+		m.OnAlert(host, up, msg)
+	}
+}
+
+// Statuses returns a copy of every tunnel's state, sorted by host.
 func (m *Manager) Statuses() []Status {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -71,7 +145,17 @@ func (m *Manager) Statuses() []Status {
 	for _, s := range m.status {
 		out = append(out, *s)
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Host < out[j].Host })
 	return out
+}
+
+func (m *Manager) lastErr(host string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if s := m.status[host]; s != nil {
+		return s.LastErr
+	}
+	return ""
 }
 
 // Run keeps a tunnel to host open until ctx is cancelled, reconnecting with
@@ -97,24 +181,24 @@ func (m *Manager) Run(ctx context.Context, host string, remotePort int) {
 		cmd := exec.CommandContext(ctx, sshBin, Args(host, remotePort, m.LocalAddr)...)
 		var stderr tail
 		cmd.Stderr = &stderr
-		m.set(host, false, "connecting")
+		m.set(host, Connecting, m.lastErr(host))
 		if err := cmd.Start(); err != nil {
-			m.set(host, false, err.Error())
+			m.set(host, Down, err.Error())
 			m.logf("tunnel %s: cannot start ssh: %v", host, err)
 		} else {
 			// ssh -N prints nothing on success, so treat "still running after a moment" as up.
-			up := time.AfterFunc(3*time.Second, func() { m.set(host, true, "") })
+			up := time.AfterFunc(3*time.Second, func() { m.set(host, Up, "") })
 			err = cmd.Wait()
 			up.Stop()
 			if ctx.Err() != nil {
-				m.set(host, false, "stopped")
+				m.set(host, Down, "stopped")
 				return
 			}
 			msg := stderr.String()
 			if msg == "" && err != nil {
 				msg = err.Error()
 			}
-			m.set(host, false, msg)
+			m.set(host, Down, msg)
 			m.logf("tunnel %s: ssh exited: %s", host, msg)
 		}
 		if time.Since(start) >= minUp {

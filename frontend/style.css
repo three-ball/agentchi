@@ -51,6 +51,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .rw:hover { background: #1A1A22; }
 .rw .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gy { color: #8A93A6; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub { padding: 0 10px; height: 28px; color: #BFF0D4; }
 .empty { padding: 0 10px 16px; color: #8A93A6; }
 
 /* Toast: 264x64 art, text placed by code. The art has its tail on the right, so the toast sits left of the pet. */

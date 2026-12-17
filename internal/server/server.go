@@ -8,11 +8,12 @@ import (
 
 	"github.com/three-ball/agentchi/internal/hook"
 	"github.com/three-ball/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/tunnel"
 )
 
 // Handler returns the API handler backed by store. lang ("vi" or "en") is reported to the frontend. resize (optional) is called
 // by POST /api/window when the frontend wants a different window size.
-func Handler(store *state.Store, lang string, resize func(w, h int)) http.Handler {
+func Handler(store *state.Store, lang string, resize func(w, h int), tunnels func() []tunnel.Status) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/event", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -34,10 +35,15 @@ func Handler(store *state.Store, lang string, resize func(w, h int)) http.Handle
 	mux.HandleFunc("/api/state", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
+		var ts []tunnel.Status
+		if tunnels != nil {
+			ts = tunnels()
+		}
 		_ = json.NewEncoder(w).Encode(struct {
 			state.Snapshot
-			Lang string `json:"lang"`
-		}{store.Snapshot(), lang})
+			Lang    string          `json:"lang"`
+			Tunnels []tunnel.Status `json:"tunnels"`
+		}{store.Snapshot(), lang, ts})
 	})
 	mux.HandleFunc("/api/window", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || resize == nil {

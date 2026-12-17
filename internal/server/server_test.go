@@ -12,7 +12,7 @@ import (
 
 func TestEventThenState(t *testing.T) {
 	store := state.NewStore()
-	h := Handler(store, "en", nil)
+	h := Handler(store, "en", nil, nil)
 
 	req := httptest.NewRequest(http.MethodPost, "/event?host=vps",
 		strings.NewReader(`{"session_id":"s1","cwd":"/w/api","hook_event_name":"Notification"}`))
@@ -34,7 +34,7 @@ func TestEventThenState(t *testing.T) {
 }
 
 func TestBadEvent(t *testing.T) {
-	h := Handler(state.NewStore(), "en", nil)
+	h := Handler(state.NewStore(), "en", nil, nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/event", strings.NewReader(`{}`)))
 	if rec.Code != http.StatusBadRequest {
@@ -49,7 +49,7 @@ func TestBadEvent(t *testing.T) {
 
 func TestWindowResize(t *testing.T) {
 	var gw, gh int
-	h := Handler(state.NewStore(), "en", func(w, h int) { gw, gh = w, h })
+	h := Handler(state.NewStore(), "en", func(w, h int) { gw, gh = w, h }, nil)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/window", strings.NewReader(`{"W":400,"H":300}`)))
 	if rec.Code != http.StatusNoContent || gw != 400 || gh != 300 {

@@ -8,15 +8,17 @@
   const COLOR = { sleep: '#8A93A6', working: '#5B9DFF', need: '#FFA94D', done: '#43D18B', error: '#FF7A7A', idle: '#8A93A6' };
   const STR = {
     vi: { need: 'Cần bạn', working: 'Đang làm', done: 'Xong', error: 'Lỗi', idle: 'Ngủ', count: (n) => n + ' phiên', none: 'Chưa có phiên nào',
-          tNeed: 'Cần bạn xác nhận', tDone: 'Đã hoàn tất', tError: 'Gặp lỗi', s: 'giây', m: 'phút', h: 'giờ' },
+          tNeed: 'Cần bạn xác nhận', tDone: 'Đã hoàn tất', tError: 'Gặp lỗi',
+          up: 'Thông', connecting: 'Đang nối', down: 'Ngắt', ssh: 'ĐƯỜNG SSH', tDown: 'Mất kết nối SSH', tUp: 'Đã nối lại SSH', s: 'giây', m: 'phút', h: 'giờ' },
     en: { need: 'Needs you', working: 'Working', done: 'Done', error: 'Error', idle: 'Idle', count: (n) => n + (n === 1 ? ' session' : ' sessions'), none: 'No sessions yet',
-          tNeed: 'Needs your attention', tDone: 'Finished', tError: 'Hit an error', s: 's', m: 'm', h: 'h' },
+          tNeed: 'Needs your attention', tDone: 'Finished', tError: 'Hit an error',
+          up: 'Up', connecting: 'Connecting', down: 'Down', ssh: 'SSH TUNNELS', tDown: 'SSH tunnel is down', tUp: 'SSH tunnel is back', s: 's', m: 'm', h: 'h' },
   };
   let TXT = STR.en; // switched to the app language (AGENTCHI_LANG / LANG) after the first poll
 
   const $ = (id) => document.getElementById(id);
   const pet = $('pet'), badge = $('badge'), panel = $('panel'), rows = $('rows'), toast = $('toast');
-  let top = null, anim = null, animTimer = null, snap = { top: 'sleep', sessions: [] };
+  let top = null, anim = null, animTimer = null, snap = { top: 'sleep', sessions: [], tunnels: [] };
   let hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '';
 
   // ---- pet animations ----
@@ -71,6 +73,17 @@
       r.append(b, nm, st, el('small', 'gy', ago(s.since)));
       rows.append(r);
     }
+    if (snap.tunnels.length) rows.append(el('div', 'sub', TXT.ssh));
+    for (const t of snap.tunnels) { // badge: up = done, connecting = working, down = error
+      const k = { up: 'done', connecting: 'working', down: 'error' }[t.state] || 'sleep';
+      const r = el('div', 'rw');
+      const nm = el('span', 'nm', t.host);
+      if (t.lastErr) nm.append(el('small', 'gy', t.lastErr));
+      const st = el('span', null, TXT[t.state] || t.state);
+      st.style.color = COLOR[k];
+      r.append(el('i', 'bd b-' + k + ' c-' + k), nm, st, el('small', 'gy', ago(t.since)));
+      rows.append(r);
+    }
   };
   const showPanel = () => {
     const open = hover || pinned;
@@ -81,13 +94,12 @@
   };
 
   // ---- toast ----
-  const showToast = (s) => {
-    const kind = s.status;
-    const title = { need: TXT.tNeed, done: TXT.tDone, error: TXT.tError }[kind];
+  const showToast = (s) => show(s.status, { need: TXT.tNeed, done: TXT.tDone, error: TXT.tError }[s.status], (s.name || s.id.slice(0, 8)) + ' · ' + s.host);
+  const show = (kind, title, sub) => {
     toast.className = 'tt tt-' + kind;
     $('tt-title').textContent = title;
     $('tt-title').style.color = COLOR[kind];
-    $('tt-sub').textContent = (s.name || s.id.slice(0, 8)) + ' · ' + s.host;
+    $('tt-sub').textContent = sub;
     toast.hidden = false;
     requestAnimationFrame(fitWindow);
     clearTimeout(toastTimer);
@@ -106,6 +118,20 @@
     seen = now;
   };
 
+  // The backend sets alerted only after an outage outlasts its grace period, so a quick reconnect stays silent.
+  let tunSeen = null;
+  const detectTunnelToast = (tunnels) => {
+    const now = new Map(tunnels.map((t) => [t.host, t.alerted]));
+    if (tunSeen) {
+      for (const t of tunnels) {
+        const was = tunSeen.get(t.host);
+        if (!was && t.alerted) show('error', TXT.tDown, t.host + (t.lastErr ? ' · ' + t.lastErr : ''));
+        else if (was && !t.alerted) show('done', TXT.tUp, t.host);
+      }
+    }
+    tunSeen = now;
+  };
+
   // ---- polling ----
   const poll = async () => {
     try {
@@ -113,7 +139,9 @@
       snap = await res.json();
       snap.sessions = snap.sessions || [];
       TXT = STR[snap.lang] || STR.en;
+      snap.tunnels = snap.tunnels || [];
       detectToast(snap.sessions);
+      detectTunnelToast(snap.tunnels);
       if (snap.top !== top) {
         const prev = top;
         top = snap.top;

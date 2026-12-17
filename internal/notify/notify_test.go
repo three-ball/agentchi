@@ -32,3 +32,12 @@ func TestSubscriber(t *testing.T) {
 		t.Fatalf("sent = %v", sent)
 	}
 }
+
+func TestTunnelMessage(t *testing.T) {
+	if title, body := TunnelMessage("en", "vps", false, "refused"); title != "SSH tunnel is down" || body != "vps · refused" {
+		t.Fatalf("got %q %q", title, body)
+	}
+	if title, body := TunnelMessage("vi", "vps", true, ""); title != "Đã nối lại SSH" || body != "vps" {
+		t.Fatalf("got %q %q", title, body)
+	}
+}

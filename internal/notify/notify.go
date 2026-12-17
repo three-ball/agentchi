@@ -73,3 +73,17 @@ func Subscriber(send Sender, lang string) func(prev state.Status, s state.Sessio
 		}
 	}
 }
+
+// TunnelMessage builds the text for an SSH tunnel outage (up=false) or recovery.
+func TunnelMessage(lang, host string, up bool, lastErr string) (title, body string) {
+	vi := lang == "vi"
+	switch {
+	case up && vi:
+		return "Đã nối lại SSH", host
+	case up:
+		return "SSH tunnel is back", host
+	case vi:
+		return "Mất kết nối SSH", strings.TrimSpace(host + " · " + lastErr)
+	}
+	return "SSH tunnel is down", strings.TrimSpace(host + " · " + lastErr)
+}

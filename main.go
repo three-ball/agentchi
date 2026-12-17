@@ -56,6 +56,14 @@ func main() {
 		mu     sync.Mutex
 		resize func(w, h int)
 	)
+	tm := &tunnel.Manager{LocalAddr: envOr("AGENTCHI_ADDR", defaultAddr), Logf: log.Printf}
+	if os.Getenv("AGENTCHI_NOTIFY") != "0" {
+		lang := notify.Lang()
+		tm.OnAlert = func(host string, up bool, lastErr string) {
+			title, body := notify.TunnelMessage(lang, host, up, lastErr)
+			_ = notify.NotifySend(title, body)
+		}
+	}
 	api := server.Handler(store, notify.Lang(), func(w, h int) {
 		mu.Lock()
 		fn := resize
@@ -63,7 +71,7 @@ func main() {
 		if fn != nil {
 			fn(w, h)
 		}
-	})
+	}, tm.Statuses)
 
 	addr := os.Getenv("AGENTCHI_ADDR")
 	if addr == "" {
@@ -82,7 +90,6 @@ func main() {
 	if hosts, err := config.LoadHosts(config.HostsPath()); err != nil {
 		log.Printf("agentchi: ignoring hosts.json: %v", err)
 	} else {
-		tm := &tunnel.Manager{LocalAddr: addr, Logf: log.Printf}
 		for _, h := range hosts {
 			log.Printf("agentchi: opening tunnel to %s (remote port %d)", h.SSH, h.Port(defaultPort))
 			go tm.Run(tctx, h.SSH, h.Port(defaultPort))
@@ -329,4 +336,11 @@ func hostsCmd(args []string) int {
 		return 0
 	}
 	return usage()
+}
+
+func envOr(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
 }
