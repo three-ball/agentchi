@@ -9,7 +9,7 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - Linux first (Linux Mint / Ubuntu X11). Go + [Wails v3](https://v3.wails.io)
 
 > Status: early. Pet window, session panel, toasts, desktop notifications and hook intake work.
-> Remote servers work through an SSH tunnel: `agentchi hooks install --ssh my-server` (see [docs](docs/claude-hooks.md)). Allow/Deny is on the [roadmap](docs/ROADMAP.md).
+> Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)). Allow/Deny is on the [roadmap](docs/ROADMAP.md).
 
 ## Run
 
@@ -28,6 +28,37 @@ scripts/fake-event.sh need            # or one state at a time
 ```
 
 To connect real Claude Code sessions see [docs/claude-hooks.md](docs/claude-hooks.md).
+
+## Local Claude Code
+
+```bash
+bin/agentchi hooks install      # adds 6 hooks to ~/.claude/settings.json (backup kept, safe to repeat)
+bin/agentchi hooks status
+bin/agentchi hooks uninstall
+```
+
+Restart Claude sessions that were already open: hooks load when a session starts.
+
+## Remote servers over SSH
+
+Run Claude Code on a server and still see it in the pet. Agentchi owns an SSH reverse tunnel, so the server's hooks reach the app on your desktop.
+
+```bash
+bin/agentchi hooks install --ssh my-server   # my-server: anything `ssh` accepts (alias, user@host)
+```
+
+1. The server needs `python3` and `curl`, and you must be able to `ssh my-server` without a password prompt (key or agent; `~/.ssh/config` and `ProxyJump` work).
+2. The command edits `~/.claude/settings.json` on the server (other settings kept, backup `settings.json.agentchi.bak`, safe to repeat) and saves `my-server` in `~/.config/agentchi/hosts.json`.
+3. Start (or restart) Agentchi. For every saved host it runs `ssh -N -R 127.0.0.1:47821:127.0.0.1:47821 my-server` and reconnects by itself when the link drops.
+4. Start a **new** Claude Code session on the server. It shows up with the server's hostname.
+
+```bash
+bin/agentchi hooks status --ssh my-server
+bin/agentchi hooks uninstall --ssh my-server
+bin/agentchi hosts list | add HOST | remove HOST   # tunnels without touching hooks
+```
+
+If port 47821 is busy on the server, set `{"ssh": "my-server", "remote_port": 47900}` in `hosts.json`, then run `hooks uninstall --ssh` and `hooks install --ssh` again. To check the tunnel, run on the server: `curl -s -X POST 127.0.0.1:47821/event -d '{}'` should answer with HTTP 204. Run only one Agentchi at a time, otherwise the second one cannot take the server port.
 
 Environment: `AGENTCHI_ADDR` (listen address), `AGENTCHI_LANG=vi|en` (UI language, defaults to `LANG`), `AGENTCHI_NOTIFY=0` (turn off desktop notifications).
 
@@ -48,7 +79,9 @@ The pet always shows the most urgent session: need > error > working > done > sl
 | `internal/hook` | Claude Code hook payload to event |
 | `internal/server` | `/event`, `/api/state`, `/api/window` |
 | `internal/notify` | desktop notifications via `notify-send` |
-| `internal/config` | saved window position |
+| `internal/config` | saved window position, remote host list |
+| `internal/tunnel` | supervised SSH reverse tunnels |
+| `internal/install` | hook installer, local and over SSH |
 | `frontend/` | pet UI, sprites, font |
 | `docs/` | design rules, roadmap, hook setup |
 
