@@ -3,7 +3,7 @@ package notify
 import (
 	"testing"
 
-	"github.com/vienct/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/state"
 )
 
 func TestMessage(t *testing.T) {

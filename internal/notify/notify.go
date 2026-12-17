@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/vienct/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/state"
 )
 
 // Sender delivers one notification.

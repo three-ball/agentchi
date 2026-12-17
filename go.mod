@@ -1,4 +1,4 @@
-module github.com/vienct/agentchi
+module github.com/three-ball/agentchi
 
 go 1.26.0
 

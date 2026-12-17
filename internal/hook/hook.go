@@ -7,7 +7,7 @@ import (
 	"io"
 	"path/filepath"
 
-	"github.com/vienct/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/state"
 )
 
 // payload is the subset of the Claude Code hook JSON that Agentchi reads.

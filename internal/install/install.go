@@ -1,0 +1,188 @@
+// Package install adds and removes Agentchi's hooks in a Claude Code
+// settings.json, without touching anything else in that file.
+package install
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// Marker is appended to every command Agentchi owns so it can find it again.
+const Marker = "# agentchi"
+
+// Events are the Claude Code hook events Agentchi listens to.
+var Events = []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "Stop", "SessionEnd"}
+
+// Command returns the shell command a hook runs. It never fails, so Claude
+// Code keeps working when Agentchi is not running.
+func Command(addr string) string {
+	return fmt.Sprintf(`curl -s -m 2 -X POST "http://%s/event?host=$(hostname)" --data-binary @- >/dev/null 2>&1 || true %s`, addr, Marker)
+}
+
+// DefaultSettingsPath is ~/.claude/settings.json.
+func DefaultSettingsPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".claude", "settings.json"), nil
+}
+
+func load(path string) (map[string]any, error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return map[string]any{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(string(b)) == "" {
+		return map[string]any{}, nil
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, fmt.Errorf("%s is not valid JSON: %w", path, err)
+	}
+	return m, nil
+}
+
+func save(path string, m map[string]any) error {
+	b, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	// Keep one backup of the user's original file.
+	if orig, err := os.ReadFile(path); err == nil {
+		bak := path + ".agentchi.bak"
+		if _, err := os.Stat(bak); errors.Is(err, os.ErrNotExist) {
+			if err := os.WriteFile(bak, orig, 0o600); err != nil {
+				return err
+			}
+		}
+	}
+	tmp := path + ".agentchi.tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+func isOurs(entry any) bool {
+	e, ok := entry.(map[string]any)
+	if !ok {
+		return false
+	}
+	hs, _ := e["hooks"].([]any)
+	for _, h := range hs {
+		if hm, ok := h.(map[string]any); ok {
+			if c, _ := hm["command"].(string); strings.HasSuffix(strings.TrimSpace(c), Marker) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Install adds the hooks for every event in Events. It returns the events it
+// added; events that already had an Agentchi hook are left alone.
+func Install(path, addr string) (added []string, err error) {
+	m, err := load(path)
+	if err != nil {
+		return nil, err
+	}
+	hooks, _ := m["hooks"].(map[string]any)
+	if m["hooks"] != nil && hooks == nil {
+		return nil, errors.New(`"hooks" in settings.json is not an object`)
+	}
+	if hooks == nil {
+		hooks = map[string]any{}
+	}
+	for _, ev := range Events {
+		list, _ := hooks[ev].([]any)
+		if hooks[ev] != nil && list == nil {
+			return nil, fmt.Errorf(`hooks.%s is not a list`, ev)
+		}
+		has := false
+		for _, e := range list {
+			if isOurs(e) {
+				has = true
+			}
+		}
+		if has {
+			continue
+		}
+		list = append(list, map[string]any{
+			"hooks": []any{map[string]any{"type": "command", "command": Command(addr)}},
+		})
+		hooks[ev] = list
+		added = append(added, ev)
+	}
+	if len(added) == 0 {
+		return nil, nil
+	}
+	m["hooks"] = hooks
+	return added, save(path, m)
+}
+
+// Uninstall removes every hook Agentchi added and returns the affected events.
+func Uninstall(path string) (removed []string, err error) {
+	m, err := load(path)
+	if err != nil {
+		return nil, err
+	}
+	hooks, _ := m["hooks"].(map[string]any)
+	for ev, v := range hooks {
+		list, _ := v.([]any)
+		var keep []any
+		for _, e := range list {
+			if !isOurs(e) {
+				keep = append(keep, e)
+			}
+		}
+		if len(keep) == len(list) {
+			continue
+		}
+		removed = append(removed, ev)
+		if len(keep) == 0 {
+			delete(hooks, ev)
+		} else {
+			hooks[ev] = keep
+		}
+	}
+	if len(removed) == 0 {
+		return nil, nil
+	}
+	if len(hooks) == 0 {
+		delete(m, "hooks")
+	}
+	sort.Strings(removed)
+	return removed, save(path, m)
+}
+
+// Status lists the events that currently have an Agentchi hook.
+func Status(path string) ([]string, error) {
+	m, err := load(path)
+	if err != nil {
+		return nil, err
+	}
+	hooks, _ := m["hooks"].(map[string]any)
+	var on []string
+	for _, ev := range Events {
+		list, _ := hooks[ev].([]any)
+		for _, e := range list {
+			if isOurs(e) {
+				on = append(on, ev)
+				break
+			}
+		}
+	}
+	return on, nil
+}

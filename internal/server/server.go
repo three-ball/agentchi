@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/vienct/agentchi/internal/hook"
-	"github.com/vienct/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/hook"
+	"github.com/three-ball/agentchi/internal/state"
 )
 
 // Handler returns the API handler backed by store. lang ("vi" or "en") is reported to the frontend. resize (optional) is called

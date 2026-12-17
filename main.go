@@ -4,6 +4,7 @@ package main
 
 import (
 	"embed"
+	"fmt"
 	"io/fs"
 	"log"
 	"net"
@@ -15,10 +16,11 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
-	"github.com/vienct/agentchi/internal/config"
-	"github.com/vienct/agentchi/internal/notify"
-	"github.com/vienct/agentchi/internal/server"
-	"github.com/vienct/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/config"
+	"github.com/three-ball/agentchi/internal/install"
+	"github.com/three-ball/agentchi/internal/notify"
+	"github.com/three-ball/agentchi/internal/server"
+	"github.com/three-ball/agentchi/internal/state"
 )
 
 //go:embed all:frontend
@@ -33,6 +35,9 @@ const defaultAddr = "127.0.0.1:47821"
 const petW, petH = 128, 144
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "hooks" {
+		os.Exit(hooksCmd(os.Args[2:]))
+	}
 	store := state.NewStore()
 	if os.Getenv("AGENTCHI_NOTIFY") != "0" {
 		store.OnChange(notify.Subscriber(notify.NotifySend, notify.Lang()))
@@ -157,4 +162,62 @@ func main() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// hooksCmd implements `agentchi hooks install|uninstall|status [settings.json]`.
+func hooksCmd(args []string) int {
+	usage := func() int {
+		fmt.Fprintln(os.Stderr, "usage: agentchi hooks install|uninstall|status [path/to/settings.json]")
+		return 2
+	}
+	if len(args) == 0 {
+		return usage()
+	}
+	path := ""
+	if len(args) > 1 {
+		path = args[1]
+	} else {
+		p, err := install.DefaultSettingsPath()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		path = p
+	}
+	addr := os.Getenv("AGENTCHI_ADDR")
+	if addr == "" {
+		addr = defaultAddr
+	}
+	var (
+		list []string
+		err  error
+	)
+	switch args[0] {
+	case "install":
+		list, err = install.Install(path, addr)
+		if err == nil {
+			if len(list) == 0 {
+				fmt.Printf("already installed in %s\n", path)
+			} else {
+				fmt.Printf("added hooks %v to %s (original saved as %s.agentchi.bak)\n", list, path, path)
+			}
+		}
+	case "uninstall":
+		list, err = install.Uninstall(path)
+		if err == nil {
+			fmt.Printf("removed hooks %v from %s\n", list, path)
+		}
+	case "status":
+		list, err = install.Status(path)
+		if err == nil {
+			fmt.Printf("%s: agentchi hooks on %v\n", path, list)
+		}
+	default:
+		return usage()
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "agentchi:", err)
+		return 1
+	}
+	return 0
 }
