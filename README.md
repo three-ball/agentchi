@@ -14,6 +14,7 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - **Quick replies**: when Claude asks a question (AskUserQuestion), the dock shows its options; pick one, several, or type free text
 - The dock tells you to run `agentchi hooks install` again when a hook is missing, here or on an SSH server
 - Click a session to peek at the agent's last message
+- **Themes and sounds**: three pets (Mochi, Honey Giraffe, Jelly Cat), each with its own panel, badges, toasts and colours; optional 8-bit sounds; pet size from 2x to 6x
 - Reads Claude Code and Codex CLI hooks; each session carries a CC / CX tag ([docs/codex-hooks.md](docs/codex-hooks.md))
 - Linux first (Linux Mint / Ubuntu on X11, and GNOME on Wayland through XWayland). Go + [Wails v3](https://v3.wails.io)
 
@@ -50,7 +51,11 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 <p align="center"><img src="docs/images/toasts.png" alt="Toasts: needs your attention, finished with a summary, hit an error" width="60%"></p>
 
-**Settings** (button on the panel, left click on the tray icon, or the tray menu): language VI / EN, pet size 2x to 6x, theme (Mochi, Honey Giraffe, Jelly Cat) and 8-bit sound volume (Off / Low / Mid / High). Screenshots are refreshed at the next release.
+**Themes**: Mochi, Honey Giraffe and Jelly Cat. Each theme is a full pet plus its own UI kit and colours, and the same dock looks like this in all three. Pick one in Settings or in the tray menu. **8-bit sounds** are made with Web Audio (no sound files) for needs you, done, error, tunnel down / back and a click on the pet; choose Off / Low / Mid (default) / High in Settings, and picking a level plays a sample.
+
+<p align="center"><img src="docs/images/themes.png" alt="The same session panel in the Mochi, Honey Giraffe and Jelly Cat themes" width="100%"></p>
+
+**Settings** (button on the panel, left click on the tray icon, or the tray menu): language VI / EN, pet size 2x to 6x, theme (Mochi, Honey Giraffe, Jelly Cat) and 8-bit sound volume (Off / Low / Mid / High).
 
 <p align="center"><img src="docs/images/settings.png" alt="Settings in English and Vietnamese" width="100%"></p>
 
@@ -165,7 +170,7 @@ bin/agentchi hosts list | add HOST | remove HOST   # tunnels without touching ho
 
 If port 47821 is busy on the server, set `{"ssh": "my-server", "remote_port": 47900}` in `hosts.json`, then run `hooks uninstall --ssh` and `hooks install --ssh` again. To check the tunnel, run on the server: `curl -s -X POST 127.0.0.1:47821/event -d '{}'` should answer with HTTP 204. Run only one Agentchi at a time, otherwise the second one cannot take the server port.
 
-Environment: `AGENTCHI_ADDR` (listen address), `AGENTCHI_LANG=vi|en` (UI language, defaults to `LANG`), `AGENTCHI_NOTIFY=0` (turn off desktop notifications), `AGENTCHI_TRAY=0` (no tray icon), `AGENTCHI_BACKEND=x11|wayland|auto` (see [GNOME on Wayland](#gnome-on-wayland)). Language and Mochi size are picked in the settings (button on the session panel, left click on the tray icon, or the tray menu) and saved in `~/.config/agentchi/settings.json`; a saved language wins over `AGENTCHI_LANG` / `LANG`.
+Environment: `AGENTCHI_ADDR` (listen address), `AGENTCHI_LANG=vi|en` (UI language, defaults to `LANG`), `AGENTCHI_NOTIFY=0` (turn off desktop notifications), `AGENTCHI_TRAY=0` (no tray icon), `AGENTCHI_BACKEND=x11|wayland|auto` (see [GNOME on Wayland](#gnome-on-wayland)). Language, pet size, theme and sound are picked in the settings (button on the session panel, left click on the tray icon, or the tray menu) and saved in `~/.config/agentchi/settings.json`; a saved language wins over `AGENTCHI_LANG` / `LANG`.
 
 ## How it works
 
@@ -193,9 +198,9 @@ PermissionRequest hook --POST /permission (blocks)--> dock card --Allow/Deny--> 
 | `internal/config` | saved window position, remote host list |
 | `internal/tunnel` | supervised SSH reverse tunnels |
 | `internal/install` | hook installer, local and over SSH |
-| `frontend/` | pet UI, sprites, font |
+| `frontend/` | pet UI, themes (`assets/themes/<name>`: pet sprites and UI kit), 8-bit sounds, font |
 | `docs/` | design rules, roadmap, hook setup |
 
 ## Licence
 
-Code: MIT. Pet art and UI kit: CC0. Font Mochi Grid: SIL OFL 1.1. See [LICENSE](LICENSE).
+Code: MIT. Pet art and UI kit of all three themes (Mochi, Honey Giraffe, Jelly Cat; `frontend/assets/themes/*`): CC0. Font Mochi Grid: SIL OFL 1.1. See [LICENSE](LICENSE).

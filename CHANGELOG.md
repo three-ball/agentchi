@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-17)
 
 - Pet themes: Mochi (default), Honey Giraffe and Jelly Cat. Each theme is a full pet plus its own UI kit (panel, badges, toasts) and colours, in `frontend/assets/themes/<name>`. Pick one in Settings or the tray menu
 - 8-bit sounds (Web Audio, no sound files) for needs you, done, error, tunnel down / back and a click on the pet. Settings has Off / Low / Mid (default) / High; picking a level plays a sample

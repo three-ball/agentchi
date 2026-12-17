@@ -20,4 +20,4 @@
 - [x] GNOME Wayland: XWayland backend chosen at startup (`internal/session`), checked on headless mutter
 - [ ] Not needed yet: a GNOME Shell extension for native Wayland (only if XWayland goes away)
 - [x] Tunnel hardening: stop ssh on quit/signal, clear a stale remote sshd, skip duplicate hosts
-- [x] Pet themes (Honey Giraffe, Jelly Cat), 8-bit sounds, pet size up to 6x (unreleased)
+- [x] Pet themes (Honey Giraffe, Jelly Cat), 8-bit sounds, pet size up to 6x (v0.6.0)
