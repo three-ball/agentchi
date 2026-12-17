@@ -3,6 +3,8 @@
 A tiny pixel pet that floats on your desktop and shows what your AI coding agents are doing.
 Working, waiting for you, done, or failed: glance at the pet instead of watching windows.
 
+<p align="center"><img src="docs/images/demo.gif" alt="Mochi goes from sleeping to working, asks for you, then celebrates; the session list opens on hover" width="440"></p>
+
 - Always-on-top, transparent, frameless, drag it anywhere on screen (it stays inside your monitors and remembers the spot)
 - Tray icon that follows the state (Needs you / Error / Working / Done / Idle): left click shows or hides the pet, the menu has a summary, the SSH tunnel status and Quit
 - Near a screen edge the session list and toasts open the other way, so they stay on the pet's monitor; the empty part of the window lets clicks through
@@ -12,6 +14,30 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 
 > Status: early. Pet window, session panel, toasts, desktop notifications and hook intake work.
 > Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)). Allow/Deny is on the [roadmap](docs/ROADMAP.md).
+
+## Screenshots
+
+**Mochi shows the most urgent state.**
+
+![Mochi: idle, working, needs you, done, error](docs/images/states.png)
+
+**Hover or click the pet for the session list**, including the SSH tunnels to your remote servers (Up / Connecting / Down).
+
+![Session panel with four sessions and two SSH tunnels](docs/images/panel.png)
+
+**A toast pops up** when a session needs you, finishes or fails (a desktop notification goes out too).
+
+![Toasts: needs your attention, finished, hit an error](docs/images/toasts.png)
+
+**Settings** (button on the panel, left click on the tray icon, or the tray menu): language VI / EN and Mochi size 2x / 3x / 4x.
+
+![Settings in English and Vietnamese](docs/images/settings.png)
+
+**Tray icon** follows the state: left click shows or hides the pet, the menu has a summary, the SSH tunnel status and Quit.
+
+![Tray icons: idle, working, needs you, done, error](docs/images/tray.png)
+
+> The screenshots are the real UI captured on a virtual X11 screen with fake events (`scripts/fake-event.sh`); the tray icons are the shipped icon files on a mock panel.
 
 ## Install
 
