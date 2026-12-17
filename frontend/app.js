@@ -235,7 +235,10 @@
   // ---- toast ----
   const showToast = (s) => {
     if (s.status === 'need' && perms.some((p) => p.host === s.host && p.session === s.id)) return; // the permission card already asks
-    show(s.status, { need: TXT.tNeed, done: TXT.tDone, error: TXT.tError }[s.status], (s.name || s.id.slice(0, 8)) + ' · ' + s.host);
+    const who = (s.name || s.id.slice(0, 8)) + ' · ' + s.host, title = { need: TXT.tNeed, done: TXT.tDone, error: TXT.tError }[s.status];
+    // A finished session shows what Claude said (cut by the toast's ellipsis); the status moves to the second line.
+    if (s.status === 'done' && s.summary) show('done', s.summary, title + ' · ' + who);
+    else show(s.status, title, who);
   };
   const show = (kind, title, sub) => {
     toast.className = 'tt tt-' + kind;

@@ -52,10 +52,14 @@ func Message(lang string, s state.Session) (title, body string, ok bool) {
 		}
 		return "Needs your attention", body, true
 	case state.Done:
+		title = "Finished"
 		if vi {
-			return "Đã hoàn tất", body, true
+			title = "Đã hoàn tất"
 		}
-		return "Finished", body, true
+		if s.Summary != "" { // what Claude said, with the session name moved to the title
+			return title + " · " + name, s.Summary, true
+		}
+		return title, body, true
 	case state.Error:
 		if vi {
 			return "Gặp lỗi", body, true

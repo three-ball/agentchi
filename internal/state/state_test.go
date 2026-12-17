@@ -60,3 +60,15 @@ func TestOnChange(t *testing.T) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
 }
+
+func TestStopSetsAndClearsSummary(t *testing.T) {
+	s := NewStore()
+	s.Apply(Event{SessionID: "a", Host: "h", Hook: "Stop", Status: Done, Last: "## Title\n\nDone it."})
+	if got := s.Snapshot().Sessions[0].Summary; got != "Title" {
+		t.Errorf("summary %q", got)
+	}
+	s.Apply(Event{SessionID: "a", Host: "h", Hook: "Stop", Status: Done})
+	if got := s.Snapshot().Sessions[0].Summary; got != "" {
+		t.Errorf("summary should clear, got %q", got)
+	}
+}

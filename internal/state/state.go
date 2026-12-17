@@ -5,6 +5,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/three-ball/agentchi/internal/summary"
 )
 
 // Status is the user-facing state of one agent session.
@@ -28,6 +30,7 @@ type Session struct {
 	Since   time.Time `json:"since"`
 	Message string    `json:"message,omitempty"`
 	Last    string    `json:"last,omitempty"` // the agent's last message, shown by the panel's peek
+	Summary string    `json:"summary,omitempty"` // one line of Last, for the toast and the notification when a session finishes
 }
 
 // Event is a normalized status change coming from an agent adapter.
@@ -111,6 +114,9 @@ func (s *Store) apply(e Event) (prev Status, now Session, changed bool, subs []f
 	cur.Message = e.Message
 	if e.Last != "" {
 		cur.Last = e.Last
+	}
+	if e.Hook == "Stop" { // a Stop without a message must not keep the previous answer's summary
+		cur.Summary = summary.First(e.Last, 200)
 	}
 	if cur.Status == "" {
 		cur.Status = Idle

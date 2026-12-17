@@ -41,3 +41,14 @@ func TestTunnelMessage(t *testing.T) {
 		t.Fatalf("got %q %q", title, body)
 	}
 }
+
+func TestDoneShowsSummary(t *testing.T) {
+	title, body, _ := Message("en", state.Session{Name: "shop", Host: "h", Status: state.Done, Summary: "Fixed the bug."})
+	if title != "Finished · shop" || body != "Fixed the bug." {
+		t.Errorf("got %q / %q", title, body)
+	}
+	title, body, _ = Message("vi", state.Session{Name: "shop", Host: "h", Status: state.Done})
+	if title != "Đã hoàn tất" || body != "shop · h" {
+		t.Errorf("no summary: got %q / %q", title, body)
+	}
+}
