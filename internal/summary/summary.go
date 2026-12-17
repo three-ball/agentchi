@@ -22,6 +22,7 @@ var (
 // It returns "" when the text has nothing readable (empty, only code, only rules).
 func First(text string, max int) string {
 	inFence := false
+	heading := "" // a heading only wins when no sentence follows it: it says less than the text under it
 	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
 		t := strings.TrimSpace(line)
 		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
@@ -31,6 +32,7 @@ func First(text string, max int) string {
 		if inFence || t == "" || rule.MatchString(t) || strings.HasPrefix(t, "|") {
 			continue
 		}
+		isHeading := strings.HasPrefix(t, "#")
 		t = prefix.ReplaceAllString(t, "")
 		t = image.ReplaceAllString(t, "$1")
 		t = link.ReplaceAllString(t, "$1")
@@ -45,9 +47,15 @@ func First(text string, max int) string {
 				t = first
 			}
 		}
+		if isHeading {
+			if heading == "" {
+				heading = t
+			}
+			continue
+		}
 		return clip(t, max)
 	}
-	return ""
+	return clip(heading, max)
 }
 
 func clip(s string, n int) string {

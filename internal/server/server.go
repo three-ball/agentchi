@@ -38,7 +38,14 @@ type WindowOps struct {
 // Option customises Handler.
 type Option func(*options)
 
+// HookGap lists the Agentchi hooks a machine lacks (Host "local" is this one).
+type HookGap struct {
+	Host    string   `json:"host"`
+	Missing []string `json:"missing"`
+}
+
 type options struct {
+	hooks   func() []HookGap
 	broker  *perm.Broker
 	timeout time.Duration
 }
@@ -52,6 +59,9 @@ const DefaultPermTimeout = 110 * time.Second
 func WithPermissions(b *perm.Broker, timeout time.Duration) Option {
 	return func(o *options) { o.broker, o.timeout = b, timeout }
 }
+
+// WithHooks reports, in GET /api/state, which machines lack hooks so the dock can ask to run `agentchi hooks install`.
+func WithHooks(fn func() []HookGap) Option { return func(o *options) { o.hooks = fn } }
 
 // Handler returns the API handler backed by store. lang ("vi" or "en") is reported to the frontend. win (optional)
 // serves POST /api/window and POST /api/shape.
@@ -144,6 +154,10 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			cur, st = win.Settings()
 			scale = st.Scale
 		}
+		gaps := []HookGap{}
+		if o.hooks != nil {
+			gaps = append(gaps, o.hooks()...)
+		}
 		_ = json.NewEncoder(w).Encode(struct {
 			state.Snapshot
 			Lang    string          `json:"lang"`
@@ -151,7 +165,8 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			Tunnels []tunnel.Status `json:"tunnels"`
 			Flip    Flips           `json:"flip"`
 			Menu    int             `json:"menu"`
-		}{store.Snapshot(), cur, scale, ts, fl, menu})
+			Hooks   []HookGap       `json:"hooks"`
+		}{store.Snapshot(), cur, scale, ts, fl, menu, gaps})
 	})
 	mux.HandleFunc("/api/window", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || win.Resize == nil {

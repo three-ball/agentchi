@@ -11,5 +11,8 @@
 - [x] First .deb release (nfpm-free: dpkg-deb script + GitHub release workflow)
 - [x] Tray icon with the 5 state icons
 - [x] v0.3.0: Allow / Deny from the dock (PermissionRequest hook, blocking, with Claude's suggested options), last-message peek
-- [ ] v2: quick replies, Codex adapter, GNOME Wayland support
+- [x] v0.4.0: reply summary in the toast and notification, quick replies to AskUserQuestion (option or free text), hint to re-run `agentchi hooks install`
+- [ ] LLM-written reply summary (opt-in, needs an API key; today it is the first sentence of the answer)
+- [ ] Quick reply to a plain-text question (no AskUserQuestion): hooks cannot type into the prompt, see docs/claude-hooks.md
+- [ ] v2: Codex adapter, GNOME Wayland support
 - [x] Tunnel hardening: stop ssh on quit/signal, clear a stale remote sshd, skip duplicate hosts

@@ -304,3 +304,12 @@ func TestQuestionViaPermissionRequestAndSkip(t *testing.T) {
 		t.Fatalf("skip = %d, want 204 (terminal asks)", got.Code)
 	}
 }
+
+func TestStateReportsMissingHooks(t *testing.T) {
+	h := Handler(state.NewStore(), "en", nil, nil, WithHooks(func() []HookGap { return []HookGap{{Host: "vps", Missing: []string{"PreToolUse"}}} }))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/state", nil))
+	if !strings.Contains(rec.Body.String(), `"hooks":[{"host":"vps","missing":["PreToolUse"]}]`) {
+		t.Fatal(rec.Body.String())
+	}
+}

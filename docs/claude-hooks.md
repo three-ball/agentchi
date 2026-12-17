@@ -78,3 +78,20 @@ nobody answers within 110 seconds (the hook timeout is 130), the SSH tunnel is d
 (`Stop`, `UserPromptSubmit`, `SessionEnd`, `SessionStart`) while the card waits.
 
 The last message of a session (the panel's peek) comes from `last_assistant_message` in the `Stop` payload.
+
+## Answering questions (AskUserQuestion) and what hooks cannot do
+
+Research notes, from the Claude Code docs (hooks and Agent SDK "user input" pages). Not tested against a live Claude Code
+(the machine that built this had no login), so the first real run is the real test.
+
+- `AskUserQuestion` has `tool_input.questions[]`: `question`, `header`, `options[]` (`label`, `description`), `multiSelect`.
+- A hook can answer it by returning the **whole** input back with an `answers` object: question text -> answer.
+  - `PreToolUse` (documented): `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":{"questions":[...original...],"answers":{"Which framework?":"React"}}}}`. `AskUserQuestion` needs `updatedInput` together with `allow`.
+  - `PermissionRequest`: `{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow","updatedInput":{...}}}}`. The docs say "AskUserQuestion ... need this field" but do not say that this event fires for questions, so Agentchi installs the `PreToolUse` route (matcher `AskUserQuestion`) and also understands the other.
+  - The value is the option `label`; for multi-select, labels joined with `, `; **free text is allowed**: the text itself is the value (the SDK docs: use the custom text, not the word "Other").
+- Agentchi posts both to `/permission`. It answers with `updatedInput = tool_input + answers`; "Reply in terminal" or no answer prints nothing and Claude asks in the terminal.
+- `Notification` hooks cannot block, answer or change anything (decision control: none). They are only a signal, so they cannot carry a reply.
+- **Not possible with hooks:** typing a reply to a plain-text question (Claude ends its turn with a question, no tool). The turn is over, `Stop` can only block (`decision: block` + `reason`, which makes Claude continue with that reason as feedback, capped at 8 in a row) and cannot write a new user message. Only `AskUserQuestion` has an answer channel.
+
+The text of Claude's last message in the `Stop` payload (`last_assistant_message`) feeds the toast and notification summary;
+`transcript_path` may lag behind, so Agentchi does not read it.

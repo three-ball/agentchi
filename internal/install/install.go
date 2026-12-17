@@ -209,3 +209,18 @@ func Status(path string) ([]string, error) {
 	}
 	return on, nil
 }
+
+// Missing returns the events in Events that are not in present.
+func Missing(present []string) []string {
+	have := map[string]bool{}
+	for _, ev := range present {
+		have[ev] = true
+	}
+	var out []string
+	for _, ev := range Events {
+		if !have[ev] {
+			out = append(out, ev)
+		}
+	}
+	return out
+}

@@ -10,6 +10,9 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - Near a screen edge the session list and toasts open the other way, so they stay on the pet's monitor; the empty part of the window lets clicks through
 - Hover or click the pet for the session list; toast + desktop notification when a session needs you, finishes or fails
 - **Allow / Deny from the dock**: when Claude Code asks for permission, the dock shows the tool and command with Allow, Deny and the options Claude suggests (such as "Always allow ..."). Answer in the terminal instead and the card disappears
+- **Reply summary**: when a session finishes, the toast and the desktop notification show the first sentence of Claude's answer (markdown stripped, no API key, no model) instead of just "Finished"
+- **Quick replies**: when Claude asks a question (AskUserQuestion), the dock shows its options; pick one, several, or type free text
+- The dock tells you to run `agentchi hooks install` again when a hook is missing, here or on an SSH server
 - Click a session to peek at the agent's last message
 - Reads Claude Code hooks (Codex later)
 - Linux first (Linux Mint / Ubuntu X11). Go + [Wails v3](https://v3.wails.io)
@@ -99,6 +102,20 @@ Restart Claude sessions that were already open: hooks load when a session starts
 
 Run `agentchi hooks install` (and `--ssh HOST` for servers) again after updating from 0.2; it only adds what is missing. Restart Claude sessions that were already open.
 
+## Quick replies and the reply summary
+
+`hooks install` also adds a `PreToolUse` hook that matches only `AskUserQuestion`. When Claude asks you a question, the dock shows a card with its options; pick one (several for multi-select), or type your own text, and Claude gets that answer. "Reply in terminal" hands the question back to the terminal. Not answered in about 110 seconds, Agentchi not running or the tunnel down: Claude asks in the terminal as before.
+
+![Question card with options and a text box](docs/images/question-card.jpg)
+
+When a session finishes, the toast and notification carry the first meaningful sentence of Claude's last message, taken from the `Stop` hook (so it works over SSH too). An LLM summary is on the [roadmap](docs/ROADMAP.md).
+
+![Finished toast with a summary of the answer](docs/images/toast-summary.png)
+
+If a hook is missing (an older install), the session list shows an orange hint with the command to run, for this machine and for each SSH server (checked read-only every 10 minutes).
+
+![Hint to run agentchi hooks install](docs/images/hooks-hint.png)
+
 ## Remote servers over SSH
 
 Run Claude Code on a server and still see it in the pet. Agentchi owns an SSH reverse tunnel, so the server's hooks reach the app on your desktop.
@@ -142,7 +159,8 @@ PermissionRequest hook --POST /permission (blocks)--> dock card --Allow/Deny--> 
 | `internal/state` | session store and priority |
 | `internal/hook` | Claude Code hook payload to event |
 | `internal/server` | `/event`, `/permission`, `/api/state`, `/api/window` |
-| `internal/perm` | pending Allow/Deny requests and the hook's answer |
+| `internal/perm` | pending Allow/Deny requests and questions, and the hook's answer |
+| `internal/summary` | first sentence of Claude's last message, for the toast and notification |
 | `internal/notify` | desktop notifications via `notify-send` |
 | `internal/config` | saved window position, remote host list |
 | `internal/tunnel` | supervised SSH reverse tunnels |

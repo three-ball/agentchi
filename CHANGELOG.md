@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- Reply summary: when a session finishes, the toast (two lines) and the desktop notification show the first meaningful sentence of Claude's last message instead of "Finished". Markdown is stripped (code blocks, headings, bullets, links, bold, tables); the toast cuts it with an ellipsis, the notification keeps up to 200 characters. It comes from the `Stop` payload, so it works for SSH servers too. No model or API key
+- Quick replies: when Claude asks a question with `AskUserQuestion`, the dock shows the options and a text box. Pick an option (several for multi-select) or type free text; the answer goes back as `updatedInput.answers`. "Reply in terminal" gives the question back. Several questions are asked one after another
+- `agentchi hooks install` (also `--ssh HOST`) adds a `PreToolUse` hook that matches only `AskUserQuestion`. A `PermissionRequest` that carries a question is answered the same way
+- Hint in the session list when a hook is missing, on this machine or on an SSH server (checked read-only every 10 minutes), with the command to run
+- Run `agentchi hooks install` again after updating (and with `--ssh HOST`); restart open Claude sessions
+
 ## 0.3.0
 
 - Allow / Deny from the dock: `agentchi hooks install` (also `--ssh HOST`) adds a blocking `PermissionRequest` hook. While Claude Code waits for permission, a card shows the tool and command with **Allow**, **Deny** and the options Claude Code suggests ("Always allow ...", "Switch mode to ..."); a suggestion is returned to Claude Code as `updatedPermissions`. Requests queue (1/2, ...)

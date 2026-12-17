@@ -125,3 +125,12 @@ func TestPreToolUseHookOnlyMatchesQuestions(t *testing.T) {
 		t.Fatalf("entry %v", e)
 	}
 }
+
+func TestMissing(t *testing.T) {
+	if m := Missing(Events); len(m) != 0 {
+		t.Fatalf("%v", m)
+	}
+	if m := Missing([]string{"Stop"}); len(m) != len(Events)-1 {
+		t.Fatalf("%v", m)
+	}
+}

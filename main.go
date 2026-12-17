@@ -111,6 +111,10 @@ func main() {
 	}
 	// Pending Allow/Deny requests from the PermissionRequest hook; answered from the dock (server.UIHandler).
 	broker := perm.New()
+	hw := &hookWatch{}
+	stopHW := make(chan struct{})
+	defer close(stopHW)
+	go hw.run(stopHW)
 	// The window does not exist yet; the API calls the real window operations once they are set.
 	api := server.Handler(store, curLang(), &server.WindowOps{
 		Settings: func() (string, config.Settings) { return curLang(), getSettings() },
@@ -150,7 +154,7 @@ func main() {
 			}
 			return fn(r)
 		},
-	}, tm.Statuses, server.WithPermissions(broker, 0))
+	}, tm.Statuses, server.WithPermissions(broker, 0), server.WithHooks(hw.gaps))
 
 	addr := os.Getenv("AGENTCHI_ADDR")
 	if addr == "" {

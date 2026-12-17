@@ -11,12 +11,14 @@
           tNeed: 'Cần bạn xác nhận', tDone: 'Đã hoàn tất', tError: 'Gặp lỗi',
           up: 'Thông', connecting: 'Đang nối', down: 'Ngắt', ssh: 'ĐƯỜNG SSH', tDown: 'Mất kết nối SSH', tUp: 'Đã nối lại SSH', s: 'giây', m: 'phút', h: 'giờ',
           gear: 'Cài đặt', back: 'Xong', settings: 'CÀI ĐẶT', lang: 'Ngôn ngữ', size: 'Cỡ Mochi',
-          perm: 'XIN QUYỀN', allow: 'Cho phép', deny: 'Từ chối', always: 'Luôn cho phép', mode: 'Chuyển chế độ', dirs: 'Thêm thư mục', last: 'Tin nhắn cuối' },
+          ask: 'CÂU HỎI', other: 'Hoặc gõ câu trả lời…', send: 'Gửi', skip: 'Trả lời ở terminal', multi: 'Chọn nhiều, rồi bấm Gửi',
+          hooksMissing: 'Thiếu hook', hooksRun: 'Chạy lại', hooksOn: 'trên', perm: 'XIN QUYỀN', allow: 'Cho phép', deny: 'Từ chối', always: 'Luôn cho phép', mode: 'Chuyển chế độ', dirs: 'Thêm thư mục', last: 'Tin nhắn cuối' },
     en: { need: 'Needs you', working: 'Working', done: 'Done', error: 'Error', idle: 'Idle', count: (n) => n + (n === 1 ? ' session' : ' sessions'), none: 'No sessions yet',
           tNeed: 'Needs your attention', tDone: 'Finished', tError: 'Hit an error',
           up: 'Up', connecting: 'Connecting', down: 'Down', ssh: 'SSH TUNNELS', tDown: 'SSH tunnel is down', tUp: 'SSH tunnel is back', s: 's', m: 'm', h: 'h',
           gear: 'Settings', back: 'Done', settings: 'SETTINGS', lang: 'Language', size: 'Mochi size',
-          perm: 'PERMISSION', allow: 'Allow', deny: 'Deny', always: 'Always allow', mode: 'Switch mode to', dirs: 'Add directory', last: 'Last message' },
+          ask: 'QUESTION', other: 'Or type a reply…', send: 'Send', skip: 'Reply in terminal', multi: 'Pick several, then Send',
+          hooksMissing: 'Missing hooks', hooksRun: 'Run again', hooksOn: 'on', perm: 'PERMISSION', allow: 'Allow', deny: 'Deny', always: 'Always allow', mode: 'Switch mode to', dirs: 'Add directory', last: 'Last message' },
   };
   let TXT = STR.en; // switched to the app language (AGENTCHI_LANG / LANG) after the first poll
 
@@ -75,7 +77,7 @@
   const sendShape = () => {
     const pad = 8; // also covers the gap between pet and panel, so the pointer can cross it
     const rects = [];
-    for (const id of ['wrap', 'badge', 'panel', 'perm', 'toast']) {
+    for (const id of ['wrap', 'badge', 'panel', 'perm', 'ask', 'toast']) {
       const e = $(id);
       if (e.hidden) continue;
       const r = e.getBoundingClientRect();
@@ -151,6 +153,13 @@
         rows.append(pk);
       }
     }
+    for (const g of snap.hooks) { // a machine lacks hooks Agentchi needs (Allow/Deny, questions): ask to install again
+      const h = el('div', 'hint');
+      h.append(el('small', 'gy', TXT.hooksMissing + (g.host === 'local' ? '' : ' ' + TXT.hooksOn + ' ' + g.host) + ': ' + g.missing.join(', ')));
+      const c = el('code', null, g.host === 'local' ? 'agentchi hooks install' : 'agentchi hooks install --ssh ' + g.host);
+      h.append(c);
+      rows.append(h);
+    }
     if (snap.tunnels.length) rows.append(el('div', 'sub', TXT.ssh));
     for (const t of snap.tunnels) { // badge: up = done, connecting = working, down = error
       const k = { up: 'done', connecting: 'working', down: 'error' }[t.state] || 'sleep';
@@ -177,7 +186,7 @@
     // Rebuild the rows only when something shown changed, so a click is never lost to a re-render and the
     // peek keeps its scroll position. The "ago" texts are refreshed in place.
     const key = JSON.stringify([snap.lang, snap.sessions.map((s) => [s.host, s.id, s.name, s.status, s.since, s.last ? (expanded.has(skey(s)) ? s.last : 1) : 0]),
-      snap.tunnels.map((t) => [t.host, t.state, t.lastErr, t.since])]);
+      snap.tunnels.map((t) => [t.host, t.state, t.lastErr, t.since]), snap.hooks]);
     if (key !== rowsKey) { rowsKey = key; buildRows(); }
     for (const e of rows.querySelectorAll('[data-since]')) e.textContent = ago(e.dataset.since);
   };
@@ -202,6 +211,8 @@
   };
   const renderPerm = () => {
     const p = perms[0];
+    renderAsk(p && p.kind === 'question' ? p : null);
+    if (p && p.kind === 'question') { perm.hidden = true; permKey = ''; return; }
     if (!p) {
       if (!perm.hidden) { perm.hidden = true; permKey = ''; requestAnimationFrame(fitWindow); }
       return;
@@ -232,16 +243,82 @@
     requestAnimationFrame(fitWindow);
   };
 
+  // ---- question card: AskUserQuestion answered from the dock (an option, several options, or free text) ----
+  const ask = $('ask');
+  let askKey = '', askId = '', askStep = 0, askAnswers = {}, askPicked = new Set();
+  const answer = (p, text) => {
+    const q = p.questions[askStep];
+    askAnswers[q.question] = text;
+    askPicked = new Set();
+    if (askStep + 1 < p.questions.length) { askStep++; askKey = ''; return renderAsk(p); }
+    const body = { ID: p.id, Answers: askAnswers };
+    perms = perms.filter((x) => x.id !== p.id); // optimistic: the next poll confirms
+    renderPerm();
+    fetch('/ui/permissions/answer', { method: 'POST', body: JSON.stringify(body) }).then(poll).catch(() => {});
+  };
+  const renderAsk = (p) => {
+    if (!p) {
+      if (!ask.hidden) { ask.hidden = true; askKey = ''; askId = ''; askStep = 0; askAnswers = {}; askPicked = new Set(); requestAnimationFrame(fitWindow); }
+      return;
+    }
+    const key = JSON.stringify([snap.lang, p.id, askStep]);
+    if (key === askKey && !ask.hidden) return; // keep the focus while someone types
+    if (p.id !== askId) { askId = p.id; askStep = 0; askAnswers = {}; askPicked = new Set(); }
+    askKey = JSON.stringify([snap.lang, p.id, askStep]);
+    const q = p.questions[askStep];
+    $('ak-title').textContent = TXT.ask;
+    $('ak-count').textContent = p.questions.length > 1 ? (askStep + 1) + '/' + p.questions.length : '';
+    $('ak-name').textContent = p.name || p.session.slice(0, 8);
+    $('ak-host').textContent = p.host;
+    $('ak-head').textContent = q.header || '';
+    $('ak-head').hidden = !q.header;
+    $('ak-q').textContent = q.question + (q.multi ? ' (' + TXT.multi + ')' : '');
+    const opts = $('ak-opts');
+    opts.replaceChildren();
+    for (const o of q.options || []) {
+      const b = el('button', 'ctl', o.label);
+      b.type = 'button';
+      if (o.description) b.append(el('small', null, o.description));
+      b.title = o.description || o.label;
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!q.multi) return answer(p, o.label);
+        if (askPicked.has(o.label)) askPicked.delete(o.label); else askPicked.add(o.label);
+        b.setAttribute('aria-pressed', String(askPicked.has(o.label)));
+      });
+      opts.append(b);
+    }
+    $('ak-text').value = '';
+    $('ak-text').placeholder = TXT.other;
+    $('ak-send').textContent = TXT.send;
+    $('ak-skip').textContent = TXT.skip;
+    $('ak-form').onsubmit = (e) => {
+      e.preventDefault();
+      const t = $('ak-text').value.trim();
+      const picked = (q.options || []).map((o) => o.label).filter((l) => askPicked.has(l));
+      const text = t ? (picked.length ? picked.concat(t) : [t]).join(', ') : picked.join(', ');
+      if (text) answer(p, text);
+    };
+    $('ak-skip').onclick = () => {
+      perms = perms.filter((x) => x.id !== p.id);
+      renderPerm();
+      fetch('/ui/permissions/decide', { method: 'POST', body: JSON.stringify({ ID: p.id, Choice: 'skip' }) }).then(poll).catch(() => {});
+    };
+    ask.hidden = false;
+    requestAnimationFrame(fitWindow);
+  };
+
   // ---- toast ----
   const showToast = (s) => {
     if (s.status === 'need' && perms.some((p) => p.host === s.host && p.session === s.id)) return; // the permission card already asks
     const who = (s.name || s.id.slice(0, 8)) + ' · ' + s.host, title = { need: TXT.tNeed, done: TXT.tDone, error: TXT.tError }[s.status];
-    // A finished session shows what Claude said (cut by the toast's ellipsis); the status moves to the second line.
-    if (s.status === 'done' && s.summary) show('done', s.summary, title + ' · ' + who);
+    // A finished session shows what Claude said, on both lines (the name stays in the tooltip and the notification).
+    if (s.status === 'done' && s.summary) show('done', s.summary, '', title + ' · ' + who);
     else show(s.status, title, who);
   };
-  const show = (kind, title, sub) => {
-    toast.className = 'tt tt-' + kind;
+  const show = (kind, title, sub, tip) => {
+    toast.className = 'tt tt-' + kind + (sub ? '' : ' tt-one');
+    toast.title = tip || '';
     $('tt-title').textContent = title;
     $('tt-title').style.color = COLOR[kind];
     $('tt-sub').textContent = sub;
@@ -297,6 +374,7 @@
       if (menuSeen !== null && snap.menu !== menuSeen) { view = 'settings'; pinned = true; hover = false; } // tray asked for the settings
       menuSeen = snap.menu;
       snap.tunnels = snap.tunnels || [];
+      snap.hooks = snap.hooks || [];
       detectToast(snap.sessions);
       renderPerm();
       detectTunnelToast(snap.tunnels);
