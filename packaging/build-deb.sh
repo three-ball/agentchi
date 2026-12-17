@@ -13,8 +13,8 @@ trap 'rm -rf "$ROOT"' EXIT
 CGO_ENABLED=1 go build -tags gtk3 -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$ROOT/usr/bin/agentchi" .
 
 install -Dm644 packaging/agentchi.desktop "$ROOT/usr/share/applications/agentchi.desktop"
-for s in 48 64 128 256; do
-  install -Dm644 "packaging/icons/agentchi_$s.png" "$ROOT/usr/share/icons/hicolor/${s}x${s}/apps/agentchi.png"
+for s in 32 48 64 128 256 512; do
+  install -Dm644 "packaging/icons/app_$s.png" "$ROOT/usr/share/icons/hicolor/${s}x${s}/apps/agentchi.png"
 done
 D="$ROOT/usr/share/doc/agentchi"
 install -Dm644 LICENSE "$D/LICENSE"
