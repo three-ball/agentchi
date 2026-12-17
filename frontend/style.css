@@ -66,6 +66,9 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .tt-need  { background-image: url(assets/ui/toast_need_right.png); }
 .tt-done  { background-image: url(assets/ui/toast_done_right.png); }
 .tt-error { background-image: url(assets/ui/toast_error_right.png); }
+/* Long names must not run over the art's border: each line is cut with an ellipsis inside the frame. */
+.tt br { display: none; }
+.tt span { display: block; max-width: 188px; overflow: hidden; text-overflow: ellipsis; }
 /* Flipped to the right of the pet: the art has its tail on the left, so the text moves right too. */
 .fx .tt { padding-left: 52px; }
 .fx .tt-need  { background-image: url(assets/ui/toast_need_left.png); }

@@ -6,6 +6,7 @@
 - The session panel and toasts flip when Mochi sits near a screen edge: down when it is near the top, to the right when it is near the left edge (toasts then use the left-tail art). The panel stays on Mochi's own monitor, so it works across several screens, and a drag that ends near an edge re-flips an open panel
 - Click-through: only Mochi, the panel and the toast take the mouse; the rest of the transparent window lets clicks reach the windows below (X11 input shape)
 - `scripts/e2e-x11.sh` checks click-through and flipping on a throwaway X server
+- Toast text that is too long (e.g. a long project name and host) is now cut with an ellipsis inside the frame instead of running over its border
 
 ## 0.1.2
 
