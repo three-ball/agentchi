@@ -118,3 +118,31 @@ func TestSettings(t *testing.T) {
 		t.Fatalf("normalize: %+v", s)
 	}
 }
+
+// The real three-monitor desk this was built on: a portrait monitor on the left (rotated), a 1440p one on top
+// and a laptop below it, all in one X pixel space (the DPI differs per monitor, the coordinates do not).
+// The two right-hand monitors leave a hole at the bottom right.
+var desk = []Area{{X: 1080, Y: 1440, W: 1920, H: 1161}, {X: 1080, Y: 40, W: 2560, H: 1400}, {X: 0, Y: 0, W: 1080, H: 1920}}
+
+func TestPlaceAndClampAcrossMonitors(t *testing.T) {
+	// Dropped in the hole below the 1440p monitor: pulled to the nearest monitor, not left floating.
+	a := Clamp(Anchor{Right: 3500, Bottom: 2000}, 128, 144, desk)
+	if a.Right != 3000 || a.Bottom != 2000 {
+		t.Fatalf("hole: %+v", a)
+	}
+	// Dropped across the seam between the portrait and the laptop: it stays whole on one monitor.
+	a = Clamp(Anchor{Right: 1100, Bottom: 1700}, 128, 144, desk)
+	if a.Right-128 < 0 || (a.Right-128 < 1080 && a.Right > 1080) {
+		t.Fatalf("seam: %+v", a)
+	}
+	// Pet in the left edge of the laptop: the panel flips right but stays on the laptop, not on the portrait monitor.
+	home := Rect{X: 1080 + 8, Y: 2400, W: 128, H: 144}
+	l := Place(home, 400, 300, desk)
+	if !l.FlipX || l.X < 1080 {
+		t.Fatalf("laptop left edge: %+v", l)
+	}
+	// Pet at the top of the portrait monitor: panel flips down.
+	if l := Place(Rect{X: 900, Y: 0, W: 128, H: 144}, 400, 300, desk); !l.FlipY || l.Y != 0 {
+		t.Fatalf("portrait top: %+v", l)
+	}
+}

@@ -12,6 +12,8 @@
 - [x] Tray icon with the 5 state icons
 - [x] v0.3.0: Allow / Deny from the dock (PermissionRequest hook, blocking, with Claude's suggested options), last-message peek
 - [x] v0.4.0: reply summary in the toast and notification, quick replies to AskUserQuestion (option or free text), hint to re-run `agentchi hooks install`
+- [x] Multi-monitor placement checked on a mixed-DPI, rotated three-monitor X11 desk (one pixel space; regression test in internal/config)
+- [ ] Mochi looks a different physical size on each monitor's DPI; a per-monitor size is not planned (X11 has one scale)
 - [ ] LLM-written reply summary (opt-in, needs an API key; today it is the first sentence of the answer)
 - [ ] Quick reply to a plain-text question (no AskUserQuestion): hooks cannot type into the prompt, see docs/claude-hooks.md
 - [ ] v2: Codex adapter, GNOME Wayland support
