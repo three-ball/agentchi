@@ -1,0 +1,6 @@
+/agentchi
+/bin/
+*.test
+.DS_Store
+node_modules/
+frontend/dist/

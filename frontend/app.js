@@ -1,0 +1,143 @@
+// Pet UI: polls the local API, plays the Mochi animations, shows the session
+// panel and toasts, and asks the app to resize the window to fit.
+(() => {
+  const T = { // frames, ms per frame (docs/design-source/MOCHI-README.md)
+    sleep: [4, 400], working: [6, 150], need: [6, 120], done: [8, 100], idle_happy: [4, 500],
+    error: [6, 80], error_hold: [2, 600], wake: [4, 100], drag: [2, 150], poke: [3, 100], hover: [2, 300],
+  };
+  const COLOR = { sleep: '#8A93A6', working: '#5B9DFF', need: '#FFA94D', done: '#43D18B', error: '#FF7A7A', idle: '#8A93A6' };
+  const STR = {
+    vi: { need: 'Cần bạn', working: 'Đang làm', done: 'Xong', error: 'Lỗi', idle: 'Ngủ', count: (n) => n + ' phiên', none: 'Chưa có phiên nào',
+          tNeed: 'Cần bạn xác nhận', tDone: 'Đã hoàn tất', tError: 'Gặp lỗi', s: 'giây', m: 'phút', h: 'giờ' },
+    en: { need: 'Needs you', working: 'Working', done: 'Done', error: 'Error', idle: 'Idle', count: (n) => n + (n === 1 ? ' session' : ' sessions'), none: 'No sessions yet',
+          tNeed: 'Needs your attention', tDone: 'Finished', tError: 'Hit an error', s: 's', m: 'm', h: 'h' },
+  };
+  let TXT = STR.en; // switched to the app language (AGENTCHI_LANG / LANG) after the first poll
+
+  const $ = (id) => document.getElementById(id);
+  const pet = $('pet'), badge = $('badge'), panel = $('panel'), rows = $('rows'), toast = $('toast');
+  let top = null, anim = null, animTimer = null, snap = { top: 'sleep', sessions: [] };
+  let hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '';
+
+  // ---- pet animations ----
+  const setAnim = (name) => { anim = name; pet.className = 'sp p-' + name; };
+  const setBadge = (k) => { badge.className = 'bd b-' + k + ' c-' + k; };
+  const len = (a) => T[a][0] * T[a][1];
+  const run = (list, i = 0) => { // [[anim, ms|null], ...]; null = stay
+    const [a, ms] = list[i];
+    setAnim(a);
+    if (ms != null && i + 1 < list.length) animTimer = setTimeout(() => run(list, i + 1), ms);
+  };
+  const transition = (prev, next) => {
+    clearTimeout(animTimer);
+    setBadge(next);
+    const list = [];
+    if (prev === 'sleep' && next !== 'sleep') list.push(['wake', len('wake')]);
+    if (next === 'done') list.push(['done', len('done')], ['idle_happy', 8000], ['sleep', null]);
+    else if (next === 'error') list.push(['error', len('error')], ['error_hold', null]);
+    else list.push([next, null]);
+    run(list);
+  };
+
+  // ---- window sizing: the app resizes the window, anchored bottom-right ----
+  const fitWindow = () => {
+    const s = $('stack');
+    const w = Math.ceil(s.offsetWidth) + 32, h = Math.ceil(s.offsetHeight) + 48;
+    const key = w + 'x' + h;
+    if (key === lastSize) return;
+    lastSize = key;
+    fetch('/api/window', { method: 'POST', body: JSON.stringify({ W: w, H: h }) }).catch(() => { lastSize = ''; });
+  };
+
+  // ---- session panel ----
+  const ago = (iso) => {
+    const sec = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 1000));
+    if (sec < 60) return sec + ' ' + TXT.s;
+    if (sec < 3600) return Math.floor(sec / 60) + ' ' + TXT.m;
+    return Math.floor(sec / 3600) + ' ' + TXT.h;
+  };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const renderPanel = () => {
+    $('count').textContent = TXT.count(snap.sessions.length);
+    rows.replaceChildren();
+    if (!snap.sessions.length) rows.append(el('div', 'empty', TXT.none));
+    for (const s of snap.sessions) {
+      const r = el('div', 'rw');
+      const b = el('i', 'bd b-' + (s.status === 'idle' ? 'sleep' : s.status) + ' c-' + (s.status === 'idle' ? 'sleep' : s.status));
+      const nm = el('span', 'nm', s.name || s.id.slice(0, 8));
+      nm.append(el('small', 'gy', s.host));
+      const st = el('span', null, TXT[s.status] || s.status);
+      st.style.color = COLOR[s.status] || '#fff';
+      r.append(b, nm, st, el('small', 'gy', ago(s.since)));
+      rows.append(r);
+    }
+  };
+  const showPanel = () => {
+    const open = hover || pinned;
+    if (open) renderPanel();
+    if (panel.hidden === !open) { if (open) fitWindow(); return; }
+    panel.hidden = !open;
+    requestAnimationFrame(fitWindow);
+  };
+
+  // ---- toast ----
+  const showToast = (s) => {
+    const kind = s.status;
+    const title = { need: TXT.tNeed, done: TXT.tDone, error: TXT.tError }[kind];
+    toast.className = 'tt tt-' + kind;
+    $('tt-title').textContent = title;
+    $('tt-title').style.color = COLOR[kind];
+    $('tt-sub').textContent = (s.name || s.id.slice(0, 8)) + ' · ' + s.host;
+    toast.hidden = false;
+    requestAnimationFrame(fitWindow);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; requestAnimationFrame(fitWindow); }, 6000);
+  };
+  const detectToast = (sessions) => {
+    const now = new Map(sessions.map((s) => [s.host + '/' + s.id, s.status]));
+    if (seen) {
+      let pick = null;
+      for (const s of sessions) {
+        const was = seen.get(s.host + '/' + s.id);
+        if (was !== s.status && (s.status === 'need' || s.status === 'done' || s.status === 'error')) pick = s;
+      }
+      if (pick) showToast(pick);
+    }
+    seen = now;
+  };
+
+  // ---- polling ----
+  const poll = async () => {
+    try {
+      const res = await fetch('/api/state', { cache: 'no-store' });
+      snap = await res.json();
+      snap.sessions = snap.sessions || [];
+      TXT = STR[snap.lang] || STR.en;
+      detectToast(snap.sessions);
+      if (snap.top !== top) {
+        const prev = top;
+        top = snap.top;
+        if (prev === null) { setBadge(top); setAnim(top === 'done' ? 'idle_happy' : top); }
+        else transition(prev, top);
+      }
+      if (!panel.hidden) renderPanel();
+    } catch (_) { /* app is starting or restarting: try again next tick */ }
+  };
+  setInterval(poll, 400);
+  poll();
+
+  // ---- interaction ----
+  const stack = $('stack');
+  stack.addEventListener('mouseenter', () => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => { hover = true; showPanel(); }, 120); });
+  stack.addEventListener('mouseleave', () => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => { hover = false; showPanel(); }, 500); });
+  pet.addEventListener('click', () => { // click: poke, and pin or unpin the panel
+    pinned = !pinned;
+    showPanel();
+    if (anim === 'poke') return;
+    const back = anim;
+    clearTimeout(animTimer);
+    setAnim('poke');
+    animTimer = setTimeout(() => setAnim(back), len('poke'));
+  });
+  fitWindow();
+})();

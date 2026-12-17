@@ -1,0 +1,62 @@
+/* Mochi design source of truth: docs/DESIGN.md and docs/design-source. */
+@font-face { font-family: Grid; src: url(assets/fonts/mochi_grid.woff2) format('woff2'); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; color: #fff; font: 14px/20px Grid, monospace; }
+
+/* The stack is anchored bottom-right; the window is resized to fit it (see app.js fitWindow). */
+#stack { position: absolute; right: 16px; bottom: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+#bottom { display: flex; align-items: center; }
+#wrap { position: relative; width: 96px; height: 96px; flex: none; --wails-draggable: drag; }
+[hidden] { display: none !important; }
+
+/* Pet sprite: 32x32 frames, shown at 3x (96px). */
+.sp {
+  position: absolute; left: 0; top: 0; width: 96px; height: 96px;
+  background-size: auto 96px; background-repeat: no-repeat; image-rendering: pixelated;
+  animation: spr calc(var(--n) * var(--ms)) steps(var(--n), end) infinite;
+}
+@keyframes spr { to { background-position-x: calc(var(--n) * -96px); } }
+.p-sleep      { background-image: url(assets/pet/pet_sleep.png);      --n: 4; --ms: 400ms; }
+.p-working    { background-image: url(assets/pet/pet_working.png);    --n: 6; --ms: 150ms; }
+.p-need       { background-image: url(assets/pet/pet_need.png);       --n: 6; --ms: 120ms; }
+.p-done       { background-image: url(assets/pet/pet_done.png);       --n: 8; --ms: 100ms; }
+.p-idle_happy { background-image: url(assets/pet/pet_idle_happy.png); --n: 4; --ms: 500ms; }
+.p-error      { background-image: url(assets/pet/pet_error.png);      --n: 6; --ms: 80ms; }
+.p-error_hold { background-image: url(assets/pet/pet_error_hold.png); --n: 2; --ms: 600ms; }
+.p-wake       { background-image: url(assets/pet/pet_wake.png);       --n: 4; --ms: 100ms; }
+.p-drag       { background-image: url(assets/pet/pet_drag.png);       --n: 2; --ms: 150ms; }
+.p-poke       { background-image: url(assets/pet/pet_poke.png);       --n: 3; --ms: 100ms; }
+.p-hover      { background-image: url(assets/pet/pet_hover.png);      --n: 2; --ms: 300ms; }
+
+/* Status badge: white mask tinted by state colour. Pet badge is 2x (28px), list badge is 1x (14px). */
+.bd {
+  display: block; flex: none; width: 14px; height: 14px; background: var(--c);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; image-rendering: pixelated;
+}
+#badge { position: absolute; right: -10px; top: -8px; width: 28px; height: 28px; -webkit-mask-size: auto 28px; mask-size: auto 28px; }
+.b-sleep   { -webkit-mask-image: url(assets/ui/badge_sleep.png);   mask-image: url(assets/ui/badge_sleep.png); }
+.b-working { -webkit-mask-image: url(assets/ui/badge_working.png); mask-image: url(assets/ui/badge_working.png); animation: bs .4s steps(4) infinite; }
+.b-need    { -webkit-mask-image: url(assets/ui/badge_need.png);    mask-image: url(assets/ui/badge_need.png); }
+.b-done    { -webkit-mask-image: url(assets/ui/badge_done.png);    mask-image: url(assets/ui/badge_done.png); }
+.b-error   { -webkit-mask-image: url(assets/ui/badge_error.png);   mask-image: url(assets/ui/badge_error.png); }
+@keyframes bs { to { -webkit-mask-position: -56px 0; mask-position: -56px 0; } }
+#badge.b-working { animation-name: bs2; }
+@keyframes bs2 { to { -webkit-mask-position: -112px 0; mask-position: -112px 0; } }
+.c-sleep { --c: #8A93A6; } .c-working { --c: #5B9DFF; } .c-need { --c: #FFA94D; } .c-done { --c: #43D18B; } .c-error { --c: #FF7A7A; }
+
+/* Session panel: 9-slice frame, 7px slices, 52px rows. */
+.pn { width: 385px; border: 7px solid transparent; border-image: url(assets/ui/panel_9slice.png) 7 fill stretch; }
+.hd { height: 36px; padding: 0 10px; color: #BFF0D4; display: flex; align-items: center; justify-content: space-between; }
+.rw { display: grid; grid-template-columns: 18px 1fr 76px 54px; align-items: center; height: 52px; padding: 0 10px; gap: 7px; }
+.rw:hover { background: #1A1A22; }
+.rw .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gy { color: #8A93A6; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty { padding: 0 10px 16px; color: #8A93A6; }
+
+/* Toast: 264x64 art, text placed by code. The art has its tail on the right, so the toast sits left of the pet. */
+.tt { width: 264px; height: 64px; padding: 10px 0 0 39px; background-repeat: no-repeat; image-rendering: pixelated; overflow: hidden; white-space: nowrap; }
+.tt-need  { background-image: url(assets/ui/toast_need_right.png); }
+.tt-done  { background-image: url(assets/ui/toast_done_right.png); }
+.tt-error { background-image: url(assets/ui/toast_error_right.png); }
+
+@media (prefers-reduced-motion: reduce) { .sp, .bd { animation: none !important; } }

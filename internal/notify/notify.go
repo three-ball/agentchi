@@ -1,0 +1,75 @@
+// Package notify sends desktop notifications when a session needs attention.
+package notify
+
+import (
+	"os"
+	"os/exec"
+	"strings"
+
+	"github.com/vienct/agentchi/internal/state"
+)
+
+// Sender delivers one notification.
+type Sender func(title, body string) error
+
+// NotifySend uses the freedesktop `notify-send` tool (libnotify-bin).
+func NotifySend(title, body string) error {
+	path, err := exec.LookPath("notify-send")
+	if err != nil {
+		return err
+	}
+	return exec.Command(path, "-a", "Agentchi", "-t", "6000", title, body).Run()
+}
+
+// Lang picks "vi" or "en": AGENTCHI_LANG wins, then LANG.
+func Lang() string {
+	for _, v := range []string{os.Getenv("AGENTCHI_LANG"), os.Getenv("LANG")} {
+		if v != "" {
+			if strings.HasPrefix(strings.ToLower(v), "vi") {
+				return "vi"
+			}
+			return "en"
+		}
+	}
+	return "en"
+}
+
+// Message builds the notification text. ok is false for states that should stay quiet.
+func Message(lang string, s state.Session) (title, body string, ok bool) {
+	name := s.Name
+	if name == "" {
+		name = s.ID
+	}
+	body = name
+	if s.Host != "" {
+		body += " · " + s.Host
+	}
+	vi := lang == "vi"
+	switch s.Status {
+	case state.Need:
+		if vi {
+			return "Cần bạn xác nhận", body, true
+		}
+		return "Needs your attention", body, true
+	case state.Done:
+		if vi {
+			return "Đã hoàn tất", body, true
+		}
+		return "Finished", body, true
+	case state.Error:
+		if vi {
+			return "Gặp lỗi", body, true
+		}
+		return "Hit an error", body, true
+	}
+	return "", "", false
+}
+
+// Subscriber returns a state.Store.OnChange callback that sends notifications.
+func Subscriber(send Sender, lang string) func(prev state.Status, s state.Session) {
+	return func(_ state.Status, s state.Session) {
+		if title, body, ok := Message(lang, s); ok {
+			_ = send(title, body)
+		}
+	}
+}
