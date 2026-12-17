@@ -52,3 +52,16 @@ func TestParseLastMessage(t *testing.T) {
 		t.Fatalf("clipped to %d runes, want %d", n, maxLast)
 	}
 }
+
+func TestParseCodex(t *testing.T) {
+	e, err := Parse(strings.NewReader(`{"session_id":"c1","cwd":"/w/api","hook_event_name":"Stop","model":"gpt-5","turn_id":"t","last_assistant_message":"Fixed it."}`), "h", "codex")
+	if err != nil || e.Agent != "codex" || e.Status != state.Done || e.Last != "Fixed it." {
+		t.Fatalf("%+v %v", e, err)
+	}
+	for ev, want := range map[string]state.Status{"UserPromptSubmit": state.Working, "PreToolUse": state.Working, "PermissionRequest": state.Need} {
+		e, err := Parse(strings.NewReader(`{"session_id":"c1","hook_event_name":"`+ev+`","tool_name":"Bash"}`), "h", "codex")
+		if err != nil || e.Status != want {
+			t.Fatalf("%s: %+v %v", ev, e, err)
+		}
+	}
+}

@@ -4,25 +4,38 @@ import json, os, sys
 
 MARKER = "# agentchi"
 EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "PermissionRequest", "PreToolUse", "Stop", "SessionEnd"]
+CODEX_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop"]
 PERMISSION_TIMEOUT = 130  # seconds; must outlast the server wait (110 s) and the curl limit (125 s)
 
 
-def command(addr):
-    return ('curl -s -m 2 -X POST "http://%s/event?host=$(hostname)" --data-binary @- '
-            '>/dev/null 2>&1 || true %s' % (addr, MARKER))
+def events_of(agent):
+    return CODEX_EVENTS if agent == "codex" else EVENTS
 
 
-def permission_command(addr):
-    return ('curl -s -m 125 -X POST "http://%s/permission?host=$(hostname)" --data-binary @- '
-            '2>/dev/null || true %s' % (addr, MARKER))
+def command(addr, agent):
+    q = "&agent=codex" if agent == "codex" else ""
+    return ('curl -s -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- '
+            '>/dev/null 2>&1 || true %s' % (addr, q, MARKER))
 
 
-def hook_entry(ev, addr):
-    h = {"type": "command", "command": command(addr)}
-    if ev in ("PermissionRequest", "PreToolUse"):
-        h["command"] = permission_command(addr)
-        h["timeout"] = PERMISSION_TIMEOUT
+def permission_command(addr, agent):
+    q = "&agent=codex" if agent == "codex" else ""
+    return ('curl -s -m 125 -X POST "http://%s/permission?host=$(hostname)%s" --data-binary @- '
+            '2>/dev/null || true %s' % (addr, q, MARKER))
+
+
+def hook_entry(ev, addr, agent):
+    h = {"type": "command", "command": command(addr, agent)}
     e = {"hooks": [h]}
+    if agent == "codex":
+        e["matcher"] = ""
+        if ev == "PermissionRequest":
+            h["command"] = permission_command(addr, agent)
+            h["timeout"] = PERMISSION_TIMEOUT
+        return e
+    if ev in ("PermissionRequest", "PreToolUse"):
+        h["command"] = permission_command(addr, agent)
+        h["timeout"] = PERMISSION_TIMEOUT
     if ev == "PreToolUse":
         e["matcher"] = "AskUserQuestion"
     return e
@@ -69,7 +82,7 @@ def ours(entry):
     return False
 
 
-def install(path, addr):
+def install(path, addr, agent):
     m = load(path)
     hooks = m.get("hooks")
     if hooks is None:
@@ -77,7 +90,7 @@ def install(path, addr):
     if not isinstance(hooks, dict):
         sys.exit('"hooks" in settings.json is not an object')
     added = []
-    for ev in EVENTS:
+    for ev in events_of(agent):
         lst = hooks.get(ev)
         if lst is None:
             lst = []
@@ -85,7 +98,7 @@ def install(path, addr):
             sys.exit("hooks.%s is not a list" % ev)
         if any(ours(e) for e in lst):
             continue
-        lst.append(hook_entry(ev, addr))
+        lst.append(hook_entry(ev, addr, agent))
         hooks[ev] = lst
         added.append(ev)
     if added:
@@ -119,17 +132,18 @@ def uninstall(path):
     return sorted(removed)
 
 
-def status(path):
+def status(path, agent):
     hooks = load(path).get("hooks")
     if not isinstance(hooks, dict):
         return []
-    return [ev for ev in EVENTS if isinstance(hooks.get(ev), list) and any(ours(e) for e in hooks[ev])]
+    return [ev for ev in events_of(agent) if isinstance(hooks.get(ev), list) and any(ours(e) for e in hooks[ev])]
 
 
 def main():
     action, addr, path = sys.argv[1], sys.argv[2], sys.argv[3]
+    agent = sys.argv[4] if len(sys.argv) > 4 else "claude"
     path = os.path.expanduser(path)
-    fn = {"install": lambda: install(path, addr), "uninstall": lambda: uninstall(path), "status": lambda: status(path)}
+    fn = {"install": lambda: install(path, addr, agent), "uninstall": lambda: uninstall(path), "status": lambda: status(path, agent)}
     if action not in fn:
         sys.exit("unknown action " + action)
     print(json.dumps({"path": path, "events": fn[action]()}))

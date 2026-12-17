@@ -10,14 +10,14 @@ import (
 	"testing"
 )
 
-func py(t *testing.T, action, addr, path string) RemoteResult {
+func py(t *testing.T, action, addr, path string, agent ...string) RemoteResult {
 	t.Helper()
 	if _, err := exec.LookPath("python3"); err != nil {
 		t.Skip("python3 not installed")
 	}
 	f := filepath.Join(t.TempDir(), "r.py")
 	os.WriteFile(f, []byte(remoteScript), 0o644)
-	out, err := exec.Command("python3", f, action, addr, path).CombinedOutput()
+	out, err := exec.Command("python3", append([]string{f, action, addr, path}, agent...)...).CombinedOutput()
 	if err != nil {
 		t.Fatalf("%s: %v\n%s", action, err, out)
 	}
@@ -35,7 +35,7 @@ func TestRemoteMatchesGo(t *testing.T) {
 	a, b := filepath.Join(dir, "a.json"), filepath.Join(dir, "b.json")
 	os.WriteFile(a, []byte(seed), 0o644)
 	os.WriteFile(b, []byte(seed), 0o644)
-	if _, err := Install(a, "127.0.0.1:47821"); err != nil {
+	if _, err := Install("claude", a, "127.0.0.1:47821"); err != nil {
 		t.Fatal(err)
 	}
 	r := py(t, "install", "127.0.0.1:47821", b)
@@ -63,5 +63,30 @@ func TestRemoteMatchesGo(t *testing.T) {
 	left, _ := os.ReadFile(b)
 	if strings.Contains(string(left), "agentchi") || !strings.Contains(string(left), "echo hi") {
 		t.Fatalf("uninstall wrong: %s", left)
+	}
+}
+
+func TestRemoteCodexMatchesGo(t *testing.T) {
+	dir := t.TempDir()
+	seed := `{"hooks":{"Stop":[{"matcher":"","hooks":[{"type":"command","command":"echo hi"}]}]}}`
+	a, b := filepath.Join(dir, "a.json"), filepath.Join(dir, "b.json")
+	os.WriteFile(a, []byte(seed), 0o644)
+	os.WriteFile(b, []byte(seed), 0o644)
+	if _, err := Install("codex", a, "127.0.0.1:47821"); err != nil {
+		t.Fatal(err)
+	}
+	if r := py(t, "install", "127.0.0.1:47821", b, "codex"); len(r.Events) != len(CodexEvents) {
+		t.Fatalf("events %v", r.Events)
+	}
+	ja, jb := map[string]any{}, map[string]any{}
+	ba, _ := os.ReadFile(a)
+	bb, _ := os.ReadFile(b)
+	json.Unmarshal(ba, &ja)
+	json.Unmarshal(bb, &jb)
+	if !reflect.DeepEqual(ja, jb) {
+		t.Fatalf("differ:\n%s\n%s", ba, bb)
+	}
+	if st := py(t, "status", "x", b, "codex"); len(st.Events) != len(CodexEvents) {
+		t.Fatalf("status %v", st.Events)
 	}
 }

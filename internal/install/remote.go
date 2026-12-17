@@ -23,10 +23,10 @@ type RemoteResult struct {
 
 // remoteArgs builds the ssh command line. The script is sent on stdin, so
 // nothing has to be copied to the remote machine first.
-func remoteArgs(host, action, addr, path string) []string {
+func remoteArgs(host, action, addr, path, agent string) []string {
 	return []string{
 		"-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", host,
-		"python3", "-", action, shQuote(addr), shQuote(path),
+		"python3", "-", action, shQuote(addr), shQuote(path), shQuote(agent),
 	}
 }
 
@@ -35,14 +35,20 @@ func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) 
 
 // Remote runs action (install, uninstall or status) on host over ssh.
 // addr is the loopback address, on the remote machine, hooks should post to.
-func Remote(sshBin, host, action, addr, path string) (*RemoteResult, error) {
+func Remote(sshBin, host, action, addr, path, agent string) (*RemoteResult, error) {
 	if sshBin == "" {
 		sshBin = "ssh"
 	}
+	if agent == "" {
+		agent = "claude"
+	}
 	if path == "" {
 		path = "~/.claude/settings.json"
+		if agent == "codex" {
+			path = "~/.codex/hooks.json"
+		}
 	}
-	cmd := exec.Command(sshBin, remoteArgs(host, action, addr, path)...)
+	cmd := exec.Command(sshBin, remoteArgs(host, action, addr, path, agent)...)
 	cmd.Stdin = strings.NewReader(remoteScript)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb

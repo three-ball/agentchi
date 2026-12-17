@@ -40,8 +40,9 @@ type Question struct {
 type Request struct {
 	Kind        string          `json:"kind"` // "permission" or "question"
 	Questions   []Question      `json:"questions,omitempty"`
-	Hook        string          `json:"-"` // the hook event that asked: PermissionRequest or PreToolUse
-	Input       json.RawMessage `json:"-"` // the tool_input, returned with the answers added
+	Agent       string          `json:"agent"` // "claude" or "codex"
+	Hook        string          `json:"-"`     // the hook event that asked: PermissionRequest or PreToolUse
+	Input       json.RawMessage `json:"-"`     // the tool_input, returned with the answers added
 	ID          string          `json:"id"`
 	Host        string          `json:"host"`
 	SessionID   string          `json:"session"`
@@ -207,6 +208,14 @@ func (b *Broker) CancelSession(host, sessionID string) {
 // Reply is what the hook that asked r prints for Claude Code. Answers go back as updatedInput (the original
 // tool_input plus "answers"), through PermissionRequest or PreToolUse, whichever asked.
 func Reply(r Request, d Decision) []byte {
+	if r.Agent == "codex" { // Codex takes only a bare allow, or a deny with a message
+		dec := map[string]any{"behavior": "deny", "message": "Denied from Agentchi"}
+		if d.Allow {
+			dec = map[string]any{"behavior": "allow"}
+		}
+		b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PermissionRequest", "decision": dec}})
+		return b
+	}
 	if d.Answers == nil {
 		return Output(d)
 	}

@@ -32,7 +32,10 @@ func clip(s string, n int) string {
 
 // ParseClaude reads one Claude Code hook payload. host is the machine the
 // hook ran on (the hook cannot know it, the caller passes it in).
-func ParseClaude(r io.Reader, host string) (state.Event, error) {
+func ParseClaude(r io.Reader, host string) (state.Event, error) { return Parse(r, host, "claude") }
+
+// Parse reads one hook payload of agent ("claude" or "codex"; both send the same fields for the events Agentchi uses).
+func Parse(r io.Reader, host, agent string) (state.Event, error) {
 	var p payload
 	if err := json.NewDecoder(io.LimitReader(r, 1<<16)).Decode(&p); err != nil {
 		return state.Event{}, err
@@ -43,6 +46,7 @@ func ParseClaude(r io.Reader, host string) (state.Event, error) {
 	e := state.Event{
 		SessionID: p.SessionID,
 		Host:      host,
+		Agent:     agent,
 		CWD:       p.CWD,
 		Message:   p.Message,
 		Hook:      p.HookEventName,

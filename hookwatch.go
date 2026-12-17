@@ -20,10 +20,17 @@ type hookWatch struct {
 
 func (w *hookWatch) gaps() []server.HookGap {
 	var out []server.HookGap
-	if path, err := install.DefaultSettingsPath(); err == nil {
-		if on, err := install.Status(path); err == nil {
-			if m := install.Missing(on); len(m) > 0 {
-				out = append(out, server.HookGap{Host: "local", Missing: m})
+	for _, agent := range []string{"claude", "codex"} {
+		if path, err := install.DefaultSettingsPath(agent); err == nil {
+			if on, err := install.Status(agent, path); err == nil {
+				// shortcut: Codex is only checked once Agentchi was installed there (a partial install is the gap).
+				if m := install.Missing(agent, on); len(m) > 0 && (agent == "claude" || len(on) > 0) {
+					g := server.HookGap{Host: "local", Missing: m}
+					if agent == "codex" {
+						g.Agent = agent
+					}
+					out = append(out, g)
+				}
 			}
 		}
 	}
@@ -51,7 +58,7 @@ func (w *hookWatch) run(stop <-chan struct{}) {
 		case <-time.After(d):
 		}
 		for _, h := range hosts {
-			r, err := install.Remote("", h.SSH, "status", fmt.Sprintf("127.0.0.1:%d", h.Port(defaultPort)), "")
+			r, err := install.Remote("", h.SSH, "status", fmt.Sprintf("127.0.0.1:%d", h.Port(defaultPort)), "", "claude")
 			if err != nil {
 				continue // unreachable now: keep what we knew
 			}
@@ -62,7 +69,7 @@ func (w *hookWatch) run(stop <-chan struct{}) {
 			if _, seen := w.remote[h.SSH]; !seen {
 				w.order = append(w.order, h.SSH)
 			}
-			w.remote[h.SSH] = install.Missing(r.Events)
+			w.remote[h.SSH] = install.Missing("claude", r.Events)
 			w.mu.Unlock()
 		}
 	}

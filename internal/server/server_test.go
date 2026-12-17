@@ -313,3 +313,33 @@ func TestStateReportsMissingHooks(t *testing.T) {
 		t.Fatal(rec.Body.String())
 	}
 }
+
+func TestCodexAgent(t *testing.T) {
+	store := state.NewStore()
+	b := perm.New()
+	h := Handler(store, "en", nil, nil, WithPermissions(b, time.Second))
+	post := func(url, body string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, url, strings.NewReader(body)))
+		return rec
+	}
+	post("/event?host=h&agent=codex", `{"session_id":"c1","cwd":"/w/api","hook_event_name":"UserPromptSubmit"}`)
+	post("/event?host=h", `{"session_id":"k1","cwd":"/w/web","hook_event_name":"UserPromptSubmit"}`)
+	got := map[string]string{}
+	for _, s := range store.Snapshot().Sessions {
+		got[s.ID] = s.Agent
+	}
+	if got["c1"] != "codex" || got["k1"] != "claude" {
+		t.Fatalf("agents %v", got)
+	}
+	go func() {
+		for len(b.List()) == 0 {
+			time.Sleep(5 * time.Millisecond)
+		}
+		b.Decide(b.List()[0].ID, "allow")
+	}()
+	rec := post("/permission?host=h&agent=codex", `{"session_id":"c1","cwd":"/w/api","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"}}`)
+	if !strings.Contains(rec.Body.String(), `"behavior":"allow"`) || strings.Contains(rec.Body.String(), "updated") {
+		t.Fatalf("reply %q", rec.Body.String())
+	}
+}

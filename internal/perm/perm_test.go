@@ -12,7 +12,7 @@ const payload = `{"session_id":"s1","cwd":"/work/web-shop","hook_event_name":"Pe
 "permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"npm test:*"}],"behavior":"allow","destination":"localSettings"},{"type":"setMode","mode":"acceptEdits","destination":"session"}]}`
 
 func TestParse(t *testing.T) {
-	p, err := Parse(strings.NewReader(payload), "vps")
+	p, err := Parse(strings.NewReader(payload), "vps", "claude")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestParse(t *testing.T) {
 		t.Fatalf("suggestions %+v", r.Suggestions)
 	}
 	for _, bad := range []string{``, `{}`, `{"session_id":"s"}`} {
-		if _, err := Parse(strings.NewReader(bad), "h"); err == nil {
+		if _, err := Parse(strings.NewReader(bad), "h", "claude"); err == nil {
 			t.Errorf("%q: want error", bad)
 		}
 	}
@@ -57,7 +57,7 @@ type result struct {
 }
 
 func TestDecide(t *testing.T) {
-	p, _ := Parse(strings.NewReader(payload), "vps")
+	p, _ := Parse(strings.NewReader(payload), "vps", "claude")
 	b := New()
 	_, out := start(b, p.Request, time.Second)
 	l := b.List()
@@ -131,5 +131,15 @@ func TestTimeoutCancelAndBadChoice(t *testing.T) {
 	close(done)
 	if r := <-out; r.o != Cancelled {
 		t.Fatalf("client gone: %v", r.o)
+	}
+}
+
+func TestCodexReply(t *testing.T) {
+	r := Request{Agent: "codex", Hook: "PermissionRequest"}
+	if got := string(Reply(r, Decision{Allow: true})); got != `{"hookSpecificOutput":{"decision":{"behavior":"allow"},"hookEventName":"PermissionRequest"}}` {
+		t.Fatal(got)
+	}
+	if got := string(Reply(r, Decision{})); !strings.Contains(got, `"behavior":"deny"`) || !strings.Contains(got, `"message":"Denied from Agentchi"`) || strings.Contains(got, "interrupt") {
+		t.Fatal(got)
 	}
 }

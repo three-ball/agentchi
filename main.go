@@ -416,14 +416,14 @@ func workAreas(app *application.App) []config.Area {
 
 // hooksCmd implements
 //
-//	agentchi hooks install|uninstall|status [--ssh HOST] [settings.json]
+//	agentchi hooks install|uninstall|status [--agent claude|codex] [--ssh HOST] [settings.json]
 //
 // With --ssh the hooks are changed on that machine instead (it needs python3
 // and curl there). The remote hooks post to 127.0.0.1:<remote port>, which the
 // tunnel started by the app forwards back to this machine.
 func hooksCmd(args []string) int {
 	usage := func() int {
-		fmt.Fprintln(os.Stderr, "usage: agentchi hooks install|uninstall|status [--ssh HOST] [path/to/settings.json]")
+		fmt.Fprintln(os.Stderr, "usage: agentchi hooks install|uninstall|status [--agent claude|codex] [--ssh HOST] [path/to/settings.json]")
 		return 2
 	}
 	if len(args) == 0 {
@@ -431,11 +431,15 @@ func hooksCmd(args []string) int {
 	}
 	action := args[0]
 	var sshHost, path string
+	agent := "claude"
 	rest := args[1:]
 	for i := 0; i < len(rest); i++ {
 		switch {
 		case rest[i] == "--ssh" && i+1 < len(rest):
 			sshHost = rest[i+1]
+			i++
+		case rest[i] == "--agent" && i+1 < len(rest) && (rest[i+1] == "claude" || rest[i+1] == "codex"):
+			agent = rest[i+1]
 			i++
 		case strings.HasPrefix(rest[i], "-"):
 			return usage()
@@ -459,12 +463,15 @@ func hooksCmd(args []string) int {
 				port = h.Port(defaultPort)
 			}
 		}
-		r, err := install.Remote("", sshHost, action, fmt.Sprintf("127.0.0.1:%d", port), path)
+		r, err := install.Remote("", sshHost, action, fmt.Sprintf("127.0.0.1:%d", port), path, agent)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "agentchi:", err)
 			return 1
 		}
 		fmt.Printf("%s:%s %s: hooks on %v\n", sshHost, r.Path, action, r.Events)
+		if action == "install" {
+			codexNote(agent)
+		}
 		if action == "install" {
 			// Remember the machine so the app opens its tunnel.
 			if other := sameServer(hosts, sshHost); other != "" {
@@ -481,7 +488,7 @@ func hooksCmd(args []string) int {
 	}
 
 	if path == "" {
-		p, err := install.DefaultSettingsPath()
+		p, err := install.DefaultSettingsPath(agent)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
@@ -494,13 +501,14 @@ func hooksCmd(args []string) int {
 	)
 	switch action {
 	case "install":
-		list, err = install.Install(path, addr)
+		list, err = install.Install(agent, path, addr)
 		if err == nil {
 			if len(list) == 0 {
 				fmt.Printf("already installed in %s\n", path)
 			} else {
 				fmt.Printf("added hooks %v to %s (original saved as %s.agentchi.bak)\n", list, path, path)
 			}
+			codexNote(agent)
 		}
 	case "uninstall":
 		list, err = install.Uninstall(path)
@@ -508,7 +516,7 @@ func hooksCmd(args []string) int {
 			fmt.Printf("removed hooks %v from %s\n", list, path)
 		}
 	case "status":
-		list, err = install.Status(path)
+		list, err = install.Status(agent, path)
 		if err == nil {
 			fmt.Printf("%s: agentchi hooks on %v\n", path, list)
 		}
@@ -518,6 +526,13 @@ func hooksCmd(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+// codexNote reminds that Codex runs a hook only after the user has trusted it once.
+func codexNote(agent string) {
+	if agent == "codex" {
+		fmt.Println("note: Codex asks you to review new hooks once. Open Codex and run /hooks to trust the Agentchi hooks, or they will not run.")
+	}
 }
 
 // hostsCmd implements `agentchi hosts add|remove|list`: the machines whose

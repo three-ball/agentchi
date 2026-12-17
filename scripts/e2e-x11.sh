@@ -64,4 +64,15 @@ card_click 181 200   # first suggestion ("Always allow ...")
 wait $H
 grep -q '"updatedPermissions"' "$HOME/sug.out" && ok "a suggested option is passed back as updatedPermissions" || bad "no updatedPermissions: $(cat $HOME/sug.out)"
 [ "$(curl -s -o /dev/null -w %{http_code} localhost:47821/ui/permissions)" = 404 ] && ok "answers are not reachable on the hook port" || bad "/ui/permissions is served on the hook port"
+
+# 5. Codex: hooks installed by `agentchi hooks install --agent codex` post with agent=codex; Allow answers in Codex's shape.
+mkdir -p "$HOME/.codex"; AGENTCHI_ADDR=127.0.0.1:47821 /tmp/agentchi-e2e hooks install --agent codex >/dev/null
+CXPERM=$(python3 -c "import json,os; print(json.load(open(os.environ['HOME']+'/.codex/hooks.json'))['hooks']['PermissionRequest'][0]['hooks'][0]['command'])")
+CXPAY='{"session_id":"cx1","cwd":"/w/codexproj","hook_event_name":"PermissionRequest","model":"gpt-5","turn_id":"t1","tool_name":"Bash","tool_input":{"command":"npm test"}}'
+echo "$CXPAY" | bash -c "$CXPERM" > "$HOME/cx.out" & H=$!
+sleep 2; xdotool mousemove 1 1
+card_click 181 117   # Allow (no suggestions on a Codex card, so the buttons sit lower)
+wait $H
+grep -q '"behavior":"allow"' "$HOME/cx.out" && ! grep -q updatedPermissions "$HOME/cx.out" && ok "Codex Allow answers in Codex's shape" || bad "no Codex allow answer: $(cat $HOME/cx.out)"
+[ "$(curl -s localhost:47821/api/state | python3 -c "import sys,json; print([s['agent'] for s in json.load(sys.stdin)['sessions'] if s['id']=='cx1'][0])")" = codex ] && ok "session is labelled codex" || bad "session not labelled codex"
 exit $fail

@@ -30,7 +30,7 @@ type Parsed struct {
 }
 
 // Parse reads the JSON Claude Code sends to a PermissionRequest hook. host is the machine the hook ran on.
-func Parse(r io.Reader, host string) (Parsed, error) {
+func Parse(r io.Reader, host, agent string) (Parsed, error) {
 	var p struct {
 		SessionID   string            `json:"session_id"`
 		Hook        string            `json:"hook_event_name"`
@@ -45,7 +45,7 @@ func Parse(r io.Reader, host string) (Parsed, error) {
 	if p.SessionID == "" || p.ToolName == "" {
 		return Parsed{}, errors.New("missing session_id or tool_name")
 	}
-	req := Request{Kind: "permission", Host: host, SessionID: p.SessionID, Tool: p.ToolName, Hook: p.Hook, Input: p.ToolInput}
+	req := Request{Kind: "permission", Agent: agent, Host: host, SessionID: p.SessionID, Tool: p.ToolName, Hook: p.Hook, Input: p.ToolInput}
 	if i := strings.LastIndex(strings.TrimRight(p.CWD, "/"), "/"); i >= 0 {
 		req.Name = strings.TrimRight(p.CWD, "/")[i+1:]
 	}

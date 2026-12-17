@@ -18,42 +18,75 @@ const Marker = "# agentchi"
 // Events are the Claude Code hook events Agentchi listens to.
 var Events = []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "PermissionRequest", "PreToolUse", "Stop", "SessionEnd"}
 
+// CodexEvents are the Codex CLI hook events (Codex has no Notification, SessionEnd or StopFailure).
+var CodexEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop"}
+
+// Agents lists the agent names accepted by `agentchi hooks --agent`.
+const Agents = "claude|codex"
+
+// EventsOf returns the hook events of an agent ("codex", anything else is Claude Code).
+func EventsOf(agent string) []string {
+	if agent == "codex" {
+		return CodexEvents
+	}
+	return Events
+}
+
+// agentQuery tells the server which agent a hook belongs to; Claude Code is the default and needs nothing.
+func agentQuery(agent string) string {
+	if agent == "codex" {
+		return "&agent=codex"
+	}
+	return ""
+}
+
 // PermissionTimeout is the hook timeout (seconds) written for PermissionRequest. That hook blocks while the dock waits
 // for an answer, so it must outlast server.DefaultPermTimeout (110 s) and the curl limit below (125 s).
 const PermissionTimeout = 130
 
 // Command returns the shell command a hook runs. It never fails, so Claude
 // Code keeps working when Agentchi is not running.
-func Command(addr string) string {
-	return fmt.Sprintf(`curl -s -m 2 -X POST "http://%s/event?host=$(hostname)" --data-binary @- >/dev/null 2>&1 || true %s`, addr, Marker)
+func Command(addr, agent string) string {
+	return fmt.Sprintf(`curl -s -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- >/dev/null 2>&1 || true %s`, addr, agentQuery(agent), Marker)
 }
 
 // PermissionCommand returns the command for the PermissionRequest hook. It prints the dock's decision (JSON for
 // Claude Code) and prints nothing when the dock is not running, unanswered or unreachable, so Claude Code then asks in
 // its own prompt as before.
-func PermissionCommand(addr string) string {
-	return fmt.Sprintf(`curl -s -m 125 -X POST "http://%s/permission?host=$(hostname)" --data-binary @- 2>/dev/null || true %s`, addr, Marker)
+func PermissionCommand(addr, agent string) string {
+	return fmt.Sprintf(`curl -s -m 125 -X POST "http://%s/permission?host=$(hostname)%s" --data-binary @- 2>/dev/null || true %s`, addr, agentQuery(agent), Marker)
 }
 
-// hookEntry is the settings.json entry Agentchi adds for event ev.
-func hookEntry(ev, addr string) map[string]any {
-	h := map[string]any{"type": "command", "command": Command(addr)}
+// hookEntry is the hooks entry Agentchi adds for event ev.
+func hookEntry(ev, addr, agent string) map[string]any {
+	h := map[string]any{"type": "command", "command": Command(addr, agent)}
+	e := map[string]any{"hooks": []any{h}}
+	if agent == "codex" { // Codex has no AskUserQuestion; only PermissionRequest blocks for an answer
+		e["matcher"] = ""
+		if ev == "PermissionRequest" {
+			h["command"] = PermissionCommand(addr, agent)
+			h["timeout"] = PermissionTimeout
+		}
+		return e
+	}
 	if ev == "PermissionRequest" || ev == "PreToolUse" {
-		h["command"] = PermissionCommand(addr)
+		h["command"] = PermissionCommand(addr, agent)
 		h["timeout"] = PermissionTimeout
 	}
-	e := map[string]any{"hooks": []any{h}}
 	if ev == "PreToolUse" { // only questions: the dock answers AskUserQuestion; every other tool is untouched
 		e["matcher"] = "AskUserQuestion"
 	}
 	return e
 }
 
-// DefaultSettingsPath is ~/.claude/settings.json.
-func DefaultSettingsPath() (string, error) {
+// DefaultSettingsPath is ~/.claude/settings.json, or ~/.codex/hooks.json for Codex.
+func DefaultSettingsPath(agent string) (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
+	}
+	if agent == "codex" {
+		return filepath.Join(home, ".codex", "hooks.json"), nil
 	}
 	return filepath.Join(home, ".claude", "settings.json"), nil
 }
@@ -118,7 +151,7 @@ func isOurs(entry any) bool {
 
 // Install adds the hooks for every event in Events. It returns the events it
 // added; events that already had an Agentchi hook are left alone.
-func Install(path, addr string) (added []string, err error) {
+func Install(agent, path, addr string) (added []string, err error) {
 	m, err := load(path)
 	if err != nil {
 		return nil, err
@@ -130,7 +163,7 @@ func Install(path, addr string) (added []string, err error) {
 	if hooks == nil {
 		hooks = map[string]any{}
 	}
-	for _, ev := range Events {
+	for _, ev := range EventsOf(agent) {
 		list, _ := hooks[ev].([]any)
 		if hooks[ev] != nil && list == nil {
 			return nil, fmt.Errorf(`hooks.%s is not a list`, ev)
@@ -144,7 +177,7 @@ func Install(path, addr string) (added []string, err error) {
 		if has {
 			continue
 		}
-		list = append(list, hookEntry(ev, addr))
+		list = append(list, hookEntry(ev, addr, agent))
 		hooks[ev] = list
 		added = append(added, ev)
 	}
@@ -191,14 +224,14 @@ func Uninstall(path string) (removed []string, err error) {
 }
 
 // Status lists the events that currently have an Agentchi hook.
-func Status(path string) ([]string, error) {
+func Status(agent, path string) ([]string, error) {
 	m, err := load(path)
 	if err != nil {
 		return nil, err
 	}
 	hooks, _ := m["hooks"].(map[string]any)
 	var on []string
-	for _, ev := range Events {
+	for _, ev := range EventsOf(agent) {
 		list, _ := hooks[ev].([]any)
 		for _, e := range list {
 			if isOurs(e) {
@@ -210,14 +243,14 @@ func Status(path string) ([]string, error) {
 	return on, nil
 }
 
-// Missing returns the events in Events that are not in present.
-func Missing(present []string) []string {
+// Missing returns the events of agent that are not in present.
+func Missing(agent string, present []string) []string {
 	have := map[string]bool{}
 	for _, ev := range present {
 		have[ev] = true
 	}
 	var out []string
-	for _, ev := range Events {
+	for _, ev := range EventsOf(agent) {
 		if !have[ev] {
 			out = append(out, ev)
 		}

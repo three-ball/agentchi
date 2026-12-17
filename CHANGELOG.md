@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## Unreleased
+
+- Codex CLI support: `agentchi hooks install|uninstall|status --agent codex [--ssh HOST]` manages `~/.codex/hooks.json` (other hooks kept). Codex sessions show working / needs you / done, with the reply summary in the toast; Allow / Deny works through Codex's `PermissionRequest` hook. Codex asks you to trust new hooks once: run `/hooks` in Codex after installing. See docs/codex-hooks.md
+- Each session in the panel, toast and permission card carries a small CC (Claude Code) or CX (Codex) tag in the Mochi palette
+- `/event` and `/permission` take an optional `agent=codex` query parameter (default Claude Code)
+
+## 0.4.0
 
 - Reply summary: when a session finishes, the toast (two lines) and the desktop notification show the first meaningful sentence of Claude's last message instead of "Finished". Markdown is stripped (code blocks, headings, bullets, links, bold, tables); the toast cuts it with an ellipsis, the notification keeps up to 200 characters. It comes from the `Stop` payload, so it works for SSH servers too. No model or API key
 - Quick replies: when Claude asks a question with `AskUserQuestion`, the dock shows the options and a text box. Pick an option (several for multi-select) or type free text; the answer goes back as `updatedInput.answers`. "Reply in terminal" gives the question back. Several questions are asked one after another

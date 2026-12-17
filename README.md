@@ -14,7 +14,7 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - **Quick replies**: when Claude asks a question (AskUserQuestion), the dock shows its options; pick one, several, or type free text
 - The dock tells you to run `agentchi hooks install` again when a hook is missing, here or on an SSH server
 - Click a session to peek at the agent's last message
-- Reads Claude Code hooks (Codex later)
+- Reads Claude Code and Codex CLI hooks; each session carries a CC / CX tag ([docs/codex-hooks.md](docs/codex-hooks.md))
 - Linux first (Linux Mint / Ubuntu X11). Go + [Wails v3](https://v3.wails.io)
 
 > Status: early. Pet window, session panel, toasts, desktop notifications and hook intake work.
@@ -80,7 +80,7 @@ scripts/demo.sh                       # walks through every state
 scripts/fake-event.sh need            # or one state at a time
 ```
 
-To connect real Claude Code sessions see [docs/claude-hooks.md](docs/claude-hooks.md).
+To connect real Claude Code sessions see [docs/claude-hooks.md](docs/claude-hooks.md), for Codex CLI [docs/codex-hooks.md](docs/codex-hooks.md) (`agentchi hooks install --agent codex`, then trust the hooks once with `/hooks` in Codex).
 
 ## Local Claude Code
 

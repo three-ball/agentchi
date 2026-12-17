@@ -25,6 +25,7 @@ type Session struct {
 	ID      string    `json:"id"`
 	Name    string    `json:"name"`
 	Host    string    `json:"host"`
+	Agent   string    `json:"agent"` // "claude" or "codex"
 	CWD     string    `json:"cwd"`
 	Status  Status    `json:"status"`
 	Since   time.Time `json:"since"`
@@ -38,6 +39,7 @@ type Event struct {
 	SessionID string
 	Name      string
 	Host      string
+	Agent     string
 	CWD       string
 	Status    Status
 	Message   string
@@ -103,6 +105,9 @@ func (s *Store) apply(e Event) (prev Status, now Session, changed bool, subs []f
 	prev = cur.Status
 	if e.Name != "" {
 		cur.Name = e.Name
+	}
+	if e.Agent != "" {
+		cur.Agent = e.Agent
 	}
 	if e.CWD != "" {
 		cur.CWD = e.CWD

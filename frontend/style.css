@@ -63,6 +63,11 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .sub { padding: 0 10px; height: 28px; color: #BFF0D4; }
 .empty { padding: 0 10px 16px; color: #8A93A6; }
 
+/* Agent tag (CC = Claude Code, CX = Codex): two letters in a hard-edged box, Mochi palette. */
+.ag { display: inline-block; font-style: normal; font-size: 11px; line-height: 10px; height: 14px; padding: 0 3px; margin-right: 6px; vertical-align: 1px; border: 2px solid; }
+.ag-claude { color: #E8FFF3; background: #40867E; border-color: #74C7AB; }
+.ag-codex { color: #BFF0D4; background: #1A1A22; border-color: #BFF0D4; }
+
 /* Toast: 264x64 art, text placed by code. The art has its tail on the right, so the toast sits left of the pet. */
 .tt { width: 264px; height: 64px; padding: 10px 0 0 39px; background-repeat: no-repeat; image-rendering: pixelated; overflow: hidden; white-space: nowrap; }
 .tt-need  { background-image: url(assets/ui/toast_need_right.png); }

@@ -102,6 +102,9 @@
     return Math.floor(sec / 3600) + ' ' + TXT.h;
   };
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  // Which agent a session belongs to: a small pixel tag, mint for Claude Code and dark with a light edge for Codex.
+  const AGENTS = { claude: ['CC', 'Claude Code'], codex: ['CX', 'Codex'] };
+  const agTag = (agent) => { const [t, n] = AGENTS[agent] || AGENTS.claude; const e = el('i', 'ag ag-' + (AGENTS[agent] ? agent : 'claude'), t); e.title = n; return e; };
   const SIZES = [[2, '2x'], [3, '3x'], [4, '4x']], LANGS = [['vi', 'VI'], ['en', 'EN']];
   const choice = (parent, items, current, onPick) => {
     parent.replaceChildren();
@@ -135,7 +138,8 @@
       const r = el('div', s.last ? 'rw pk-able' : 'rw');
       const k = s.status === 'idle' ? 'sleep' : s.status;
       const b = el('i', 'bd b-' + k + ' c-' + k);
-      const nm = el('span', 'nm', s.name || s.id.slice(0, 8));
+      const nm = el('span', 'nm');
+      nm.append(agTag(s.agent), s.name || s.id.slice(0, 8));
       nm.append(el('small', 'gy', s.host + (s.last ? (open ? '  [-]' : '  [+]') : '')));
       const st = el('span', null, TXT[s.status] || s.status);
       st.style.color = COLOR[s.status] || '#fff';
@@ -156,7 +160,7 @@
     for (const g of snap.hooks) { // a machine lacks hooks Agentchi needs (Allow/Deny, questions): ask to install again
       const h = el('div', 'hint');
       h.append(el('small', 'gy', TXT.hooksMissing + (g.host === 'local' ? '' : ' ' + TXT.hooksOn + ' ' + g.host) + ': ' + g.missing.join(', ')));
-      const c = el('code', null, g.host === 'local' ? 'agentchi hooks install' : 'agentchi hooks install --ssh ' + g.host);
+      const c = el('code', null, 'agentchi hooks install' + (g.agent ? ' --agent ' + g.agent : '') + (g.host === 'local' ? '' : ' --ssh ' + g.host));
       h.append(c);
       rows.append(h);
     }
@@ -185,7 +189,7 @@
     settingsKey = '';
     // Rebuild the rows only when something shown changed, so a click is never lost to a re-render and the
     // peek keeps its scroll position. The "ago" texts are refreshed in place.
-    const key = JSON.stringify([snap.lang, snap.sessions.map((s) => [s.host, s.id, s.name, s.status, s.since, s.last ? (expanded.has(skey(s)) ? s.last : 1) : 0]),
+    const key = JSON.stringify([snap.lang, snap.sessions.map((s) => [s.host, s.agent, s.id, s.name, s.status, s.since, s.last ? (expanded.has(skey(s)) ? s.last : 1) : 0]),
       snap.tunnels.map((t) => [t.host, t.state, t.lastErr, t.since]), snap.hooks]);
     if (key !== rowsKey) { rowsKey = key; buildRows(); }
     for (const e of rows.querySelectorAll('[data-since]')) e.textContent = ago(e.dataset.since);
@@ -222,7 +226,7 @@
     permKey = key;
     $('pm-title').textContent = TXT.perm;
     $('pm-count').textContent = perms.length > 1 ? '1/' + perms.length : '';
-    $('pm-name').textContent = p.name || p.session.slice(0, 8);
+    $('pm-name').replaceChildren(agTag(p.agent), p.name || p.session.slice(0, 8));
     $('pm-host').textContent = p.host;
     $('pm-tool').textContent = p.tool;
     $('pm-cmd').textContent = p.detail || p.summary;
@@ -268,7 +272,7 @@
     const q = p.questions[askStep];
     $('ak-title').textContent = TXT.ask;
     $('ak-count').textContent = p.questions.length > 1 ? (askStep + 1) + '/' + p.questions.length : '';
-    $('ak-name').textContent = p.name || p.session.slice(0, 8);
+    $('ak-name').replaceChildren(agTag(p.agent), p.name || p.session.slice(0, 8));
     $('ak-host').textContent = p.host;
     $('ak-head').textContent = q.header || '';
     $('ak-head').hidden = !q.header;
@@ -313,13 +317,13 @@
     if (s.status === 'need' && perms.some((p) => p.host === s.host && p.session === s.id)) return; // the permission card already asks
     const who = (s.name || s.id.slice(0, 8)) + ' · ' + s.host, title = { need: TXT.tNeed, done: TXT.tDone, error: TXT.tError }[s.status];
     // A finished session shows what Claude said, on both lines (the name stays in the tooltip and the notification).
-    if (s.status === 'done' && s.summary) show('done', s.summary, '', title + ' · ' + who);
-    else show(s.status, title, who);
+    if (s.status === 'done' && s.summary) show('done', s.summary, '', title + ' · ' + who, s.agent);
+    else show(s.status, title, who, '', s.agent);
   };
-  const show = (kind, title, sub, tip) => {
+  const show = (kind, title, sub, tip, agent) => {
     toast.className = 'tt tt-' + kind + (sub ? '' : ' tt-one');
     toast.title = tip || '';
-    $('tt-title').textContent = title;
+    $('tt-title').replaceChildren(...(agent ? [agTag(agent)] : []), title);
     $('tt-title').style.color = COLOR[kind];
     $('tt-sub').textContent = sub;
     toast.hidden = false;

@@ -41,6 +41,7 @@ type Option func(*options)
 // HookGap lists the Agentchi hooks a machine lacks (Host "local" is this one).
 type HookGap struct {
 	Host    string   `json:"host"`
+	Agent   string   `json:"agent,omitempty"` // "codex"; empty is Claude Code
 	Missing []string `json:"missing"`
 }
 
@@ -82,11 +83,8 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			http.Error(w, "POST only", http.StatusMethodNotAllowed)
 			return
 		}
-		host := r.URL.Query().Get("host")
-		if host == "" {
-			host = "local"
-		}
-		e, err := hook.ParseClaude(r.Body, host)
+		host, agent := hostAgent(r)
+		e, err := hook.Parse(r.Body, host, agent)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -113,17 +111,14 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		host := r.URL.Query().Get("host")
-		if host == "" {
-			host = "local"
-		}
-		p, err := perm.Parse(r.Body, host)
+		host, agent := hostAgent(r)
+		p, err := perm.Parse(r.Body, host, agent)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 		name := p.Request.Name
-		store.Apply(state.Event{SessionID: p.SessionID, Host: host, CWD: p.CWD, Name: name, Status: state.Need, Message: "permission: " + p.Request.Tool})
+		store.Apply(state.Event{SessionID: p.SessionID, Host: host, Agent: agent, CWD: p.CWD, Name: name, Status: state.Need, Message: "permission: " + p.Request.Tool})
 		d, out := o.broker.Wait(p.Request, o.timeout, r.Context().Done())
 		if out != perm.Decided || d.Skip {
 			w.WriteHeader(http.StatusNoContent)
@@ -279,6 +274,18 @@ func UIHandler(b *perm.Broker) http.Handler {
 		reply(w, b.Answer(req.ID, req.Answers))
 	})
 	return mux
+}
+
+// hostAgent reads ?host= (default "local") and ?agent= ("codex"; anything else is Claude Code) of a hook request.
+func hostAgent(r *http.Request) (host, agent string) {
+	host, agent = r.URL.Query().Get("host"), "claude"
+	if host == "" {
+		host = "local"
+	}
+	if r.URL.Query().Get("agent") == "codex" {
+		agent = "codex"
+	}
+	return
 }
 
 func reply(w http.ResponseWriter, err error) {
