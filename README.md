@@ -3,7 +3,7 @@
 A tiny pixel pet that floats on your desktop and shows what your AI coding agents are doing.
 Working, waiting for you, done, or failed: glance at the pet instead of watching windows.
 
-- Always-on-top, transparent, frameless, draggable, remembers where you put it
+- Always-on-top, transparent, frameless, drag it anywhere on screen (it stays inside your monitors and remembers the spot)
 - Hover or click the pet for the session list; toast + desktop notification when a session needs you, finishes or fails
 - Reads Claude Code hooks (Codex later)
 - Linux first (Linux Mint / Ubuntu X11). Go + [Wails v3](https://v3.wails.io)

@@ -123,3 +123,26 @@ func RemoveHost(hosts []Host, ssh string) ([]Host, bool) {
 	}
 	return out, len(out) != len(hosts)
 }
+
+// Area is a rectangle of usable screen space (a monitor's work area).
+type Area struct{ X, Y, W, H int }
+
+// Clamp moves anchor a so a w×h window stays fully inside the area nearest to
+// the window's centre. With no areas it returns a unchanged.
+func Clamp(a Anchor, w, h int, areas []Area) Anchor {
+	if len(areas) == 0 {
+		return a
+	}
+	cx, cy := a.Right-w/2, a.Bottom-h/2
+	best, bestD := areas[0], -1
+	for _, r := range areas {
+		dx := max(r.X-cx, 0, cx-(r.X+r.W))
+		dy := max(r.Y-cy, 0, cy-(r.Y+r.H))
+		if d := dx*dx + dy*dy; bestD < 0 || d < bestD {
+			best, bestD = r, d
+		}
+	}
+	a.Right = min(max(a.Right, best.X+w), best.X+best.W)
+	a.Bottom = min(max(a.Bottom, best.Y+h), best.Y+best.H)
+	return a
+}

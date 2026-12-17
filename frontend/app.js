@@ -22,7 +22,11 @@
   let hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '';
 
   // ---- pet animations ----
-  const setAnim = (name) => { anim = name; pet.className = 'sp p-' + name; };
+  let dragging = false, dragMoved = false, pressed = false, resume = null;
+  const setAnim = (name) => {
+    if (dragging && name !== 'drag') { resume = name; return; } // a state change mid-drag shows once the drag ends
+    anim = name; pet.className = 'sp p-' + name;
+  };
   const setBadge = (k) => { badge.className = 'bd b-' + k + ' c-' + k; };
   const len = (a) => T[a][0] * T[a][1];
   const run = (list, i = 0) => { // [[anim, ms|null], ...]; null = stay
@@ -158,7 +162,21 @@
   const stack = $('stack');
   stack.addEventListener('mouseenter', () => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => { hover = true; showPanel(); }, 120); });
   stack.addEventListener('mouseleave', () => { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => { hover = false; showPanel(); }, 500); });
+  // Dragging is native: we ask Wails to hand the mouse to the window manager
+  // ourselves (its own --wails-draggable handler never fires in this page).
+  // The page then gets no events until the drop, so the first mouse event with
+  // the button up again tells us it happened.
+  $('wrap').addEventListener('mousedown', (e) => { if (e.button === 0) { pressed = true; dragMoved = false; } });
+  window.addEventListener('mousemove', (e) => {
+    if (e.buttons & 1) {
+      if (pressed && !dragging) { window._wails?.invoke('wails:drag'); dragging = dragMoved = true; resume = anim; clearTimeout(animTimer); setAnim('drag'); }
+    } else {
+      pressed = false;
+      if (dragging) { dragging = false; setAnim(resume || top || 'sleep'); }
+    }
+  }, true);
   pet.addEventListener('click', () => { // click: poke, and pin or unpin the panel
+    if (dragMoved) { dragMoved = false; return; } // that was a drop, not a click
     pinned = !pinned;
     showPanel();
     if (anim === 'poke') return;

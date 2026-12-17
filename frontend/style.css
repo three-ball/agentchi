@@ -6,7 +6,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 /* The stack is anchored bottom-right; the window is resized to fit it (see app.js fitWindow). */
 #stack { position: absolute; right: 16px; bottom: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 #bottom { display: flex; align-items: center; }
-#wrap { position: relative; width: 96px; height: 96px; flex: none; --wails-draggable: drag; }
+#wrap { position: relative; width: 96px; height: 96px; flex: none; }
 [hidden] { display: none !important; }
 
 /* Pet sprite: 32x32 frames, shown at 3x (96px). */

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Drag Mochi anywhere on screen: reliable drag (Wails' own drag handler never ran in the page), the drag pose plays while you hold it, a plain click still pokes and pins the panel
+- The pet is pulled back inside the nearest monitor when dropped off screen, and on start if the saved spot no longer exists
+- App icons now come from the design kit (32 to 512 px); tray and notification icons are in `packaging/icons/` for later
+
 ## 0.1.0
 
 First release.

@@ -173,7 +173,13 @@ func main() {
 		defer restoring.Unlock()
 		x, y := win.Position()
 		w, h := win.Size()
-		if err := config.Save(cfgPath, config.Anchor{Right: x + w, Bottom: y + h}); err != nil {
+		a := config.Anchor{Right: x + w, Bottom: y + h}
+		// Dropped (partly) off screen: pull the pet back inside the nearest monitor.
+		if c := config.Clamp(a, w, h, workAreas(app)); c != a {
+			a = c
+			win.SetPosition(a.Right-w, a.Bottom-h)
+		}
+		if err := config.Save(cfgPath, a); err != nil {
 			log.Printf("agentchi: cannot save window position: %v", err)
 		}
 	})
@@ -186,6 +192,7 @@ func main() {
 		time.Sleep(60 * time.Millisecond)
 		w, h := win.Size()
 		if a, ok := config.Load(cfgPath); ok {
+			a = config.Clamp(a, w, h, workAreas(app)) // monitors may have changed since last run
 			win.SetPosition(a.Right-w, a.Bottom-h)
 			return
 		}
@@ -198,6 +205,14 @@ func main() {
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func workAreas(app *application.App) []config.Area {
+	var out []config.Area
+	for _, s := range app.Screen.GetAll() {
+		out = append(out, config.Area{X: s.WorkArea.X, Y: s.WorkArea.Y, W: s.WorkArea.Width, H: s.WorkArea.Height})
+	}
+	return out
 }
 
 // hooksCmd implements
