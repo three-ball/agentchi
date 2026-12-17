@@ -9,6 +9,13 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 #wrap { position: relative; width: 96px; height: 96px; flex: none; }
 [hidden] { display: none !important; }
 
+/* Near a screen edge the app flips the stack (see app.js applyFlip): .fy grows the panel down below the pet,
+   .fx grows it to the right. The pet keeps its screen position: 40px from the top of the window when flipped
+   down (like 8px from the bottom when not), 16px from the side. */
+#stack.fy { bottom: auto; top: 40px; flex-direction: column-reverse; }
+#stack.fx { right: auto; left: 16px; align-items: flex-start; }
+#stack.fx #bottom { flex-direction: row-reverse; }
+
 /* Pet sprite: 32x32 frames, shown at 3x (96px). */
 .sp {
   position: absolute; left: 0; top: 0; width: 96px; height: 96px;
@@ -59,5 +66,10 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .tt-need  { background-image: url(assets/ui/toast_need_right.png); }
 .tt-done  { background-image: url(assets/ui/toast_done_right.png); }
 .tt-error { background-image: url(assets/ui/toast_error_right.png); }
+/* Flipped to the right of the pet: the art has its tail on the left, so the text moves right too. */
+.fx .tt { padding-left: 52px; }
+.fx .tt-need  { background-image: url(assets/ui/toast_need_left.png); }
+.fx .tt-done  { background-image: url(assets/ui/toast_done_left.png); }
+.fx .tt-error { background-image: url(assets/ui/toast_error_left.png); }
 
 @media (prefers-reduced-motion: reduce) { .sp, .bd { animation: none !important; } }

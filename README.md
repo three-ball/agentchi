@@ -4,6 +4,8 @@ A tiny pixel pet that floats on your desktop and shows what your AI coding agent
 Working, waiting for you, done, or failed: glance at the pet instead of watching windows.
 
 - Always-on-top, transparent, frameless, drag it anywhere on screen (it stays inside your monitors and remembers the spot)
+- Tray icon that follows the state (Needs you / Error / Working / Done / Idle): left click shows or hides the pet, the menu has a summary, the SSH tunnel status and Quit
+- Near a screen edge the session list and toasts open the other way, so they stay on the pet's monitor; the empty part of the window lets clicks through
 - Hover or click the pet for the session list; toast + desktop notification when a session needs you, finishes or fails
 - Reads Claude Code hooks (Codex later)
 - Linux first (Linux Mint / Ubuntu X11). Go + [Wails v3](https://v3.wails.io)
@@ -72,7 +74,7 @@ bin/agentchi hosts list | add HOST | remove HOST   # tunnels without touching ho
 
 If port 47821 is busy on the server, set `{"ssh": "my-server", "remote_port": 47900}` in `hosts.json`, then run `hooks uninstall --ssh` and `hooks install --ssh` again. To check the tunnel, run on the server: `curl -s -X POST 127.0.0.1:47821/event -d '{}'` should answer with HTTP 204. Run only one Agentchi at a time, otherwise the second one cannot take the server port.
 
-Environment: `AGENTCHI_ADDR` (listen address), `AGENTCHI_LANG=vi|en` (UI language, defaults to `LANG`), `AGENTCHI_NOTIFY=0` (turn off desktop notifications).
+Environment: `AGENTCHI_ADDR` (listen address), `AGENTCHI_LANG=vi|en` (UI language, defaults to `LANG`), `AGENTCHI_NOTIFY=0` (turn off desktop notifications), `AGENTCHI_TRAY=0` (no tray icon).
 
 ## How it works
 

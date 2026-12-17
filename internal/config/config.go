@@ -146,3 +146,53 @@ func Clamp(a Anchor, w, h int, areas []Area) Anchor {
 	a.Bottom = min(max(a.Bottom, best.Y+h), best.Y+best.H)
 	return a
 }
+
+// Rect is a window rectangle in screen pixels.
+type Rect struct{ X, Y, W, H int }
+
+// Layout is where the window goes for a requested size, and which way it grows.
+type Layout struct {
+	X, Y         int
+	FlipX, FlipY bool // true: the window grows right / down from the pet instead of left / up
+}
+
+// Place puts a w×h window around the pet. home is the window rectangle when
+// only the pet is shown; the pet keeps its screen position whatever the size.
+// By default the window grows up and to the left. When that would leave the
+// monitor nearest to the pet, it grows down and/or to the right instead.
+// If neither way fits (a window bigger than the monitor) it grows the default
+// way and is pulled back inside as far as it can.
+func Place(home Rect, w, h int, areas []Area) Layout {
+	l := Layout{X: home.X + home.W - w, Y: home.Y + home.H - h}
+	if len(areas) == 0 {
+		return l
+	}
+	a := nearestArea(home, areas)
+	if l.X < a.X {
+		if fx := home.X; fx+w <= a.X+a.W || fx-a.X < a.X-l.X {
+			l.X, l.FlipX = fx, true
+		}
+	}
+	if l.Y < a.Y {
+		if fy := home.Y; fy+h <= a.Y+a.H || fy-a.Y < a.Y-l.Y {
+			l.Y, l.FlipY = fy, true
+		}
+	}
+	// Last resort for oversized windows (and a pet dropped half off screen).
+	l.X = min(max(l.X, a.X), max(a.X, a.X+a.W-w))
+	l.Y = min(max(l.Y, a.Y), max(a.Y, a.Y+a.H-h))
+	return l
+}
+
+func nearestArea(r Rect, areas []Area) Area {
+	cx, cy := r.X+r.W/2, r.Y+r.H/2
+	best, bestD := areas[0], -1
+	for _, a := range areas {
+		dx := max(a.X-cx, 0, cx-(a.X+a.W))
+		dy := max(a.Y-cy, 0, cy-(a.Y+a.H))
+		if d := dx*dx + dy*dy; bestD < 0 || d < bestD {
+			best, bestD = a, d
+		}
+	}
+	return best
+}

@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log"
@@ -73,8 +74,8 @@ func main() {
 	}
 
 	var (
-		mu     sync.Mutex
-		resize func(w, h int)
+		mu  sync.Mutex
+		ops server.WindowOps // filled in once the window exists
 	)
 	tm := &tunnel.Manager{LocalAddr: envOr("AGENTCHI_ADDR", defaultAddr), Logf: log.Printf}
 	if os.Getenv("AGENTCHI_NOTIFY") != "0" {
@@ -84,13 +85,35 @@ func main() {
 			_ = notify.NotifySend(title, body)
 		}
 	}
-	api := server.Handler(store, notify.Lang(), func(w, h int) {
-		mu.Lock()
-		fn := resize
-		mu.Unlock()
-		if fn != nil {
-			fn(w, h)
-		}
+	// The window does not exist yet; the API calls the real window operations once they are set.
+	api := server.Handler(store, notify.Lang(), &server.WindowOps{
+		Resize: func(w, h int) server.Flips {
+			mu.Lock()
+			fn := ops.Resize
+			mu.Unlock()
+			if fn == nil {
+				return server.Flips{}
+			}
+			return fn(w, h)
+		},
+		Flips: func() server.Flips {
+			mu.Lock()
+			fn := ops.Flips
+			mu.Unlock()
+			if fn == nil {
+				return server.Flips{}
+			}
+			return fn()
+		},
+		Shape: func(r []server.Rect) error {
+			mu.Lock()
+			fn := ops.Shape
+			mu.Unlock()
+			if fn == nil {
+				return errors.New("window not ready")
+			}
+			return fn(r)
+		},
 	}, tm.Statuses)
 
 	addr := os.Getenv("AGENTCHI_ADDR")
@@ -168,28 +191,64 @@ func main() {
 	cfgPath := config.DefaultPath()
 	var restoring sync.Mutex // held while we move the window ourselves
 
-	// The window is anchored by its bottom-right corner so the pet stays put
-	// while the panel grows up and to the left.
+	// The pet keeps its screen position (home is the window rectangle when only the pet is shown). The window grows
+	// from it up and to the left, or down and/or to the right when the pet is near a screen edge (config.Place).
+	var (
+		layoutMu   sync.Mutex // guards the fields below
+		home       = config.Rect{W: petW, H: petH}
+		flips      server.Flips
+		reqW, reqH = petW, petH // size the frontend asked for last
+	)
+	// layout resizes and moves the window to size w×h around home. The caller holds restoring.
+	layout := func(w, h int) server.Flips {
+		layoutMu.Lock()
+		defer layoutMu.Unlock()
+		reqW, reqH = w, h
+		if ow, oh := win.Size(); ow != w || oh != h {
+			win.SetSize(w, h)
+			time.Sleep(60 * time.Millisecond) // let the window manager apply the size
+		}
+		nw, nh := win.Size()
+		l := config.Place(home, nw, nh, workAreas(app))
+		if x, y := win.Position(); x != l.X || y != l.Y {
+			win.SetPosition(l.X, l.Y)
+		}
+		flips = server.Flips{X: l.FlipX, Y: l.FlipY}
+		return flips
+	}
+	// setHome moves the pet to the window rectangle given by its current position and size,
+	// pulled back inside the nearest monitor.
+	setHome := func(a config.Anchor) {
+		layoutMu.Lock()
+		defer layoutMu.Unlock()
+		a = config.Clamp(a, petW, petH, workAreas(app))
+		home = config.Rect{X: a.Right - petW, Y: a.Bottom - petH, W: petW, H: petH}
+	}
+
 	mu.Lock()
-	resize = func(w, h int) {
+	ops.Resize = func(w, h int) server.Flips {
 		restoring.Lock()
 		defer restoring.Unlock()
-		ow, oh := win.Size()
-		if ow == w && oh == h {
-			return
+		return layout(w, h)
+	}
+	ops.Flips = func() server.Flips {
+		layoutMu.Lock()
+		defer layoutMu.Unlock()
+		return flips
+	}
+	ops.Shape = func(rects []server.Rect) error {
+		flat := make([][4]int, 0, len(rects))
+		for _, r := range rects {
+			if r.W > 0 && r.H > 0 {
+				flat = append(flat, [4]int{r.X, r.Y, r.W, r.H})
+			}
 		}
-		x, y := win.Position()
-		win.SetSize(w, h)
-		time.Sleep(60 * time.Millisecond) // let the window manager apply the size
-		nw, nh := win.Size()
-		nx, ny := x-(nw-ow), y-(nh-oh)
-		if nx < 0 {
-			nx = 0
+		var err error
+		application.InvokeSync(func() { err = setInputShape(win.NativeWindow(), flat) })
+		if os.Getenv("AGENTCHI_DEBUG") == "1" {
+			log.Printf("agentchi: input shape %v: %v", flat, err)
 		}
-		if ny < 0 {
-			ny = 0
-		}
-		win.SetPosition(nx, ny)
+		return err
 	}
 	mu.Unlock()
 
@@ -201,12 +260,22 @@ func main() {
 		defer restoring.Unlock()
 		x, y := win.Position()
 		w, h := win.Size()
+		layoutMu.Lock()
 		a := config.Anchor{Right: x + w, Bottom: y + h}
-		// Dropped (partly) off screen: pull the pet back inside the nearest monitor.
-		if c := config.Clamp(a, w, h, workAreas(app)); c != a {
-			a = c
-			win.SetPosition(a.Right-w, a.Bottom-h)
+		if flips.X { // the window grows to the right: its left edge is the pet's
+			a.Right = x + petW
 		}
+		if flips.Y {
+			a.Bottom = y + petH
+		}
+		rw, rh := reqW, reqH
+		layoutMu.Unlock()
+		setHome(a)
+		// Dropped near an edge or off screen: re-place the window (and flip an open panel) around the pet.
+		layout(rw, rh)
+		layoutMu.Lock()
+		a = config.Anchor{Right: home.X + petW, Bottom: home.Y + petH}
+		layoutMu.Unlock()
 		if err := config.Save(cfgPath, a); err != nil {
 			log.Printf("agentchi: cannot save window position: %v", err)
 		}
@@ -214,19 +283,34 @@ func main() {
 
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		restoring.Lock()
-		defer restoring.Unlock()
 		// Some window managers ignore the initial size of a frameless window.
 		win.SetSize(petW, petH)
 		time.Sleep(60 * time.Millisecond)
-		w, h := win.Size()
 		if a, ok := config.Load(cfgPath); ok {
-			a = config.Clamp(a, w, h, workAreas(app)) // monitors may have changed since last run
-			win.SetPosition(a.Right-w, a.Bottom-h)
-			return
-		}
-		if scr := app.Screen.GetPrimary(); scr != nil {
+			setHome(a) // monitors may have changed since last run
+		} else if scr := app.Screen.GetPrimary(); scr != nil {
 			wa := scr.WorkArea
-			win.SetPosition(wa.X+wa.Width-w-24, wa.Y+wa.Height-h-24)
+			setHome(config.Anchor{Right: wa.X + wa.Width - 24, Bottom: wa.Y + wa.Height - 24})
+		}
+		layout(petW, petH)
+		restoring.Unlock()
+		if os.Getenv("AGENTCHI_DEBUG") == "1" {
+			log.Printf("agentchi: work areas %+v, home %+v", workAreas(app), home)
+		}
+		if os.Getenv("AGENTCHI_TRAY") != "0" {
+			startTray(app, win, store, tm, notify.Lang(), func(show bool) {
+				restoring.Lock()
+				defer restoring.Unlock()
+				if !show {
+					win.Hide()
+					return
+				}
+				win.Show()
+				layoutMu.Lock()
+				w, h := reqW, reqH
+				layoutMu.Unlock()
+				layout(w, h) // some window managers forget the position of a hidden window
+			})
 		}
 	})
 

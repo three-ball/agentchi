@@ -62,3 +62,42 @@ func TestClamp(t *testing.T) {
 		t.Errorf("no areas changed anchor: %v", got)
 	}
 }
+
+func TestPlace(t *testing.T) {
+	// Three monitors side by side, 1920x1080 each (like Vincent's desk).
+	areas := []Area{{0, 0, 1920, 1080}, {1920, 0, 1920, 1080}, {3840, 0, 1920, 1080}}
+	const W, H = 431, 400
+	pet := func(x, y int) Rect { return Rect{x, y, 128, 144} }
+	cases := []struct {
+		name string
+		home Rect
+		want Layout
+	}{
+		{"middle of the screen grows up-left", pet(900, 700), Layout{X: 900 + 128 - W, Y: 700 + 144 - H}},
+		{"top edge flips down", pet(900, 0), Layout{X: 900 + 128 - W, Y: 0, FlipY: true}},
+		{"left edge flips right", pet(0, 700), Layout{X: 0, Y: 700 + 144 - H, FlipX: true}},
+		{"top-left corner flips both", pet(0, 0), Layout{X: 0, Y: 0, FlipX: true, FlipY: true}},
+		{"right edge needs no flip", pet(1920-128, 700), Layout{X: 1920 - W, Y: 700 + 144 - H}},
+		// Pet at the left edge of monitor 2: monitor 1 is next to it, but the panel must not land there.
+		{"second monitor left edge", pet(1920, 700), Layout{X: 1920, Y: 700 + 144 - H, FlipX: true}},
+		{"second monitor top-right", pet(3840-128, 10), Layout{X: 3840 - W, Y: 10, FlipY: true}},
+	}
+	for _, c := range cases {
+		if got := Place(c.home, W, H, areas); got != c.want {
+			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
+	}
+	// Only the pet shown: the window is the home rectangle, in every corner.
+	for _, h := range []Rect{pet(0, 0), pet(1792, 936), pet(900, 500)} {
+		if l := Place(h, 128, 144, areas[:1]); l.X != h.X || l.Y != h.Y || l.FlipX || l.FlipY {
+			t.Errorf("pet-only at %+v: got %+v", h, l)
+		}
+	}
+	// Bigger than the screen: stays inside as far as it can, never panics.
+	if l := Place(pet(0, 0), 3000, 2000, areas[:1]); l.X != 0 || l.Y != 0 {
+		t.Errorf("oversized: got %+v", l)
+	}
+	if l := Place(pet(5, 5), W, H, nil); l.X != 5+128-W {
+		t.Errorf("no areas: got %+v", l)
+	}
+}

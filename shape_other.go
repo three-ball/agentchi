@@ -1,0 +1,13 @@
+//go:build !(linux && gtk3)
+
+package main
+
+import (
+	"errors"
+	"unsafe"
+)
+
+// Click-through needs X11/GTK3 input shapes; elsewhere the whole window takes mouse input.
+func setInputShape(unsafe.Pointer, [][4]int) error {
+	return errors.New("click-through is not supported here")
+}

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Tray icon (StatusNotifier, works on Linux Mint Cinnamon, KDE and others) with the five design-kit state icons. Left click shows or hides Mochi; the menu has the session summary, the SSH tunnel count, Show/Hide and Quit. `AGENTCHI_TRAY=0` turns it off
+- The session panel and toasts flip when Mochi sits near a screen edge: down when it is near the top, to the right when it is near the left edge (toasts then use the left-tail art). The panel stays on Mochi's own monitor, so it works across several screens, and a drag that ends near an edge re-flips an open panel
+- Click-through: only Mochi, the panel and the toast take the mouse; the rest of the transparent window lets clicks reach the windows below (X11 input shape)
+- `scripts/e2e-x11.sh` checks click-through and flipping on a throwaway X server
+
+## 0.1.2
+
 - SSH tunnels: ssh is now stopped (whole process group) when Agentchi quits, including on Ctrl+C, `kill` and terminal close, so it no longer keeps the remote port after a restart
 - If the remote port is still held (`remote port forwarding failed`), Agentchi stops the stale sshd that holds it (only an sshd, never another program) and retries
 - Two host entries that resolve to the same server (e.g. `box` and `root@box`) are skipped with a warning, and `hosts add` refuses them

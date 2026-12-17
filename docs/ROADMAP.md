@@ -4,12 +4,12 @@
 - [x] Session list panel and toast notifications
 - [x] Desktop notifications when a session needs you, finishes or fails
 - [x] Remember window position
-- [ ] Keep the window on screen when the pet sits near an edge (flip the panel)
-- [ ] Click-through for the empty part of the window
+- [x] Keep the window on screen when the pet sits near an edge (flip the panel and toasts, per monitor)
+- [x] Click-through for the empty part of the window (X11 input shape)
 - [x] SSH reverse tunnel owned by Agentchi, one-command hook installer for remote servers
 - [x] Tunnel status in the panel, toast and notification when a tunnel drops or recovers
 - [x] First .deb release (nfpm-free: dpkg-deb script + GitHub release workflow)
-- [ ] Tray icon with the 5 state icons
+- [x] Tray icon with the 5 state icons
 - [ ] v1.1: Allow / Deny from the dock (PermissionRequest hook), last-message peek
 - [ ] v2: quick replies, Codex adapter, GNOME Wayland support
 - [x] Tunnel hardening: stop ssh on quit/signal, clear a stale remote sshd, skip duplicate hosts

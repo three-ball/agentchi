@@ -11,9 +11,29 @@ import (
 	"github.com/three-ball/agentchi/internal/tunnel"
 )
 
-// Handler returns the API handler backed by store. lang ("vi" or "en") is reported to the frontend. resize (optional) is called
-// by POST /api/window when the frontend wants a different window size.
-func Handler(store *state.Store, lang string, resize func(w, h int), tunnels func() []tunnel.Status) http.Handler {
+// Flips says which way the window grows from the pet: normally up and to the
+// left, but down and/or to the right when the pet sits near a screen edge.
+type Flips struct {
+	X bool `json:"x"`
+	Y bool `json:"y"`
+}
+
+// Rect is a part of the page, in CSS pixels from the window's top-left corner.
+type Rect struct{ X, Y, W, H int }
+
+// WindowOps lets the frontend control its own window. Every field may be nil.
+type WindowOps struct {
+	Resize func(w, h int) Flips     // POST /api/window: resize around the pet, reports the growth direction
+	Flips  func() Flips             // current direction, reported by GET /api/state
+	Shape  func(rects []Rect) error // POST /api/shape: only these parts of the window take mouse input
+}
+
+// Handler returns the API handler backed by store. lang ("vi" or "en") is reported to the frontend. win (optional)
+// serves POST /api/window and POST /api/shape.
+func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []tunnel.Status) http.Handler {
+	if win == nil {
+		win = &WindowOps{}
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/event", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -39,14 +59,19 @@ func Handler(store *state.Store, lang string, resize func(w, h int), tunnels fun
 		if tunnels != nil {
 			ts = tunnels()
 		}
+		var fl Flips
+		if win.Flips != nil {
+			fl = win.Flips()
+		}
 		_ = json.NewEncoder(w).Encode(struct {
 			state.Snapshot
 			Lang    string          `json:"lang"`
 			Tunnels []tunnel.Status `json:"tunnels"`
-		}{store.Snapshot(), lang, ts})
+			Flip    Flips           `json:"flip"`
+		}{store.Snapshot(), lang, ts, fl})
 	})
 	mux.HandleFunc("/api/window", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || resize == nil {
+		if r.Method != http.MethodPost || win.Resize == nil {
 			http.Error(w, "not available", http.StatusMethodNotAllowed)
 			return
 		}
@@ -59,7 +84,23 @@ func Handler(store *state.Store, lang string, resize func(w, h int), tunnels fun
 			http.Error(w, "size out of range", http.StatusBadRequest)
 			return
 		}
-		resize(req.W, req.H)
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(win.Resize(req.W, req.H))
+	})
+	mux.HandleFunc("/api/shape", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || win.Shape == nil {
+			http.Error(w, "not available", http.StatusMethodNotAllowed)
+			return
+		}
+		var req struct{ Rects []Rect }
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&req); err != nil || len(req.Rects) > 16 {
+			http.Error(w, "bad rectangles", http.StatusBadRequest)
+			return
+		}
+		if err := win.Shape(req.Rects); err != nil {
+			http.Error(w, err.Error(), http.StatusServiceUnavailable)
+			return
+		}
 		w.WriteHeader(http.StatusNoContent)
 	})
 	return mux

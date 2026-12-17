@@ -52,8 +52,41 @@
     const key = w + 'x' + h;
     if (key === lastSize) return;
     lastSize = key;
-    fetch('/api/window', { method: 'POST', body: JSON.stringify({ W: w, H: h }) }).catch(() => { lastSize = ''; });
+    fetch('/api/window', { method: 'POST', body: JSON.stringify({ W: w, H: h }) })
+      .then((r) => r.json()).then(applyFlip).catch(() => { lastSize = ''; });
   };
+  // The app decides which way the window grows (it knows where the pet is on the monitor).
+  const applyFlip = (f) => {
+    if (!f) return;
+    const st = $('stack');
+    if (st.classList.contains('fx') === !!f.x && st.classList.contains('fy') === !!f.y) return;
+    st.classList.toggle('fx', !!f.x);
+    st.classList.toggle('fy', !!f.y);
+    scheduleShape();
+  };
+
+  // ---- click-through: only the pet, panel and toast take mouse input ----
+  let shapeTimer = null, lastShape = '';
+  const scheduleShape = () => { clearTimeout(shapeTimer); shapeTimer = setTimeout(sendShape, 60); };
+  const sendShape = () => {
+    const pad = 8; // also covers the gap between pet and panel, so the pointer can cross it
+    const rects = [];
+    for (const id of ['wrap', 'badge', 'panel', 'toast']) {
+      const e = $(id);
+      if (e.hidden) continue;
+      const r = e.getBoundingClientRect();
+      if (r.width && r.height) rects.push({ X: Math.floor(r.left) - pad, Y: Math.floor(r.top) - pad, W: Math.ceil(r.width) + 2 * pad, H: Math.ceil(r.height) + 2 * pad });
+    }
+    const key = JSON.stringify(rects);
+    if (key === lastShape) return;
+    lastShape = key;
+    // 503: the window is not on screen yet. Forget this shape and try again shortly.
+    fetch('/api/shape', { method: 'POST', body: JSON.stringify({ Rects: rects }) })
+      .then((r) => { if (!r.ok && r.status !== 405) throw new Error(r.status); })
+      .catch(() => { lastShape = ''; setTimeout(scheduleShape, 500); });
+  };
+  new ResizeObserver(scheduleShape).observe($('stack'));
+  window.addEventListener('resize', scheduleShape);
 
   // ---- session panel ----
   const ago = (iso) => {
@@ -143,6 +176,7 @@
       snap = await res.json();
       snap.sessions = snap.sessions || [];
       TXT = STR[snap.lang] || STR.en;
+      applyFlip(snap.flip); // also after a drag, when the app re-places the open panel
       snap.tunnels = snap.tunnels || [];
       detectToast(snap.sessions);
       detectTunnelToast(snap.tunnels);
@@ -186,4 +220,5 @@
     animTimer = setTimeout(() => setAnim(back), len('poke'));
   });
   fitWindow();
+  scheduleShape();
 })();
