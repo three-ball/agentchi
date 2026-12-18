@@ -96,15 +96,16 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 ## Install
 
-Download the `.deb` from the [Releases](https://github.com/three-ball/agentchi/releases) page (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)):
+Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.7.0**:
 
 ```bash
-sudo apt install ./agentchi_*_amd64.deb
+wget https://github.com/three-ball/agentchi/releases/download/v0.7.0/agentchi_0.7.0_amd64.deb
+sudo apt install ./agentchi_0.7.0_amd64.deb
 agentchi                                                   # or find Agentchi in the app menu
 cp /usr/share/applications/agentchi.desktop ~/.config/autostart/   # optional: start on login
 ```
 
-Build the package yourself with `make deb`. `agentchi version` prints the installed version.
+Build the package yourself with `make deb`. `agentchi version` prints the installed version. Every command below assumes `agentchi` is on your PATH, as it is after installing the .deb; when running from source, use `make build` and put `./bin` on your PATH (or call `./bin/agentchi`).
 
 ## Run from source
 
@@ -127,9 +128,9 @@ To connect real Claude Code sessions see [docs/claude-hooks.md](docs/claude-hook
 ## Local Claude Code
 
 ```bash
-bin/agentchi hooks install      # adds 9 hooks to ~/.claude/settings.json (backup kept, safe to repeat; an older Agentchi hook is updated in place)
-bin/agentchi hooks status
-bin/agentchi hooks uninstall
+agentchi hooks install      # adds 9 hooks to ~/.claude/settings.json (backup kept, safe to repeat; an older Agentchi hook is updated in place)
+agentchi hooks status
+agentchi hooks uninstall
 ```
 
 Restart Claude sessions that were already open: hooks load when a session starts. **After updating to v0.7.0 run `hooks install` again** (and with `--ssh HOST`): it adds `PostToolUseFailure` for the sunglasses and replaces the `Stop` hook with one that also reports token usage (it needs `python3` on the machine where Claude runs; without it the hook still works, you just get no tokens). Hungry, dozing and the reminders need no hooks.
@@ -145,10 +146,10 @@ Restart Claude sessions that were already open: hooks load when a session starts
 ## Codex CLI
 
 ```bash
-bin/agentchi hooks install --agent codex            # merges 6 hooks into ~/.codex/hooks.json (backup kept, safe to repeat)
-bin/agentchi hooks status --agent codex
-bin/agentchi hooks uninstall --agent codex
-bin/agentchi hooks install --agent codex --ssh HOST # same on a server
+agentchi hooks install --agent codex            # merges 6 hooks into ~/.codex/hooks.json (backup kept, safe to repeat)
+agentchi hooks status --agent codex
+agentchi hooks uninstall --agent codex
+agentchi hooks install --agent codex --ssh HOST # same on a server
 ```
 
 Codex runs new hooks only after you trust them: open Codex and run `/hooks` once (again after an Agentchi update). Codex sessions show working / needs you / done with the reply summary, and Allow / Deny works too; they carry a **CX** tag next to Claude Code's **CC**. Hungry, dozing, the reminders and the turn clock work for Codex too; sunglasses and token usage need Claude Code's hooks. Codex has no `SessionEnd`, `Notification` or `StopFailure` hook, so a finished session stays Done until you quit Agentchi and there is no Error state. Details: [docs/codex-hooks.md](docs/codex-hooks.md).
@@ -191,7 +192,7 @@ GNOME on Wayland (the Ubuntu default) does not let an ordinary app keep its wind
 Run Claude Code on a server and still see it in the pet. Agentchi owns an SSH reverse tunnel, so the server's hooks reach the app on your desktop.
 
 ```bash
-bin/agentchi hooks install --ssh my-server   # my-server: anything `ssh` accepts (alias, user@host)
+agentchi hooks install --ssh my-server   # my-server: anything `ssh` accepts (alias, user@host)
 ```
 
 1. The server needs `python3` and `curl`, and you must be able to `ssh my-server` without a password prompt (key or agent; `~/.ssh/config` and `ProxyJump` work).
@@ -200,9 +201,9 @@ bin/agentchi hooks install --ssh my-server   # my-server: anything `ssh` accepts
 4. Start a **new** Claude Code session on the server. It shows up with the server's hostname.
 
 ```bash
-bin/agentchi hooks status --ssh my-server
-bin/agentchi hooks uninstall --ssh my-server
-bin/agentchi hosts list | add HOST | remove HOST   # tunnels without touching hooks
+agentchi hooks status --ssh my-server
+agentchi hooks uninstall --ssh my-server
+agentchi hosts list | add HOST | remove HOST   # tunnels without touching hooks
 ```
 
 If port 47821 is busy on the server, set `{"ssh": "my-server", "remote_port": 47900}` in `hosts.json`, then run `hooks uninstall --ssh` and `hooks install --ssh` again. To check the tunnel, run on the server: `curl -s -X POST 127.0.0.1:47821/event -d '{}'` should answer with HTTP 204. Run only one Agentchi at a time, otherwise the second one cannot take the server port.
