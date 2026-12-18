@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0 (2026-12-18)
+
+Mochi gets moods. New art for all three themes (hungry, eat, doze, sunglasses, thought bubbles, reminder toast).
+
+- **Hungry**: no hook event for 45 minutes during working hours (Monday to Friday, 09:00 until the leave time) and Mochi trades sleeping for a hungry face with a rice-bowl bubble. The next prompt or session feeds it (eat, then idle_happy). Click it for a 3 second "Hungry. Feed me a task." note; no sound, no notification
+- **Sunglasses**: a Bash command that runs tests (go test, pytest, npm/pnpm/yarn test, cargo test, make test, jest, vitest, mvn/gradle test, ...) and passes drops the sunglasses on Mochi, who keeps them until a test fails (they fall off) or you send the next prompt. Needs the new `PostToolUseFailure` hook. The glasses follow the pet's eyes frame by frame using `glassesOffsets` of each theme's `tags.json`. Optional toast "Tests green. Deal with it." (`test_toast`, off by default)
+- **Dozing**: a turn that has been working for 10 minutes without pause shows Mochi nodding off with a blue zzz bubble. The badge stays "working"; a finished turn plays wake, then done
+- **Lunch and leave reminders** at 12:00 and 17:30, Monday to Friday: a 15 second toast, one beep (follows the sound setting) and a desktop notification. Each day one line is drawn at random from five meme lines per reminder in Vietnamese or English (never the same as last time; the "Claude still working?" line only while an agent runs). A reminder missed because the computer slept is shown if you wake it within 30 minutes. Times are in `settings.json` (`lunch`, `leave`, or `"off"`)
+- **Timers, tokens and cost**: a working row counts the turn (mm:ss); the peek shows turn and whole session, tokens in/out, cache read/write and an estimated cost (~$ at reference API prices; Pro/Max plans are not billed per token); the panel footer adds up today. The Stop hook now runs a tiny `python3 -c` over the transcript (one count per message id) and posts the totals with the usual payload, locally and over SSH; without python3 it posts the plain payload. Override prices with `~/.config/agentchi/prices.json` (`{"opus": [5, 25]}`, dollars per million tokens)
+- Settings: hungry delay (off/30/45/60), doze delay (off/5/10/15/30), lunch and leave reminders on/off, show cost on/off. `settings.json` gains `hungry`, `doze`, `lunch`, `leave`, `hide_cost`, `test_toast`; `POST /api/settings` takes the same
+- `agentchi hooks install` (also `--ssh HOST`) now also updates an Agentchi hook whose command changed, so the new Stop command replaces the old one in place. **Run it again after updating** (the panel hints at the missing `PostToolUseFailure`) and restart open Claude sessions
+- Codex: hungry, dozing, reminders and timers work; sunglasses and token usage need Claude Code's hooks, so they are Claude-only for now
+
 ## 0.6.0 (2026-12-17)
 
 - Pet themes: Mochi (default), Honey Giraffe and Jelly Cat. Each theme is a full pet plus its own UI kit (panel, badges, toasts) and colours, in `frontend/assets/themes/<name>`. Pick one in Settings or the tray menu

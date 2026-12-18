@@ -3,13 +3,41 @@
 import json, os, sys
 
 MARKER = "# agentchi"
-EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "PermissionRequest", "PreToolUse", "Stop", "SessionEnd"]
+EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "Notification", "PermissionRequest", "PreToolUse", "Stop", "SessionEnd"]
 CODEX_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop"]
 PERMISSION_TIMEOUT = 130  # seconds; must outlast the server wait (110 s) and the curl limit (125 s)
 
 
 def events_of(agent):
     return CODEX_EVENTS if agent == "codex" else EVENTS
+
+
+USAGE_SCRIPT = """import sys,json
+d=json.load(sys.stdin)
+m={}
+for l in open(d["transcript_path"]):
+    try:
+        o=json.loads(l)
+        g=o["message"]
+        u=g["usage"]
+        if o.get("type")=="assistant" and not o.get("isSidechain"):
+            m[g.get("id") or o.get("uuid")]=(g.get("model") or "",u)
+    except Exception:
+        pass
+b={}
+for k,u in m.values():
+    r=b.setdefault(k,[0,0,0,0])
+    for i,n in enumerate(("input_tokens","output_tokens","cache_read_input_tokens","cache_creation_input_tokens")):
+        r[i]+=int(u.get(n) or 0)
+d["agentchi_usage"]={"by_model":b}
+print(json.dumps(d))"""
+
+
+def stop_command(addr, agent):
+    q = "&agent=codex" if agent == "codex" else ""
+    return ('D=$(cat); U=$(printf \'%%s\' "$D" | python3 -c \'%s\' 2>/dev/null); printf \'%%s\' "${U:-$D}" | curl -s -m 2 -X POST '
+            '"http://%s/event?host=$(hostname)%s" --data-binary @- >/dev/null 2>&1 || true %s'
+            % (USAGE_SCRIPT, addr, q, MARKER))
 
 
 def command(addr, agent):
@@ -33,6 +61,8 @@ def hook_entry(ev, addr, agent):
             h["command"] = permission_command(addr, agent)
             h["timeout"] = PERMISSION_TIMEOUT
         return e
+    if ev == "Stop":
+        h["command"] = stop_command(addr, agent)
     if ev in ("PermissionRequest", "PreToolUse"):
         h["command"] = permission_command(addr, agent)
         h["timeout"] = PERMISSION_TIMEOUT
@@ -96,9 +126,19 @@ def install(path, addr, agent):
             lst = []
         if not isinstance(lst, list):
             sys.exit("hooks.%s is not a list" % ev)
-        if any(ours(e) for e in lst):
+        want = hook_entry(ev, addr, agent)
+        has = False
+        stale = False
+        for i, e in enumerate(lst):
+            if ours(e):
+                has = True
+                if e != want:  # an older version's command: replace it in place
+                    lst[i] = want
+                    stale = True
+        if has and not stale:
             continue
-        lst.append(hook_entry(ev, addr, agent))
+        if not has:
+            lst.append(want)
         hooks[ev] = lst
         added.append(ev)
     if added:

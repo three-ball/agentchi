@@ -1,0 +1,569 @@
+[
+  {
+    "name": "sleep",
+    "from": 0,
+    "to": 3,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 4,
+    "durationMs": 400,
+    "glassesOffsets": [
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  {
+    "name": "working",
+    "from": 4,
+    "to": 9,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 6,
+    "durationMs": 150,
+    "glassesOffsets": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        -1
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        1,
+        -1
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        -1
+      ]
+    ]
+  },
+  {
+    "name": "need",
+    "from": 10,
+    "to": 15,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 6,
+    "durationMs": 120,
+    "glassesOffsets": [
+      [
+        0,
+        -1
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        -4
+      ],
+      [
+        0,
+        -6
+      ],
+      [
+        0,
+        -3
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  {
+    "name": "done",
+    "from": 16,
+    "to": 23,
+    "direction": "forward",
+    "repeat": 1,
+    "frameCount": 8,
+    "durationMs": 100,
+    "glassesOffsets": [
+      [
+        0,
+        -2
+      ],
+      [
+        0,
+        -4
+      ],
+      [
+        0,
+        -6
+      ],
+      [
+        0,
+        -3
+      ],
+      [
+        0,
+        -1
+      ],
+      [
+        0,
+        -4
+      ],
+      [
+        0,
+        -3
+      ],
+      [
+        0,
+        -1
+      ]
+    ]
+  },
+  {
+    "name": "idle_happy",
+    "from": 24,
+    "to": 27,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 4,
+    "durationMs": 500,
+    "glassesOffsets": [
+      [
+        0,
+        -1
+      ],
+      [
+        1,
+        -2
+      ],
+      [
+        0,
+        -1
+      ],
+      [
+        -1,
+        -2
+      ]
+    ]
+  },
+  {
+    "name": "error",
+    "from": 28,
+    "to": 33,
+    "direction": "forward",
+    "repeat": 1,
+    "frameCount": 6,
+    "durationMs": 80,
+    "glassesOffsets": [
+      [
+        0,
+        0
+      ],
+      [
+        -2,
+        0
+      ],
+      [
+        2,
+        0
+      ],
+      [
+        -2,
+        0
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  {
+    "name": "error_hold",
+    "from": 34,
+    "to": 35,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 2,
+    "durationMs": 600,
+    "glassesOffsets": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  {
+    "name": "wake",
+    "from": 36,
+    "to": 39,
+    "direction": "forward",
+    "repeat": 1,
+    "frameCount": 4,
+    "durationMs": 100,
+    "glassesOffsets": [
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        -2
+      ],
+      [
+        0,
+        -1
+      ]
+    ]
+  },
+  {
+    "name": "drag",
+    "from": 40,
+    "to": 41,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 2,
+    "durationMs": 150,
+    "glassesOffsets": [
+      [
+        -1,
+        -2
+      ],
+      [
+        1,
+        -3
+      ]
+    ]
+  },
+  {
+    "name": "poke",
+    "from": 42,
+    "to": 44,
+    "direction": "forward",
+    "repeat": 1,
+    "frameCount": 3,
+    "durationMs": 100,
+    "glassesOffsets": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        -1
+      ]
+    ]
+  },
+  {
+    "name": "hover",
+    "from": 45,
+    "to": 46,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 2,
+    "durationMs": 300,
+    "glassesOffsets": [
+      [
+        1,
+        -1
+      ],
+      [
+        1,
+        -2
+      ]
+    ]
+  },
+  {
+    "name": "need_ask",
+    "from": 47,
+    "to": 47,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 150,
+    "glassesOffsets": [
+      [
+        0,
+        -1
+      ]
+    ]
+  },
+  {
+    "name": "nod",
+    "from": 48,
+    "to": 48,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 150,
+    "glassesOffsets": [
+      [
+        0,
+        2
+      ]
+    ]
+  },
+  {
+    "name": "sleep_extra",
+    "from": 49,
+    "to": 49,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 100
+  },
+  {
+    "name": "working_extra",
+    "from": 50,
+    "to": 50,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 100
+  },
+  {
+    "name": "need_extra",
+    "from": 51,
+    "to": 51,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 100
+  },
+  {
+    "name": "done_extra",
+    "from": 52,
+    "to": 52,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 100
+  },
+  {
+    "name": "idle_happy_extra",
+    "from": 53,
+    "to": 53,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 100
+  },
+  {
+    "name": "error_extra",
+    "from": 54,
+    "to": 54,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 100
+  },
+  {
+    "name": "error_hold_extra",
+    "from": 55,
+    "to": 55,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 100
+  },
+  {
+    "name": "wake_extra",
+    "from": 56,
+    "to": 56,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 100
+  },
+  {
+    "name": "drag_extra",
+    "from": 57,
+    "to": 57,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 100
+  },
+  {
+    "name": "poke_extra",
+    "from": 58,
+    "to": 58,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 100
+  },
+  {
+    "name": "hover_extra",
+    "from": 59,
+    "to": 59,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 100
+  },
+  {
+    "name": "need_ask_extra",
+    "from": 60,
+    "to": 60,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 100
+  },
+  {
+    "name": "nod_extra",
+    "from": 61,
+    "to": 61,
+    "repeat": 1,
+    "frameCount": 1,
+    "durationMs": 100
+  },
+  {
+    "name": "extra",
+    "from": 49,
+    "to": 61,
+    "repeat": 1,
+    "frameCount": 13,
+    "durationMs": 100
+  },
+  {
+    "name": "hungry",
+    "from": 62,
+    "to": 65,
+    "direction": "forward",
+    "repeat": 0,
+    "file": "pet/pet_hungry.png",
+    "holdLast": false,
+    "frameCount": 4,
+    "durationMs": 500,
+    "glassesOffsets": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ]
+  },
+  {
+    "name": "eat",
+    "from": 66,
+    "to": 71,
+    "direction": "forward",
+    "repeat": 1,
+    "file": "pet/pet_eat.png",
+    "holdLast": false,
+    "frameCount": 6,
+    "durationMs": 100,
+    "glassesOffsets": [
+      [
+        0,
+        -1
+      ],
+      [
+        0,
+        -1
+      ],
+      [
+        0,
+        -1
+      ],
+      [
+        0,
+        -1
+      ],
+      [
+        0,
+        -2
+      ],
+      [
+        0,
+        -1
+      ]
+    ],
+    "next": "idle_happy"
+  },
+  {
+    "name": "doze",
+    "from": 72,
+    "to": 75,
+    "direction": "forward",
+    "repeat": 0,
+    "file": "pet/pet_doze.png",
+    "holdLast": false,
+    "frameCount": 4,
+    "durationMs": 400,
+    "glassesOffsets": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        -2
+      ]
+    ]
+  },
+  {
+    "name": "glasses_drop",
+    "from": 76,
+    "to": 81,
+    "direction": "forward",
+    "repeat": 1,
+    "file": "pet/pet_glasses_drop.png",
+    "holdLast": true,
+    "frameCount": 6,
+    "durationMs": 100
+  },
+  {
+    "name": "glasses_off",
+    "from": 82,
+    "to": 85,
+    "direction": "forward",
+    "repeat": 1,
+    "file": "pet/pet_glasses_off.png",
+    "holdLast": false,
+    "frameCount": 4,
+    "durationMs": 100
+  }
+]

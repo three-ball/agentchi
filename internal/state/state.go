@@ -32,6 +32,12 @@ type Session struct {
 	Message string    `json:"message,omitempty"`
 	Last    string    `json:"last,omitempty"`    // the agent's last message, shown by the panel's peek
 	Summary string    `json:"summary,omitempty"` // one line of Last, for the toast and the notification when a session finishes
+
+	Started time.Time `json:"started"`           // when the session was first seen
+	Turn    time.Time `json:"turn,omitempty"`    // when the current turn began (the last prompt)
+	Glasses bool      `json:"glasses,omitempty"` // a test passed this turn: the pet wears sunglasses
+	Usage   *Usage    `json:"usage,omitempty"`   // tokens and estimated cost of the whole session (set by the Stop hook)
+	fresh   bool      // first seen at SessionStart, so its usage counts towards today in full
 }
 
 // Event is a normalized status change coming from an agent adapter.
@@ -43,9 +49,11 @@ type Event struct {
 	CWD       string
 	Status    Status
 	Message   string
-	Last      string // the agent's last message (only set by the event that carries it)
-	Hook      string // the hook event name that produced this event, when known
-	End       bool   // the session is gone, remove it
+	Last      string           // the agent's last message (only set by the event that carries it)
+	Hook      string           // the hook event name that produced this event, when known
+	Test      string           // "pass" or "fail" when the event is the result of a test command
+	Usage     map[string]Usage // per model, from the Stop hook: the session's total so far
+	End       bool             // the session is gone, remove it
 }
 
 // Snapshot is what the frontend renders.
@@ -53,6 +61,9 @@ type Snapshot struct {
 	// Top is the pet state: need > error > working > done > sleep.
 	Top      string    `json:"top"`
 	Sessions []Session `json:"sessions"`
+	// LastActive is the last time any hook event arrived (or when the app started): the pet gets hungry when it is old.
+	LastActive time.Time `json:"lastActive"`
+	Today      Total     `json:"today"` // tokens and cost spent today, over every session seen since the app started
 }
 
 // Store is a concurrency-safe registry of sessions.
@@ -61,11 +72,34 @@ type Store struct {
 	sessions map[string]*Session
 	now      func() time.Time
 	subs     []func(prev Status, s Session)
+	last     time.Time
+	day      string
+	today    Total
+	prices   Prices
 }
 
 // NewStore returns an empty store.
 func NewStore() *Store {
-	return &Store{sessions: map[string]*Session{}, now: time.Now}
+	return &Store{sessions: map[string]*Session{}, now: time.Now, last: time.Now(), prices: DefaultPrices()}
+}
+
+// SetPrices replaces the price table used for cost estimates.
+func (s *Store) SetPrices(p Prices) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.prices = p
+}
+
+// Active reports whether any session is working or waiting for the user.
+func (s *Store) Active() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, v := range s.sessions {
+		if v.Status == Working || v.Status == Need {
+			return true
+		}
+	}
+	return false
 }
 
 // OnChange registers fn to be called (outside the store lock) whenever a
@@ -93,13 +127,14 @@ func (s *Store) apply(e Event) (prev Status, now Session, changed bool, subs []f
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	key := e.Host + "/" + e.SessionID
+	s.last = s.now()
 	if e.End {
 		delete(s.sessions, key)
 		return
 	}
 	cur, ok := s.sessions[key]
 	if !ok {
-		cur = &Session{ID: e.SessionID, Host: e.Host}
+		cur = &Session{ID: e.SessionID, Host: e.Host, Started: s.now(), fresh: e.Hook == "SessionStart"}
 		s.sessions[key] = cur
 	}
 	prev = cur.Status
@@ -117,6 +152,23 @@ func (s *Store) apply(e Event) (prev Status, now Session, changed bool, subs []f
 		cur.Since = s.now()
 	}
 	cur.Message = e.Message
+	switch e.Hook {
+	case "UserPromptSubmit":
+		cur.Turn, cur.Glasses = s.now(), false
+	case "Stop", "StopFailure":
+		if cur.Turn.IsZero() {
+			cur.Turn = cur.Started
+		}
+	}
+	switch e.Test {
+	case "pass":
+		cur.Glasses = true
+	case "fail":
+		cur.Glasses = false
+	}
+	if e.Usage != nil {
+		s.addUsage(cur, e.Usage)
+	}
 	if e.Last != "" {
 		cur.Last = e.Last
 	}
@@ -150,11 +202,11 @@ func (s *Store) Snapshot() Snapshot {
 	for _, p := range priority {
 		for _, v := range out {
 			if v.Status == p {
-				return Snapshot{Top: string(p), Sessions: out}
+				return Snapshot{Top: string(p), Sessions: out, LastActive: s.last, Today: s.today}
 			}
 		}
 	}
-	return Snapshot{Top: top, Sessions: out}
+	return Snapshot{Top: top, Sessions: out, LastActive: s.last, Today: s.today}
 }
 
 func rank(st Status) int {

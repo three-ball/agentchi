@@ -10,11 +10,17 @@
   <section id="panel" class="pn" hidden aria-label="Sessions">
     <div class="hd"><span id="title">AGENTCHI</span><span class="hr"><span id="count"></span><button id="gear" class="ctl sm" type="button"></button></span></div>
     <div id="rows"></div>
+    <div id="foot" class="ft" hidden><span id="ft-l"></span><span id="ft-r"></span></div>
     <div id="settings" hidden>
       <div class="rw st"><span id="l-lang"></span><span class="grp" id="g-lang"></span></div>
       <div class="rw st"><span id="l-size"></span><span class="grp" id="g-size"></span></div>
       <div class="rw st"><span id="l-theme"></span><span class="grp" id="g-theme"></span></div>
       <div class="rw st"><span id="l-sound"></span><span class="grp" id="g-sound"></span></div>
+      <div class="rw st"><span id="l-hungry"></span><span class="grp" id="g-hungry"></span></div>
+      <div class="rw st"><span id="l-doze"></span><span class="grp" id="g-doze"></span></div>
+      <div class="rw st"><span id="l-lunch"></span><span class="grp" id="g-lunch"></span></div>
+      <div class="rw st"><span id="l-leave"></span><span class="grp" id="g-leave"></span></div>
+      <div class="rw st"><span id="l-cost"></span><span class="grp" id="g-cost"></span></div>
     </div>
   </section>
   <section id="perm" class="pn pm" hidden role="alertdialog" aria-labelledby="pm-title">
@@ -42,6 +48,8 @@
     <div id="toast" class="tt" hidden role="status"><span id="tt-title"></span><br><span id="tt-sub"></span></div>
     <div id="wrap">
       <div id="pet" class="sp p-sleep" role="img" aria-label="Agentchi pet"></div>
+      <div id="glw" aria-hidden="true" hidden><i id="gl"></i></div>
+      <i id="bub" class="bub" aria-hidden="true" hidden></i>
       <i id="badge" class="bd b-sleep c-sleep" aria-hidden="true"></i>
     </div>
   </div>

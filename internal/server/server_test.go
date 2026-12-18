@@ -357,3 +357,41 @@ func TestCodexAgent(t *testing.T) {
 		t.Fatalf("reply %q", rec.Body.String())
 	}
 }
+
+func TestMoodSettings(t *testing.T) {
+	cur := config.Settings{}.Normalize()
+	win := &WindowOps{
+		Settings:    func() (string, config.Settings) { return "en", cur },
+		SetSettings: func(s config.Settings) { cur = s.Normalize() },
+		Remind:      func() Reminder { return Reminder{Seq: 2, Kind: "lunch", Title: "t", Sub: "s"} },
+	}
+	h := Handler(state.NewStore(), "en", win, nil)
+	post := func(body string) int {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("POST", "/api/settings", strings.NewReader(body)))
+		return rec.Code
+	}
+	if c := post(`{"Hungry":60,"Doze":-1,"Lunch":"off","Leave":"18:00","HideCost":true}`); c != 204 {
+		t.Fatalf("status %d", c)
+	}
+	if cur.HungryMin() != 60 || cur.DozeMin() != 0 || cur.LunchAt() != "" || cur.LeaveAt() != "18:00" || !cur.HideCost {
+		t.Fatalf("settings %+v", cur)
+	}
+	for _, bad := range []string{`{"Hungry":7}`, `{"Doze":99}`, `{"Lunch":"noon"}`} {
+		if c := post(bad); c != 400 {
+			t.Errorf("%s: status %d, want 400", bad, c)
+		}
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/state", nil))
+	var got struct {
+		Moods  Moods    `json:"moods"`
+		Remind Reminder `json:"remind"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Moods.Hungry != 60 || got.Moods.Doze != 0 || got.Moods.Lunch || !got.Moods.Leave || got.Moods.Cost || got.Remind.Seq != 2 {
+		t.Fatalf("state %+v", got)
+	}
+}

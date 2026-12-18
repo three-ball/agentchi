@@ -106,7 +106,7 @@ html[data-theme=jelly] {
 .ctl { font: inherit; color: #fff; background: var(--bg); border: 2px solid var(--edge); cursor: pointer; padding: 0 8px; height: 28px; min-width: 44px; }
 .ctl:hover, .ctl[aria-pressed=true] { color: var(--on); background: var(--hov); }
 .ctl:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
-.rw.st { grid-template-columns: 110px 1fr; }
+.rw.st { grid-template-columns: 150px 1fr; }
 .grp { display: flex; gap: 6px; }
 .grp .ctl { flex: 1; height: 44px; min-width: 0; padding: 0 4px; }
 
@@ -150,6 +150,20 @@ html[data-theme=jelly] {
 .pk { margin: 0 10px 8px; padding: 6px 8px; background: var(--deep); border: 2px solid var(--line); font-size: 13px; line-height: 18px;
   max-height: 126px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; user-select: text; }
 .pk small { display: block; margin-bottom: 4px; }
+
+/* v0.7 moods: sunglasses overlay (drawn by app.js, clipped to the pet), thought bubble, panel footer, reminder toast. */
+#glw { position: absolute; left: 0; top: 0; width: var(--pet); height: var(--pet); overflow: hidden; pointer-events: none; }
+#gl { position: absolute; left: 0; top: 0; width: var(--pet); height: var(--pet); background-repeat: no-repeat; background-size: auto var(--pet); image-rendering: pixelated; }
+/* Bubble art is 18x17; it grows with the pet up to 3x so it stays readable but never leaves the window. Top left: the badge has the top right. */
+.bub { --b: min(var(--s), 3); position: absolute; left: -4px; top: calc(-17px * var(--b) * .75); z-index: 2; width: calc(18px * var(--b)); height: calc(17px * var(--b));
+  background-size: 100% 100%; background-repeat: no-repeat; image-rendering: pixelated; pointer-events: none; }
+.ft { height: 28px; padding: 0 10px; color: var(--acc); display: flex; justify-content: space-between; align-items: center; }
+.pk .kv { display: flex; justify-content: space-between; gap: 8px; }
+.pk .kv b { font-weight: normal; color: #8A93A6; }
+.pk .kv.on span:last-child { color: #5B9DFF; }
+.tt { cursor: default; }
+.tt-remind #tt-title { color: #43D18B; }
+.tt-remind, .tt-need { cursor: pointer; }
 
 /* Art of the other themes (assets/themes/<name>): same files, same sizes as Mochi. */
 html[data-theme=honey] .p-sleep { background-image: url(assets/themes/honey/pet/pet_sleep.png); }
@@ -199,4 +213,28 @@ html[data-theme=jelly] .fx .tt-done { background-image: url(assets/themes/jelly/
 html[data-theme=jelly] .tt-error { background-image: url(assets/themes/jelly/ui/toast_error_right.png); }
 html[data-theme=jelly] .fx .tt-error { background-image: url(assets/themes/jelly/ui/toast_error_left.png); }
 
+/* v0.7 art, per theme */
+.p-hungry { background-image: url(assets/themes/mochi/pet/pet_hungry.png); --n: 4; --ms: 500ms; }
+.p-eat { background-image: url(assets/themes/mochi/pet/pet_eat.png); --n: 6; --ms: 100ms; }
+.p-doze { background-image: url(assets/themes/mochi/pet/pet_doze.png); --n: 4; --ms: 400ms; }
+.bub-food { background-image: url(assets/themes/mochi/ui/bubble_food.png); }
+.bub-zzz { background-image: url(assets/themes/mochi/ui/bubble_zzz.png); }
+.tt-remind { background-image: url(assets/themes/mochi/ui/toast_remind_right.png); }
+.fx .tt-remind { background-image: url(assets/themes/mochi/ui/toast_remind_left.png); }
+html[data-theme=honey] .p-hungry { background-image: url(assets/themes/honey/pet/pet_hungry.png); }
+html[data-theme=honey] .p-eat { background-image: url(assets/themes/honey/pet/pet_eat.png); }
+html[data-theme=honey] .p-doze { background-image: url(assets/themes/honey/pet/pet_doze.png); }
+html[data-theme=honey] .bub-food { background-image: url(assets/themes/honey/ui/bubble_food.png); }
+html[data-theme=honey] .bub-zzz { background-image: url(assets/themes/honey/ui/bubble_zzz.png); }
+html[data-theme=honey] .tt-remind { background-image: url(assets/themes/honey/ui/toast_remind_right.png); }
+html[data-theme=honey] .fx .tt-remind { background-image: url(assets/themes/honey/ui/toast_remind_left.png); }
+html[data-theme=jelly] .p-hungry { background-image: url(assets/themes/jelly/pet/pet_hungry.png); }
+html[data-theme=jelly] .p-eat { background-image: url(assets/themes/jelly/pet/pet_eat.png); }
+html[data-theme=jelly] .p-doze { background-image: url(assets/themes/jelly/pet/pet_doze.png); }
+html[data-theme=jelly] .bub-food { background-image: url(assets/themes/jelly/ui/bubble_food.png); }
+html[data-theme=jelly] .bub-zzz { background-image: url(assets/themes/jelly/ui/bubble_zzz.png); }
+html[data-theme=jelly] .tt-remind { background-image: url(assets/themes/jelly/ui/toast_remind_right.png); }
+html[data-theme=jelly] .fx .tt-remind { background-image: url(assets/themes/jelly/ui/toast_remind_left.png); }
+
 @media (prefers-reduced-motion: reduce) { .sp, .bd { animation: none !important; } }
+.pk small.gy { white-space: normal; }

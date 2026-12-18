@@ -4,25 +4,35 @@
   const T = { // frames, ms per frame (docs/design-source/MOCHI-README.md)
     sleep: [4, 400], working: [6, 150], need: [6, 120], done: [8, 100], idle_happy: [4, 500],
     error: [6, 80], error_hold: [2, 600], wake: [4, 100], drag: [2, 150], poke: [3, 100], hover: [2, 300],
+    hungry: [4, 500], eat: [6, 100], doze: [4, 400], // v0.7 moods
   };
-  const COLOR = { sleep: '#8A93A6', working: '#5B9DFF', need: '#FFA94D', done: '#43D18B', error: '#FF7A7A', idle: '#8A93A6' };
+  const COLOR = { sleep: '#8A93A6', working: '#5B9DFF', need: '#FFA94D', done: '#43D18B', error: '#FF7A7A', idle: '#8A93A6', remind: '#43D18B' };
   const STR = {
     vi: { need: 'Cần bạn', working: 'Đang làm', done: 'Xong', error: 'Lỗi', idle: 'Ngủ', count: (n) => n + ' phiên', none: 'Chưa có phiên nào',
           tNeed: 'Cần bạn xác nhận', tDone: 'Đã hoàn tất', tError: 'Gặp lỗi',
           up: 'Thông', connecting: 'Đang nối', down: 'Ngắt', ssh: 'ĐƯỜNG SSH', tDown: 'Mất kết nối SSH', tUp: 'Đã nối lại SSH', s: 'giây', m: 'phút', h: 'giờ',
           gear: 'Cài đặt', back: 'Xong', settings: 'CÀI ĐẶT', lang: 'Ngôn ngữ', size: 'Cỡ thú cưng', theme: 'Giao diện', sound: 'Âm thanh 8-bit', off: 'Tắt', low: 'Nhỏ', mid: 'Vừa', high: 'Lớn',
           ask: 'CÂU HỎI', other: 'Hoặc gõ câu trả lời…', send: 'Gửi', skip: 'Trả lời ở terminal', multi: 'Chọn nhiều, rồi bấm Gửi',
+          tHungry: 'Đói quá. Cho xin 1 task', tIdle: (n) => 'Mochi · rảnh ' + n + ' phút', tTest: 'Test xanh. Deal with it.',
+          hungry: 'Mochi đói (phút)', doze: 'Ngủ gật (phút)', lunch: 'Nhắc ăn trưa', leave: 'Nhắc giờ về', cost: 'Hiện chi phí ~$', on: 'Bật',
+          today: 'Hôm nay', turn: 'Lượt này', whole: 'Cả phiên', io: 'Vào / ra', cache: 'Cache đọc / ghi', est: 'Ước tính', tok: 'tok',
+          priceNote: 'Giá API tham khảo theo model của phiên. Gói Pro/Max không trả theo token.',
           hooksMissing: 'Thiếu hook', hooksRun: 'Chạy lại', hooksOn: 'trên', perm: 'XIN QUYỀN', allow: 'Cho phép', deny: 'Từ chối', always: 'Luôn cho phép', mode: 'Chuyển chế độ', dirs: 'Thêm thư mục', last: 'Tin nhắn cuối' },
     en: { need: 'Needs you', working: 'Working', done: 'Done', error: 'Error', idle: 'Idle', count: (n) => n + (n === 1 ? ' session' : ' sessions'), none: 'No sessions yet',
           tNeed: 'Needs your attention', tDone: 'Finished', tError: 'Hit an error',
           up: 'Up', connecting: 'Connecting', down: 'Down', ssh: 'SSH TUNNELS', tDown: 'SSH tunnel is down', tUp: 'SSH tunnel is back', s: 's', m: 'm', h: 'h',
           gear: 'Settings', back: 'Done', settings: 'SETTINGS', lang: 'Language', size: 'Pet size', theme: 'Theme', sound: '8-bit sound', off: 'Off', low: 'Low', mid: 'Mid', high: 'High',
           ask: 'QUESTION', other: 'Or type a reply…', send: 'Send', skip: 'Reply in terminal', multi: 'Pick several, then Send',
+          tHungry: 'Hungry. Feed me a task.', tIdle: (n) => 'Mochi · ' + n + ' min idle', tTest: 'Tests green. Deal with it.',
+          hungry: 'Hungry after (min)', doze: 'Doze after (min)', lunch: 'Lunch reminder', leave: 'Leave reminder', cost: 'Show cost ~$', on: 'On',
+          today: 'Today', turn: 'This turn', whole: 'Whole session', io: 'In / out', cache: 'Cache read / write', est: 'Estimate', tok: 'tok',
+          priceNote: 'Reference API prices for the session model. Pro/Max plans are not billed per token.',
           hooksMissing: 'Missing hooks', hooksRun: 'Run again', hooksOn: 'on', perm: 'PERMISSION', allow: 'Allow', deny: 'Deny', always: 'Always allow', mode: 'Switch mode to', dirs: 'Add directory', last: 'Last message' },
   };
   let TXT = STR.en; // switched to the app language (AGENTCHI_LANG / LANG) after the first poll
 
   const $ = (id) => document.getElementById(id);
+  const bub = $('bub'), glw = $('glw'), gl = $('gl');
   const pet = $('pet'), badge = $('badge'), panel = $('panel'), rows = $('rows'), toast = $('toast');
   let top = null, anim = null, animTimer = null, snap = { top: 'sleep', sessions: [], tunnels: [] }, perms = [];
   let view = 'list', menuSeen = null, scale = 3, theme = 'mochi', sound = 'mid', hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '';
@@ -62,6 +72,8 @@
   const setAnim = (name) => {
     if (dragging && name !== 'drag') { resume = name; return; } // a state change mid-drag shows once the drag ends
     anim = name; pet.className = 'sp p-' + name;
+    const b = name === 'hungry' ? 'food' : name === 'doze' ? 'zzz' : '';
+    bub.hidden = !b; bub.className = 'bub' + (b ? ' bub-' + b : '');
   };
   const setBadge = (k) => { badge.className = 'bd b-' + k + ' c-' + k; };
   const len = (a) => T[a][0] * T[a][1];
@@ -74,11 +86,79 @@
     clearTimeout(animTimer);
     setBadge(next);
     const list = [];
-    if (prev === 'sleep' && next !== 'sleep') list.push(['wake', len('wake')]);
+    if (anim === 'hungry' && next !== 'sleep') list.push(['eat', len('eat')], ['idle_happy', 2000]); // fed: a new prompt arrived
+    else if ((prev === 'sleep' || anim === 'doze') && next !== 'sleep') list.push(['wake', len('wake')]);
     if (next === 'done') list.push(['done', len('done')], ['idle_happy', 8000], ['sleep', null]);
     else if (next === 'error') list.push(['error', len('error')], ['error_hold', null]);
     else list.push([next, null]);
     run(list);
+  };
+
+  // ---- v0.7 moods: hungry when idle for long in working hours, dozing on a long turn, sunglasses after a passing test ----
+  const moods = () => snap.moods || {};
+  const inWorkHours = (d = new Date()) => {
+    if (d.getDay() === 0 || d.getDay() === 6) return false;
+    const [lh, lm] = (moods().leaveAt || '17:30').split(':').map(Number);
+    const m = d.getHours() * 60 + d.getMinutes();
+    return m >= 9 * 60 && m < lh * 60 + lm;
+  };
+  const idleMin = () => Math.floor((Date.now() - Date.parse(snap.lastActive || 0)) / 60000);
+  const isHungry = () => !!moods().hungry && !!snap.lastActive && idleMin() >= moods().hungry && inWorkHours();
+  // A turn that has been working for a long time without a pause: the oldest working session decides.
+  const isDozy = () => {
+    if (!moods().doze) return false;
+    const w = snap.sessions.filter((s) => s.status === 'working').map((s) => Date.parse(s.since));
+    return w.length > 0 && Date.now() - Math.min(...w) >= moods().doze * 60000;
+  };
+  // Steady states only: sleep <-> hungry (fed with eat when work arrives) and working <-> doze.
+  const refreshMood = () => {
+    if (dragging || top === null) return;
+    if (anim === 'sleep' && isHungry()) setAnim('hungry');
+    else if (anim === 'hungry' && !isHungry()) { clearTimeout(animTimer); run([['eat', len('eat')], ['idle_happy', 2000], ['sleep', null]]); }
+    else if (anim === 'working' && isDozy()) setAnim('doze');
+    else if (anim === 'doze' && !isDozy()) setAnim('working');
+  };
+  setInterval(refreshMood, 5000);
+
+  // Sunglasses: strips drop (6 x 100 ms, then hold the last frame) and off (4 x 100 ms). The overlay follows the pet's eyes:
+  // tags.json of the theme gives an [dx, dy] per pet frame (in sprite pixels), read again on every frame.
+  const tags = {};
+  const loadTags = (t) => {
+    if (tags[t]) return;
+    tags[t] = {};
+    fetch('assets/themes/' + t + '/tags.json').then((r) => r.json()).then((a) => { tags[t] = Object.fromEntries(a.map((x) => [x.name, x])); }).catch(() => { delete tags[t]; });
+  };
+  let gState = 'none', gAt = 0, gRaf = 0, gStrip = '';
+  const petFrame = () => {
+    const [n, ms] = T[anim] || [1, 100];
+    const a = pet.getAnimations ? pet.getAnimations()[0] : null;
+    return Math.floor((a ? Number(a.currentTime) : performance.now()) / ms) % n;
+  };
+  const drawGlasses = () => {
+    gRaf = 0;
+    if (gState === 'none') { glw.hidden = true; return; }
+    const age = Math.floor((performance.now() - gAt) / 100);
+    let strip = 'pet_glasses_drop', i = Math.min(age, 5);
+    if (gState === 'off') {
+      strip = 'pet_glasses_off'; i = age;
+      if (i > 3) { gState = 'none'; glw.hidden = true; return; }
+    }
+    glw.hidden = false;
+    if (strip !== gStrip || gl.dataset.theme !== theme) {
+      gStrip = strip; gl.dataset.theme = theme;
+      gl.style.backgroundImage = 'url(assets/themes/' + theme + '/pet/' + strip + '.png)';
+    }
+    const off = ((tags[theme] || {})[anim] || {}).glassesOffsets;
+    const [dx, dy] = (off && off[petFrame() % off.length]) || [0, 0];
+    gl.style.left = 'calc(var(--s) * ' + dx + 'px)';
+    gl.style.top = 'calc(var(--s) * ' + dy + 'px)';
+    gl.style.backgroundPositionX = 'calc(var(--pet) * ' + -i + ')';
+    gRaf = requestAnimationFrame(drawGlasses);
+  };
+  const setGlasses = (want, first) => {
+    if (want && (gState === 'none' || gState === 'off')) { gState = first ? 'hold' : 'drop'; gAt = first ? 0 : performance.now(); return true; }
+    if (!want && (gState === 'drop' || gState === 'hold')) { gState = 'off'; gAt = performance.now(); return true; }
+    return false;
   };
 
   // ---- window sizing: the app resizes the window, anchored bottom-right ----
@@ -151,18 +231,44 @@
   const save = (body) => fetch('/api/settings', { method: 'POST', body: JSON.stringify(body) }).then(poll).catch(() => {});
   let settingsKey = '';
   const renderSettings = () => {
-    const key = [snap.lang, scale, theme, sound].join();
+    const mo = moods();
+    const key = [snap.lang, scale, theme, sound, mo.hungry, mo.doze, mo.lunch, mo.leave, mo.cost].join();
     if (key === settingsKey && $('g-lang').childElementCount) return; // keep the buttons while the pointer is on them
     settingsKey = key;
     $('l-lang').textContent = TXT.lang;
     $('l-size').textContent = TXT.size;
     $('l-theme').textContent = TXT.theme;
     $('l-sound').textContent = TXT.sound;
+    $('l-hungry').textContent = TXT.hungry;
+    $('l-doze').textContent = TXT.doze;
+    $('l-lunch').textContent = TXT.lunch + ' ' + (mo.lunchAt || '12:00');
+    $('l-leave').textContent = TXT.leave + ' ' + (mo.leaveAt || '17:30');
+    $('l-cost').textContent = TXT.cost;
+    const mins = (list, cur, key) => choice($('g-' + key), list.map((v) => [v, v < 0 ? TXT.off : String(v)]), cur === 0 ? -1 : cur, (v) => save({ [key === 'hungry' ? 'Hungry' : 'Doze']: v }));
+    mins([-1, 30, 45, 60], mo.hungry, 'hungry');
+    mins([-1, 5, 10, 15, 30], mo.doze, 'doze');
+    const onoff = (id, on, onPick) => choice($(id), [[false, TXT.off], [true, TXT.on]], !!on, onPick);
+    onoff('g-lunch', mo.lunch, (v) => save({ Lunch: v ? '' : 'off' }));
+    onoff('g-leave', mo.leave, (v) => save({ Leave: v ? '' : 'off' }));
+    onoff('g-cost', mo.cost, (v) => save({ HideCost: !v }));
     choice($('g-lang'), LANGS, snap.lang, (v) => save({ Lang: v }));
     choice($('g-size'), SIZES, scale, (v) => save({ Scale: v }));
     choice($('g-theme'), THEMES, theme, (v) => save({ Theme: v }));
     // Picking a level plays a sample at that level. The click is also the user gesture some webviews need before they allow sound.
     choice($('g-sound'), LEVELS.map((l) => [l, TXT[l]]), sound, (v) => { play('done', v); save({ Sound: v }); });
+  };
+  const num = (x) => String(x).replace('.', snap.lang === 'vi' ? ',' : '.');
+  const tok = (n) => n >= 1e6 ? num((n / 1e6).toFixed(1)) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n);
+  const usd = (c) => '~$' + num(c.toFixed(2));
+  const tokens = (u) => u.in + u.out + u.cacheRead + u.cacheWrite;
+  const clock = (iso) => { // mm:ss, or h:mm:ss after an hour
+    const sec = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 1000)), h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, ss = sec % 60;
+    const p = (n) => String(n).padStart(2, '0');
+    return h ? h + ':' + p(m) + ':' + p(ss) : p(m) + ':' + p(ss);
+  };
+  const dur = (iso) => {
+    const min = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+    return min >= 60 ? Math.floor(min / 60) + ' ' + TXT.h + ' ' + (min % 60) + ' ' + TXT.m : min + ' ' + TXT.m;
   };
   const expanded = new Set(); // sessions whose last message is open
   let rowsKey = '';
@@ -171,26 +277,43 @@
     rows.replaceChildren();
     if (!snap.sessions.length) rows.append(el('div', 'empty', TXT.none));
     for (const s of snap.sessions) {
-      const open = !!s.last && expanded.has(skey(s));
-      const r = el('div', s.last ? 'rw pk-able' : 'rw');
+      const more = !!(s.last || s.usage);
+      const open = more && expanded.has(skey(s));
+      const r = el('div', more ? 'rw pk-able' : 'rw');
       const k = s.status === 'idle' ? 'sleep' : s.status;
       const b = el('i', 'bd b-' + k + ' c-' + k);
       const nm = el('span', 'nm');
       nm.append(agTag(s.agent), s.name || s.id.slice(0, 8));
-      nm.append(el('small', 'gy', s.host + (s.last ? (open ? '  [-]' : '  [+]') : '')));
+      nm.append(el('small', 'gy', s.host + (s.usage ? ' · ' + tok(tokens(s.usage)) + ' ' + TXT.tok : '') + (more ? (open ? '  [-]' : '  [+]') : '')));
       const st = el('span', null, TXT[s.status] || s.status);
       st.style.color = COLOR[s.status] || '#fff';
-      const ag = el('small', 'gy', ago(s.since));
-      ag.dataset.since = s.since;
+      let ag;
+      if (s.status === 'working') { // the turn clock, counting up
+        ag = el('small', 'gy', clock(s.turn || s.since));
+        ag.dataset.clock = s.turn || s.since;
+        ag.style.color = COLOR.working;
+      } else {
+        ag = el('small', 'gy', ago(s.since));
+        ag.dataset.since = s.since;
+      }
       r.append(b, nm, st, ag);
-      if (s.last) r.addEventListener('click', () => {
+      if (more) r.addEventListener('click', () => {
         if (expanded.has(skey(s))) expanded.delete(skey(s)); else expanded.add(skey(s));
         rowsKey = ''; renderPanel(); requestAnimationFrame(fitWindow);
       });
       rows.append(r);
       if (open) {
         const pk = el('div', 'pk');
-        pk.append(el('small', 'gy', TXT.last), document.createTextNode(s.last));
+        const kv = (k, v, cls) => { const d = el('div', 'kv' + (cls ? ' ' + cls : '')); d.append(el('b', null, k), el('span', null, v)); pk.append(d); return d; };
+        const turn = s.status === 'working' ? kv(TXT.turn, clock(s.turn || s.since), 'on') : null;
+        if (turn) turn.lastChild.dataset.clock = s.turn || s.since;
+        kv(TXT.whole, dur(s.started));
+        if (s.usage) {
+          kv(TXT.io, tok(s.usage.in + s.usage.cacheRead + s.usage.cacheWrite) + ' / ' + tok(s.usage.out));
+          kv(TXT.cache, tok(s.usage.cacheRead) + ' / ' + tok(s.usage.cacheWrite));
+          if (moods().cost) { kv(TXT.est, usd(s.usage.cost)); pk.append(el('small', 'gy', TXT.priceNote)); }
+        }
+        if (s.last) { pk.append(el('small', 'gy', TXT.last), document.createTextNode(s.last)); }
         rows.append(pk);
       }
     }
@@ -215,9 +338,17 @@
       rows.append(r);
     }
   };
+  const renderFoot = () => { // today's total under the sessions
+    const t = snap.today || {}, show = view !== 'settings' && t.tokens > 0;
+    $('foot').hidden = !show;
+    if (!show) return;
+    $('ft-l').textContent = TXT.today;
+    $('ft-r').textContent = tok(t.tokens) + ' ' + TXT.tok + (moods().cost ? ' · ' + usd(t.cost) : '');
+  };
   const renderPanel = () => {
     const st = view === 'settings';
     $('rows').hidden = st;
+    if (st) $('foot').hidden = true;
     $('settings').hidden = !st;
     $('title').textContent = st ? TXT.settings : 'AGENTCHI';
     $('count').textContent = st ? '' : TXT.count(snap.sessions.length);
@@ -226,10 +357,12 @@
     settingsKey = '';
     // Rebuild the rows only when something shown changed, so a click is never lost to a re-render and the
     // peek keeps its scroll position. The "ago" texts are refreshed in place.
-    const key = JSON.stringify([snap.lang, snap.sessions.map((s) => [s.host, s.agent, s.id, s.name, s.status, s.since, s.last ? (expanded.has(skey(s)) ? s.last : 1) : 0]),
-      snap.tunnels.map((t) => [t.host, t.state, t.lastErr, t.since]), snap.hooks]);
+    const key = JSON.stringify([snap.lang, snap.sessions.map((s) => [s.host, s.agent, s.id, s.name, s.status, s.since, s.turn, s.started, s.usage ? [s.usage.out, s.usage.in, s.usage.cacheRead, Math.round(s.usage.cost * 100)] : 0, s.last ? (expanded.has(skey(s)) ? s.last : 1) : 0]),
+      snap.tunnels.map((t) => [t.host, t.state, t.lastErr, t.since]), snap.hooks, moods().cost]);
     if (key !== rowsKey) { rowsKey = key; buildRows(); }
     for (const e of rows.querySelectorAll('[data-since]')) e.textContent = ago(e.dataset.since);
+    for (const e of rows.querySelectorAll('[data-clock]')) e.textContent = clock(e.dataset.clock);
+    renderFoot();
   };
   const showPanel = () => {
     const open = hover || pinned;
@@ -359,8 +492,8 @@
     if (s.status === 'done' && s.summary) show('done', s.summary, '', title + ' · ' + who, s.agent);
     else show(s.status, title, who, '', s.agent);
   };
-  const show = (kind, title, sub, tip, agent) => {
-    play(kind === 'need' || kind === 'done' || kind === 'error' ? kind : 'done');
+  const show = (kind, title, sub, tip, agent, ms = 6000, silent = false) => {
+    if (!silent) play(kind === 'need' || kind === 'done' || kind === 'error' ? kind : 'done');
     toast.className = 'tt tt-' + kind + (sub ? '' : ' tt-one');
     toast.title = tip || '';
     $('tt-title').replaceChildren(...(agent ? [agTag(agent)] : []), title);
@@ -369,8 +502,10 @@
     toast.hidden = false;
     requestAnimationFrame(fitWindow);
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.hidden = true; requestAnimationFrame(fitWindow); }, 6000);
+    toastTimer = setTimeout(hideToast, ms);
   };
+  const hideToast = () => { clearTimeout(toastTimer); toast.hidden = true; requestAnimationFrame(fitWindow); };
+  toast.addEventListener('click', hideToast);
   const detectToast = (sessions) => {
     const now = new Map(sessions.map((s) => [s.host + '/' + s.id, s.status]));
     if (seen) {
@@ -398,6 +533,28 @@
     tunSeen = now;
   };
 
+  // Sunglasses on a passing test, and the lunch / leave reminders the app sends.
+  let remindSeq = null;
+  const detectMoods = (first) => {
+    const want = snap.sessions.some((s) => s.glasses);
+    if (setGlasses(want, first)) {
+      if (!gRaf) gRaf = requestAnimationFrame(drawGlasses);
+      if (want && !first && moods().testToast) {
+        const s = snap.sessions.filter((x) => x.glasses).sort((a, b) => Date.parse(b.turn || 0) - Date.parse(a.turn || 0))[0];
+        show('done', TXT.tTest, (s.name || s.id.slice(0, 8)) + ' · ' + s.host);
+      }
+    }
+    const r = snap.remind || { seq: 0 };
+    if (remindSeq !== null && r.seq !== remindSeq && r.title) {
+      show('remind', r.title, r.sub, '', null, 15000);
+      if (anim === 'sleep' || anim === 'hungry') { // Mochi perks up for a moment, unless something more important shows
+        clearTimeout(animTimer);
+        run([['wake', len('wake')], ['idle_happy', 3000], ['sleep', null]]);
+      }
+    }
+    remindSeq = r.seq;
+  };
+
   // ---- polling ----
   const poll = async () => {
     try {
@@ -416,6 +573,7 @@
         requestAnimationFrame(fitWindow);
       }
       theme = snap.theme || 'mochi';
+      loadTags(theme);
       sound = snap.sound || 'mid';
       if (document.documentElement.dataset.theme !== theme) document.documentElement.dataset.theme = theme;
       if (menuSeen !== null && snap.menu !== menuSeen) { view = 'settings'; pinned = true; hover = false; } // tray asked for the settings
@@ -423,6 +581,7 @@
       snap.tunnels = snap.tunnels || [];
       snap.hooks = snap.hooks || [];
       detectToast(snap.sessions);
+      detectMoods(top === null);
       renderPerm();
       detectTunnelToast(snap.tunnels);
       if (snap.top !== top) {
@@ -431,6 +590,7 @@
         if (prev === null) { setBadge(top); setAnim(top === 'done' ? 'idle_happy' : top); }
         else transition(prev, top);
       }
+      refreshMood();
       showPanel();
     } catch (_) { /* app is starting or restarting: try again next tick */ }
   };
@@ -460,6 +620,7 @@
     // Hovering already opens the panel, so a click while it is open must close it: drop hover too.
     if (hover || pinned) hover = pinned = false; else pinned = true;
     showPanel();
+    if (anim === 'hungry') { show('need', TXT.tHungry, TXT.tIdle(idleMin()), '', null, 3000, true); return; } // no poke, no sound
     if (anim === 'poke') return;
     play('poke');
     const back = anim;

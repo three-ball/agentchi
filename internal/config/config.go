@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 )
 
 // Anchor is the bottom-right corner of the window in screen pixels. The
@@ -204,6 +205,72 @@ type Settings struct {
 	Scale int    `json:"scale,omitempty"` // pet size: 2 to 6 times the 32 px sprite (3 is the default)
 	Theme string `json:"theme,omitempty"` // "mochi" (default), "honey" or "jelly"
 	Sound string `json:"sound,omitempty"` // "off", "low", "mid" (default) or "high": volume of the 8-bit sounds
+
+	// Moods (v0.7). Minutes of 0 mean the default; -1 means off.
+	Hungry    int    `json:"hungry,omitempty"`     // idle minutes in working hours before Mochi gets hungry (default 45)
+	Doze      int    `json:"doze,omitempty"`       // minutes of one working turn before Mochi dozes off (default 10)
+	Lunch     string `json:"lunch,omitempty"`      // "HH:MM" of the lunch reminder (default 12:00), "off" to skip it
+	Leave     string `json:"leave,omitempty"`      // "HH:MM" of the leave reminder (default 17:30), "off" to skip it
+	HideCost  bool   `json:"hide_cost,omitempty"`  // do not show tokens and the estimated cost
+	TestToast bool   `json:"test_toast,omitempty"` // show a toast when a test passes (the sunglasses always show)
+}
+
+// Defaults of the moods.
+const (
+	DefaultHungry = 45
+	DefaultDoze   = 10
+	DefaultLunch  = "12:00"
+	DefaultLeave  = "17:30"
+)
+
+// HungryChoices and DozeChoices are the minutes Settings offers (-1 is off).
+var (
+	HungryChoices = []int{-1, 30, 45, 60}
+	DozeChoices   = []int{-1, 5, 10, 15, 30}
+)
+
+// ClockOK reports whether v is "HH:MM" (24 hours).
+func ClockOK(v string) bool {
+	_, err := time.Parse("15:04", v)
+	return err == nil
+}
+
+// HungryMin returns the idle minutes before hunger, or 0 when it is off.
+func (s Settings) HungryMin() int {
+	if s.Hungry < 0 {
+		return 0
+	}
+	if s.Hungry == 0 {
+		return DefaultHungry
+	}
+	return s.Hungry
+}
+
+// DozeMin returns the minutes of a working turn before dozing, or 0 when it is off.
+func (s Settings) DozeMin() int {
+	if s.Doze < 0 {
+		return 0
+	}
+	if s.Doze == 0 {
+		return DefaultDoze
+	}
+	return s.Doze
+}
+
+// LunchAt returns the lunch reminder time ("" when it is off).
+func (s Settings) LunchAt() string { return clockOr(s.Lunch, DefaultLunch) }
+
+// LeaveAt returns the leave reminder time ("" when it is off).
+func (s Settings) LeaveAt() string { return clockOr(s.Leave, DefaultLeave) }
+
+func clockOr(v, def string) string {
+	switch {
+	case v == "off":
+		return ""
+	case ClockOK(v):
+		return v
+	}
+	return def
 }
 
 // Themes lists the pet themes in the order Settings shows them. Each has frontend/assets/themes/<name>.
@@ -246,6 +313,18 @@ func (s Settings) Normalize() Settings {
 	}
 	if !ValidSound(s.Sound) {
 		s.Sound = DefaultSound
+	}
+	if s.Hungry != 0 && !slices.Contains(HungryChoices, s.Hungry) && (s.Hungry < 5 || s.Hungry > 600) {
+		s.Hungry = 0
+	}
+	if s.Doze != 0 && !slices.Contains(DozeChoices, s.Doze) && (s.Doze < 1 || s.Doze > 600) {
+		s.Doze = 0
+	}
+	if s.Lunch != "off" && !ClockOK(s.Lunch) {
+		s.Lunch = ""
+	}
+	if s.Leave != "off" && !ClockOK(s.Leave) {
+		s.Leave = ""
 	}
 	return s
 }

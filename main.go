@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -24,6 +25,7 @@ import (
 
 	"github.com/three-ball/agentchi/internal/config"
 	"github.com/three-ball/agentchi/internal/install"
+	"github.com/three-ball/agentchi/internal/mood"
 	"github.com/three-ball/agentchi/internal/notify"
 	"github.com/three-ball/agentchi/internal/perm"
 	"github.com/three-ball/agentchi/internal/server"
@@ -117,8 +119,30 @@ func main() {
 	stopHW := make(chan struct{})
 	defer close(stopHW)
 	go hw.run(stopHW)
+	// Lunch and leave reminders (Monday to Friday): a goroutine checks the clock and the dock shows the latest as a toast.
+	if dir, err := os.UserConfigDir(); err == nil {
+		store.SetPrices(state.LoadPrices(filepath.Join(dir, "agentchi", "prices.json")))
+	}
+	var remind atomic.Pointer[server.Reminder]
+	remind.Store(&server.Reminder{})
+	go func() {
+		rm := mood.NewReminder(mood.DefaultPath())
+		for ; ; time.Sleep(20 * time.Second) {
+			st := getSettings()
+			slots := []mood.Slot{{Kind: "lunch", At: st.LunchAt(), Lines: mood.Lunch}, {Kind: "leave", At: st.LeaveAt(), Lines: mood.Leave}}
+			f, ok := rm.Due(time.Now(), slots, curLang(), store.Active())
+			if !ok {
+				continue
+			}
+			remind.Store(&server.Reminder{Seq: remind.Load().Seq + 1, Kind: f.Kind, Title: f.Title, Sub: f.Sub})
+			if os.Getenv("AGENTCHI_NOTIFY") != "0" {
+				_ = notify.NotifySend(f.Title, f.Sub)
+			}
+		}
+	}()
 	// The window does not exist yet; the API calls the real window operations once they are set.
 	api := server.Handler(store, curLang(), &server.WindowOps{
+		Remind:   func() server.Reminder { return *remind.Load() },
 		Settings: func() (string, config.Settings) { return curLang(), getSettings() },
 		SetSettings: func(ns config.Settings) {
 			mu.Lock()

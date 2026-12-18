@@ -1,7 +1,7 @@
 # Agentchi
 
 A tiny pixel pet that floats on your desktop and shows what your AI coding agents are doing.
-Working, waiting for you, done, or failed: glance at the pet instead of watching windows.
+Working, waiting for you, done, or failed: glance at the pet instead of watching windows. Mochi also has moods: it gets hungry when nothing runs for a while, dozes off on a long turn, wears sunglasses when your tests pass, and reminds you to eat lunch and go home.
 
 <p align="center"><img src="docs/images/demo.gif" alt="Mochi goes from sleeping to working, asks for you, then celebrates; the session list opens on hover" width="480"></p>
 
@@ -15,6 +15,8 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - The dock tells you to run `agentchi hooks install` again when a hook is missing, here or on an SSH server
 - Click a session to peek at the agent's last message
 - **Themes and sounds**: three pets (Mochi, Honey Giraffe, Jelly Cat), each with its own panel, badges, toasts and colours; optional 8-bit sounds; pet size from 2x to 6x
+- **Moods (v0.7)**: hungry after 45 idle minutes in working hours, dozing on a turn longer than 10 minutes, sunglasses when a test command passes, lunch (12:00) and leave (17:30) reminders on weekdays with random meme lines in Vietnamese or English
+- **Time and cost**: turn clock on the working row, tokens per session, an estimated cost (~$) and a total for today
 - Reads Claude Code and Codex CLI hooks; each session carries a CC / CX tag ([docs/codex-hooks.md](docs/codex-hooks.md))
 - Linux first (Linux Mint / Ubuntu on X11, and GNOME on Wayland through XWayland). Go + [Wails v3](https://v3.wails.io)
 
@@ -51,11 +53,21 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 <p align="center"><img src="docs/images/toasts.png" alt="Toasts: needs your attention, finished with a summary, hit an error" width="60%"></p>
 
+**Moods.** From left to right: hungry (nothing ran for 45 minutes in working hours, rice-bowl bubble, the sleep badge), happy right after being fed by the next prompt, dozing (a turn longer than 10 minutes, blue zzz bubble, the badge stays "working") and sunglasses (a test command passed; they stay until a test fails or the next prompt). All three themes have the same moods.
+
+<p align="center"><img src="docs/images/moods.png" alt="Mochi hungry, fed, dozing and wearing sunglasses" width="100%"></p>
+
+**Reminders and hunger toast.** At 12:00 and 17:30 on weekdays a toast with a meme line pops up for 15 seconds (click to dismiss), with a beep and a desktop notification; one line is drawn at random per day, never the previous one. Clicking a hungry Mochi shows a short note for 3 seconds.
+
+<p align="center"><img src="docs/images/reminders.png" alt="Lunch reminder, leave reminder and the hungry note" width="40%"></p>
+
+**Time and cost.** A working session counts its turn (mm:ss); the peek adds the whole session, tokens in / out, cache read / write and an estimated cost (~$ at reference API prices; Pro and Max plans are not billed per token), and the footer adds up today. Prices can be overridden in `~/.config/agentchi/prices.json`.
+
 **Themes**: Mochi, Honey Giraffe and Jelly Cat. Each theme is a full pet plus its own UI kit and colours, and the same dock looks like this in all three. Pick one in Settings or in the tray menu. **8-bit sounds** are made with Web Audio (no sound files) for needs you, done, error, tunnel down / back and a click on the pet; choose Off / Low / Mid (default) / High in Settings, and picking a level plays a sample.
 
 <p align="center"><img src="docs/images/themes.png" alt="The same session panel in the Mochi, Honey Giraffe and Jelly Cat themes" width="100%"></p>
 
-**Settings** (button on the panel, left click on the tray icon, or the tray menu): language VI / EN, pet size 2x to 6x, theme (Mochi, Honey Giraffe, Jelly Cat) and 8-bit sound volume (Off / Low / Mid / High).
+**Settings** (button on the panel, left click on the tray icon, or the tray menu): language VI / EN, pet size 2x to 6x, theme (Mochi, Honey Giraffe, Jelly Cat), 8-bit sound volume (Off / Low / Mid / High), how long Mochi waits before getting hungry (Off / 30 / 45 / 60 minutes) or dozing (Off / 5 / 10 / 15 / 30), the lunch and leave reminders (on / off) and whether the estimated cost is shown. Reminder times (`lunch`, `leave`) and the rest are also in `~/.config/agentchi/settings.json`.
 
 <p align="center"><img src="docs/images/settings.png" alt="Settings in English and Vietnamese" width="100%"></p>
 
@@ -98,12 +110,20 @@ To connect real Claude Code sessions see [docs/claude-hooks.md](docs/claude-hook
 ## Local Claude Code
 
 ```bash
-bin/agentchi hooks install      # adds 8 hooks to ~/.claude/settings.json (backup kept, safe to repeat)
+bin/agentchi hooks install      # adds 9 hooks to ~/.claude/settings.json (backup kept, safe to repeat; an older Agentchi hook is updated in place)
 bin/agentchi hooks status
 bin/agentchi hooks uninstall
 ```
 
-Restart Claude sessions that were already open: hooks load when a session starts.
+Restart Claude sessions that were already open: hooks load when a session starts. **After updating to v0.7.0 run `hooks install` again** (and with `--ssh HOST`): it adds `PostToolUseFailure` for the sunglasses and replaces the `Stop` hook with one that also reports token usage (it needs `python3` on the machine where Claude runs; without it the hook still works, you just get no tokens). Hungry, dozing and the reminders need no hooks.
+
+## Moods, reminders and cost
+
+- **Hungry**: no hook event for 45 minutes (Settings: 30 / 45 / 60 / off) on a weekday between 09:00 and the leave time. Any hook event feeds Mochi. After hours and at weekends it stays asleep.
+- **Sunglasses**: a `Bash` tool call whose command runs a test suite (go test, pytest, npm / pnpm / yarn / bun test, cargo test, make test, jest, vitest, mvn / gradle test, dotnet test, ...) and succeeds. A failing one (`PostToolUseFailure`) or the next prompt takes them off. The test-command list is `internal/hook`'s `IsTestCommand`.
+- **Dozing**: the oldest working session has been working for 10 minutes (Settings: 5 / 10 / 15 / 30 / off). A permission request or an error interrupts and the count starts again.
+- **Reminders**: lunch 12:00 and leave 17:30, Monday to Friday, once a day each; set `"lunch": "12:30"`, `"leave": "off"` and so on in `settings.json`. A reminder missed by the computer sleeping is shown if it wakes within 30 minutes, otherwise dropped. The last line used is kept in `~/.config/agentchi/reminders.json`.
+- **Cost**: the Stop hook sums `message.usage` of the transcript (one count per message id, subagent sidechains skipped). The dollar figure is a reference estimate from API list prices (cache reads at 0.1x, cache writes at 1.25x input); put your own in `~/.config/agentchi/prices.json`, for example `{"opus": [5, 25]}` (input and output dollars per million tokens, matched by model-name fragment). "Today" counts what sessions spend while Agentchi runs.
 
 ## Codex CLI
 
@@ -114,7 +134,7 @@ bin/agentchi hooks uninstall --agent codex
 bin/agentchi hooks install --agent codex --ssh HOST # same on a server
 ```
 
-Codex runs new hooks only after you trust them: open Codex and run `/hooks` once (again after an Agentchi update). Codex sessions show working / needs you / done with the reply summary, and Allow / Deny works too; they carry a **CX** tag next to Claude Code's **CC**. Codex has no `SessionEnd`, `Notification` or `StopFailure` hook, so a finished session stays Done until you quit Agentchi and there is no Error state. Details: [docs/codex-hooks.md](docs/codex-hooks.md).
+Codex runs new hooks only after you trust them: open Codex and run `/hooks` once (again after an Agentchi update). Codex sessions show working / needs you / done with the reply summary, and Allow / Deny works too; they carry a **CX** tag next to Claude Code's **CC**. Hungry, dozing, the reminders and the turn clock work for Codex too; sunglasses and token usage need Claude Code's hooks. Codex has no `SessionEnd`, `Notification` or `StopFailure` hook, so a finished session stays Done until you quit Agentchi and there is no Error state. Details: [docs/codex-hooks.md](docs/codex-hooks.md).
 
 ## Allow / Deny from the dock
 
@@ -170,7 +190,7 @@ bin/agentchi hosts list | add HOST | remove HOST   # tunnels without touching ho
 
 If port 47821 is busy on the server, set `{"ssh": "my-server", "remote_port": 47900}` in `hosts.json`, then run `hooks uninstall --ssh` and `hooks install --ssh` again. To check the tunnel, run on the server: `curl -s -X POST 127.0.0.1:47821/event -d '{}'` should answer with HTTP 204. Run only one Agentchi at a time, otherwise the second one cannot take the server port.
 
-Environment: `AGENTCHI_ADDR` (listen address), `AGENTCHI_LANG=vi|en` (UI language, defaults to `LANG`), `AGENTCHI_NOTIFY=0` (turn off desktop notifications), `AGENTCHI_TRAY=0` (no tray icon), `AGENTCHI_BACKEND=x11|wayland|auto` (see [GNOME on Wayland](#gnome-on-wayland)). Language, pet size, theme and sound are picked in the settings (button on the session panel, left click on the tray icon, or the tray menu) and saved in `~/.config/agentchi/settings.json`; a saved language wins over `AGENTCHI_LANG` / `LANG`.
+Environment: `AGENTCHI_ADDR` (listen address), `AGENTCHI_LANG=vi|en` (UI language, defaults to `LANG`), `AGENTCHI_NOTIFY=0` (turn off desktop notifications), `AGENTCHI_TRAY=0` (no tray icon), `AGENTCHI_BACKEND=x11|wayland|auto` (see [GNOME on Wayland](#gnome-on-wayland)). Language, pet size, theme, sound and the moods are picked in the settings (button on the session panel, left click on the tray icon, or the tray menu) and saved in `~/.config/agentchi/settings.json`; a saved language wins over `AGENTCHI_LANG` / `LANG`.
 
 ## How it works
 
@@ -189,7 +209,8 @@ PermissionRequest hook --POST /permission (blocks)--> dock card --Allow/Deny--> 
 | Path | What |
 |---|---|
 | `main.go` | Wails window and local servers |
-| `internal/state` | session store and priority |
+| `internal/state` | session store and priority, token usage and cost estimate |
+| `internal/mood` | lunch / leave reminders: schedule and meme lines |
 | `internal/hook` | Claude Code hook payload to event |
 | `internal/server` | `/event`, `/permission`, `/api/state`, `/api/window` |
 | `internal/perm` | pending Allow/Deny requests and questions, and the hook's answer |
@@ -203,4 +224,4 @@ PermissionRequest hook --POST /permission (blocks)--> dock card --Allow/Deny--> 
 
 ## Licence
 
-Code: MIT. Pet art and UI kit of all three themes (Mochi, Honey Giraffe, Jelly Cat; `frontend/assets/themes/*`): CC0. Font Mochi Grid: SIL OFL 1.1. See [LICENSE](LICENSE).
+Code: MIT. Pet art and UI kit of all three themes (v0.7 moods art included) (Mochi, Honey Giraffe, Jelly Cat; `frontend/assets/themes/*`): CC0. Font Mochi Grid: SIL OFL 1.1. See [LICENSE](LICENSE).

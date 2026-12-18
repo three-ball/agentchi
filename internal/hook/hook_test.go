@@ -65,3 +65,39 @@ func TestParseCodex(t *testing.T) {
 		}
 	}
 }
+
+func TestIsTestCommand(t *testing.T) {
+	yes := []string{"go test ./...", "go test -tags gtk3 ./... 2>&1 | tail", "cd x && pytest -q", "npm test", "npm run test:unit", "pnpm test", "yarn test",
+		"cargo test --all", "make test", "python -m pytest", "npx jest", "mvn -q test", "./gradlew test", "dotnet test", "FOO=1 vitest run"}
+	no := []string{"go build ./...", "ls tests/", "git commit -m 'go test fixed'", "cat test.txt", "npm install", "echo contest", "make build"}
+	for _, c := range yes {
+		if !IsTestCommand(c) {
+			t.Errorf("%q should be a test command", c)
+		}
+	}
+	for _, c := range no {
+		if IsTestCommand(c) {
+			t.Errorf("%q should not be a test command", c)
+		}
+	}
+}
+
+func TestParseTestResult(t *testing.T) {
+	ok := `{"session_id":"s","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"go test ./..."}}`
+	bad := `{"session_id":"s","hook_event_name":"PostToolUseFailure","tool_name":"Bash","tool_input":{"command":"go test ./..."}}`
+	other := `{"session_id":"s","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"command":"go test"}}`
+	for body, want := range map[string]string{ok: "pass", bad: "fail", other: ""} {
+		e, err := ParseClaude(strings.NewReader(body), "h")
+		if err != nil || e.Test != want || e.Status != state.Working {
+			t.Fatalf("%s: %+v %v", body, e, err)
+		}
+	}
+}
+
+func TestParseUsage(t *testing.T) {
+	e, err := ParseClaude(strings.NewReader(`{"session_id":"s","hook_event_name":"Stop","agentchi_usage":{"by_model":{"claude-opus-5-5":[10,20,30,40]}}}`), "h")
+	u := e.Usage["claude-opus-5-5"]
+	if err != nil || u.In != 10 || u.Out != 20 || u.CacheRead != 30 || u.CacheWrite != 40 {
+		t.Fatalf("%+v %v", e.Usage, err)
+	}
+}

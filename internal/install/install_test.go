@@ -3,6 +3,7 @@ package install
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -161,5 +162,74 @@ func TestInstallCodex(t *testing.T) {
 	}
 	if hooks := read(t, p)["hooks"].(map[string]any); len(hooks) != 1 || len(hooks["Stop"].([]any)) != 1 {
 		t.Fatalf("uninstall left %v", hooks)
+	}
+}
+
+// A settings.json written by an older Agentchi gets its Stop hook upgraded in place (token usage), without a second entry.
+func TestInstallUpgradesOldStopHook(t *testing.T) {
+	old := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"curl -s -m 2 -X POST \"http://127.0.0.1:47821/event?host=$(hostname)\" --data-binary @- >/dev/null 2>&1 || true # agentchi"}]}]}}`
+	p := write(t, old)
+	added, err := Install("claude", p, "127.0.0.1:47821")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, ev := range added {
+		found = found || ev == "Stop"
+	}
+	if !found {
+		t.Fatalf("Stop not upgraded: %v", added)
+	}
+	stop := read(t, p)["hooks"].(map[string]any)["Stop"].([]any)
+	if len(stop) != 1 || !strings.Contains(stop[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)["command"].(string), "python3") {
+		t.Fatalf("Stop hooks: %v", stop)
+	}
+	if again, _ := Install("claude", p, "127.0.0.1:47821"); len(again) != 0 {
+		t.Fatalf("not idempotent: %v", again)
+	}
+}
+
+// The Stop command really adds the usage of the transcript: one count per message id, the last repeat wins.
+func TestStopCommandSumsTranscript(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 not installed")
+	}
+	dir := t.TempDir()
+	tr := filepath.Join(dir, "t.jsonl")
+	lines := []string{
+		`{"type":"user","message":{"role":"user","content":"hi"}}`,
+		`{"type":"assistant","message":{"id":"m1","model":"claude-opus-5-5","usage":{"input_tokens":5,"output_tokens":1,"cache_read_input_tokens":100,"cache_creation_input_tokens":10}}}`,
+		`{"type":"assistant","message":{"id":"m1","model":"claude-opus-5-5","usage":{"input_tokens":5,"output_tokens":9,"cache_read_input_tokens":100,"cache_creation_input_tokens":10}}}`,
+		`not json`,
+		`{"type":"assistant","message":{"id":"m2","model":"claude-haiku-5-5","usage":{"input_tokens":2,"output_tokens":3}}}`,
+		`{"type":"assistant","isSidechain":true,"message":{"id":"m3","model":"x","usage":{"input_tokens":99}}}`,
+	}
+	os.WriteFile(tr, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+	// Replace curl by cat so the command prints what it would post.
+	cmd := strings.Replace(StopCommand("127.0.0.1:1", "claude"), `curl -s -m 2 -X POST "http://127.0.0.1:1/event?host=$(hostname)" --data-binary @- >/dev/null 2>&1`, "cat", 1)
+	c := exec.Command("sh", "-c", cmd)
+	c.Stdin = strings.NewReader(`{"session_id":"s","hook_event_name":"Stop","transcript_path":"` + tr + `"}`)
+	out, err := c.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		SessionID string `json:"session_id"`
+		Usage     struct {
+			ByModel map[string][4]int64 `json:"by_model"`
+		} `json:"agentchi_usage"`
+	}
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if got.Usage.ByModel["claude-opus-5-5"] != [4]int64{5, 9, 100, 10} || got.Usage.ByModel["claude-haiku-5-5"] != [4]int64{2, 3, 0, 0} || len(got.Usage.ByModel) != 2 {
+		t.Fatalf("usage %v", got.Usage.ByModel)
+	}
+	// No transcript: the original payload goes through untouched.
+	c = exec.Command("sh", "-c", cmd)
+	c.Stdin = strings.NewReader(`{"session_id":"s","hook_event_name":"Stop"}`)
+	out, _ = c.Output()
+	if strings.TrimSpace(string(out)) != `{"session_id":"s","hook_event_name":"Stop"}` {
+		t.Fatalf("fallback payload %q", out)
 	}
 }

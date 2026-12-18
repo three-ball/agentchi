@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 )
@@ -16,7 +17,7 @@ import (
 const Marker = "# agentchi"
 
 // Events are the Claude Code hook events Agentchi listens to.
-var Events = []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "PermissionRequest", "PreToolUse", "Stop", "SessionEnd"}
+var Events = []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "Notification", "PermissionRequest", "PreToolUse", "Stop", "SessionEnd"}
 
 // CodexEvents are the Codex CLI hook events (Codex has no Notification, SessionEnd or StopFailure).
 var CodexEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop"}
@@ -57,6 +58,37 @@ func PermissionCommand(addr, agent string) string {
 	return fmt.Sprintf(`curl -s -m 125 -X POST "http://%s/permission?host=$(hostname)%s" --data-binary @- 2>/dev/null || true %s`, addr, agentQuery(agent), Marker)
 }
 
+// usageScript runs inside the Stop hook command, as `python3 -c`: it reads the hook JSON on stdin, adds up the token
+// usage of the transcript (one count per message id, the last one wins because the transcript repeats a message while
+// it streams) and prints the JSON again with "agentchi_usage" added. Any failure prints nothing. It must not contain
+// a single quote, and it is mirrored in remote.py.
+const usageScript = `import sys,json
+d=json.load(sys.stdin)
+m={}
+for l in open(d["transcript_path"]):
+    try:
+        o=json.loads(l)
+        g=o["message"]
+        u=g["usage"]
+        if o.get("type")=="assistant" and not o.get("isSidechain"):
+            m[g.get("id") or o.get("uuid")]=(g.get("model") or "",u)
+    except Exception:
+        pass
+b={}
+for k,u in m.values():
+    r=b.setdefault(k,[0,0,0,0])
+    for i,n in enumerate(("input_tokens","output_tokens","cache_read_input_tokens","cache_creation_input_tokens")):
+        r[i]+=int(u.get(n) or 0)
+d["agentchi_usage"]={"by_model":b}
+print(json.dumps(d))`
+
+// StopCommand is the command of the Claude Code Stop hook: the same as Command, but the payload first passes through
+// usageScript so Agentchi also learns the session's token usage, on this machine or on a remote one over SSH.
+// Without python3, or when the script fails, the original payload is posted as it was.
+func StopCommand(addr, agent string) string {
+	return fmt.Sprintf(`D=$(cat); U=$(printf '%%s' "$D" | python3 -c '%s' 2>/dev/null); printf '%%s' "${U:-$D}" | curl -s -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- >/dev/null 2>&1 || true %s`, usageScript, addr, agentQuery(agent), Marker)
+}
+
 // hookEntry is the hooks entry Agentchi adds for event ev.
 func hookEntry(ev, addr, agent string) map[string]any {
 	h := map[string]any{"type": "command", "command": Command(addr, agent)}
@@ -68,6 +100,9 @@ func hookEntry(ev, addr, agent string) map[string]any {
 			h["timeout"] = PermissionTimeout
 		}
 		return e
+	}
+	if ev == "Stop" {
+		h["command"] = StopCommand(addr, agent)
 	}
 	if ev == "PermissionRequest" || ev == "PreToolUse" {
 		h["command"] = PermissionCommand(addr, agent)
@@ -150,7 +185,7 @@ func isOurs(entry any) bool {
 }
 
 // Install adds the hooks for every event in Events. It returns the events it
-// added; events that already had an Agentchi hook are left alone.
+// added or brought up to date; events whose Agentchi hook is already current are left alone.
 func Install(agent, path, addr string) (added []string, err error) {
 	m, err := load(path)
 	if err != nil {
@@ -168,16 +203,22 @@ func Install(agent, path, addr string) (added []string, err error) {
 		if hooks[ev] != nil && list == nil {
 			return nil, fmt.Errorf(`hooks.%s is not a list`, ev)
 		}
-		has := false
-		for _, e := range list {
+		want := hookEntry(ev, addr, agent)
+		has, stale := false, false
+		for i, e := range list {
 			if isOurs(e) {
 				has = true
+				if !reflect.DeepEqual(normalize(e), normalize(want)) { // an older version's command: replace it in place
+					list[i], stale = want, true
+				}
 			}
 		}
-		if has {
+		if has && !stale {
 			continue
 		}
-		list = append(list, hookEntry(ev, addr, agent))
+		if !has {
+			list = append(list, want)
+		}
 		hooks[ev] = list
 		added = append(added, ev)
 	}
@@ -255,5 +296,13 @@ func Missing(agent string, present []string) []string {
 			out = append(out, ev)
 		}
 	}
+	return out
+}
+
+// normalize makes an entry comparable with the one hookEntry builds (numbers read from JSON are float64).
+func normalize(e any) any {
+	b, _ := json.Marshal(e)
+	var out any
+	_ = json.Unmarshal(b, &out)
 	return out
 }

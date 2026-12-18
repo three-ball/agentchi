@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"regexp"
 
 	"github.com/three-ball/agentchi/internal/state"
 )
@@ -18,7 +19,25 @@ type payload struct {
 	Message          string `json:"message"`
 	NotificationType string `json:"notification_type"`
 	LastMessage      string `json:"last_assistant_message"`
+	ToolName         string `json:"tool_name"`
+	ToolInput        struct {
+		Command string `json:"command"`
+	} `json:"tool_input"`
+	// Usage is added by the Stop hook command (install.StopCommand) from the transcript on the machine the agent runs on.
+	Usage *struct {
+		ByModel map[string][4]int64 `json:"by_model"` // model -> input, output, cache read, cache write tokens
+	} `json:"agentchi_usage"`
 }
+
+var testCmd = regexp.MustCompile(`(?i)(^|[\s;&|(])(` +
+	`go\s+test|cargo\s+(test|nextest)|pytest|py\.test|python3?\s+-m\s+(pytest|unittest)|tox|nox|` +
+	`(npm|pnpm|yarn|bun)(\s+run)?\s+(test|t|test:\S+)|npx\s+(jest|vitest|mocha|playwright\s+test)|jest|vitest|mocha|` +
+	`make\s+(test|check)\S*|ctest|(mvn|\./mvnw|gradle|\./gradlew)(\s+-\S+)*\s+\S*test\S*|dotnet\s+test|rspec|bundle\s+exec\s+rspec|` +
+	`rake\s+test|phpunit|\./vendor/bin/phpunit|swift\s+test|flutter\s+test|deno\s+test|mix\s+test|zig\s+(build\s+)?test` +
+	`)(\s|$)`)
+
+// IsTestCommand reports whether a shell command runs a test suite (go test, pytest, npm test, cargo test, ...).
+func IsTestCommand(cmd string) bool { return testCmd.MatchString(cmd) }
 
 // maxLast caps the stored last message (runes); the panel shows a scrollable excerpt.
 const maxLast = 2000
@@ -55,11 +74,26 @@ func Parse(r io.Reader, host, agent string) (state.Event, error) {
 	if p.CWD != "" {
 		e.Name = filepath.Base(p.CWD)
 	}
+	if p.Usage != nil {
+		e.Usage = map[string]state.Usage{}
+		for model, v := range p.Usage.ByModel {
+			e.Usage[model] = state.Usage{In: v[0], Out: v[1], CacheRead: v[2], CacheWrite: v[3]}
+		}
+	}
 	switch p.HookEventName {
 	case "SessionStart":
 		e.Status = state.Idle
-	case "UserPromptSubmit", "PreToolUse", "PostToolUse":
+	case "UserPromptSubmit", "PreToolUse":
 		e.Status = state.Working
+	case "PostToolUse", "PostToolUseFailure":
+		e.Status = state.Working
+		// PostToolUse only fires for a tool that succeeded, PostToolUseFailure for one that failed.
+		if p.ToolName == "Bash" && IsTestCommand(p.ToolInput.Command) {
+			e.Test = "pass"
+			if p.HookEventName == "PostToolUseFailure" {
+				e.Test = "fail"
+			}
+		}
 	case "Notification", "PermissionRequest":
 		e.Status = state.Need
 	case "Stop":

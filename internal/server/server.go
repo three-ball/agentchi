@@ -5,6 +5,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/three-ball/agentchi/internal/config"
@@ -33,6 +34,27 @@ type WindowOps struct {
 	Settings    func() (lang string, s config.Settings) // language in use and the saved choices, reported by GET /api/state
 	SetSettings func(config.Settings)                   // POST /api/settings
 	MenuSeq     func() int                              // changes whenever the tray asks the pet to open its settings
+	Remind      func() Reminder                         // the latest meal / leave reminder, reported by GET /api/state
+}
+
+// Reminder is a lunch or leave reminder the dock shows as a toast. Seq grows with every new one.
+type Reminder struct {
+	Seq   int    `json:"seq"`
+	Kind  string `json:"kind,omitempty"` // "lunch" or "leave"
+	Title string `json:"title,omitempty"`
+	Sub   string `json:"sub,omitempty"`
+}
+
+// Moods is what the frontend needs from the settings to decide how the pet looks.
+type Moods struct {
+	Hungry    int    `json:"hungry"` // idle minutes before hunger, 0 = off
+	Doze      int    `json:"doze"`   // minutes of a working turn before dozing, 0 = off
+	Lunch     bool   `json:"lunch"`
+	Leave     bool   `json:"leave"`
+	Cost      bool   `json:"cost"`
+	TestToast bool   `json:"testToast"`
+	LunchAt   string `json:"lunchAt,omitempty"`
+	LeaveAt   string `json:"leaveAt,omitempty"` // "HH:MM": the end of the working day (Mochi is not hungry after it)
 }
 
 // Option customises Handler.
@@ -144,11 +166,17 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			menu = win.MenuSeq()
 		}
 		cur, scale, theme, sound := lang, config.DefaultScale, config.DefaultTheme, config.DefaultSound
+		var st config.Settings
 		if win.Settings != nil {
-			var st config.Settings
 			cur, st = win.Settings()
 			scale, theme, sound = st.Scale, st.Theme, st.Sound
 		}
+		var rem Reminder
+		if win.Remind != nil {
+			rem = win.Remind()
+		}
+		moods := Moods{Hungry: st.HungryMin(), Doze: st.DozeMin(), Lunch: st.LunchAt() != "", Leave: st.LeaveAt() != "",
+			Cost: !st.HideCost, TestToast: st.TestToast, LunchAt: st.LunchAt(), LeaveAt: st.LeaveAt()}
 		gaps := []HookGap{}
 		if o.hooks != nil {
 			gaps = append(gaps, o.hooks()...)
@@ -163,7 +191,9 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			Flip    Flips           `json:"flip"`
 			Menu    int             `json:"menu"`
 			Hooks   []HookGap       `json:"hooks"`
-		}{store.Snapshot(), cur, scale, theme, sound, ts, fl, menu, gaps})
+			Moods   Moods           `json:"moods"`
+			Remind  Reminder        `json:"remind"`
+		}{store.Snapshot(), cur, scale, theme, sound, ts, fl, menu, gaps, moods, rem})
 	})
 	mux.HandleFunc("/api/window", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || win.Resize == nil {
@@ -192,6 +222,10 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			Scale *int
 			Theme *string
 			Sound *string
+
+			Hungry, Doze        *int
+			Lunch, Leave        *string
+			HideCost, TestToast *bool
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -225,6 +259,39 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 				return
 			}
 			cur.Sound = *req.Sound
+		}
+		if req.Hungry != nil {
+			if !slices.Contains(config.HungryChoices, *req.Hungry) {
+				http.Error(w, "unknown hunger delay", http.StatusBadRequest)
+				return
+			}
+			cur.Hungry = *req.Hungry
+		}
+		if req.Doze != nil {
+			if !slices.Contains(config.DozeChoices, *req.Doze) {
+				http.Error(w, "unknown doze delay", http.StatusBadRequest)
+				return
+			}
+			cur.Doze = *req.Doze
+		}
+		for _, c := range []struct {
+			in  *string
+			out *string
+		}{{req.Lunch, &cur.Lunch}, {req.Leave, &cur.Leave}} {
+			if c.in == nil {
+				continue
+			}
+			if *c.in != "off" && *c.in != "" && !config.ClockOK(*c.in) {
+				http.Error(w, "time must be HH:MM or off", http.StatusBadRequest)
+				return
+			}
+			*c.out = *c.in
+		}
+		if req.HideCost != nil {
+			cur.HideCost = *req.HideCost
+		}
+		if req.TestToast != nil {
+			cur.TestToast = *req.TestToast
 		}
 		win.SetSettings(cur)
 		w.WriteHeader(http.StatusNoContent)

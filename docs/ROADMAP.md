@@ -21,3 +21,7 @@
 - [ ] Not needed yet: a GNOME Shell extension for native Wayland (only if XWayland goes away)
 - [x] Tunnel hardening: stop ssh on quit/signal, clear a stale remote sshd, skip duplicate hosts
 - [x] Pet themes (Honey Giraffe, Jelly Cat), 8-bit sounds, pet size up to 6x (v0.6.0)
+- [x] v0.7.0: Mochi moods (hungry, sunglasses on passing tests, dozing), lunch / leave reminders, turn timer, tokens and estimated cost
+- [ ] Sunglasses and token usage for Codex (needs a failure hook and Codex's transcript format)
+- [ ] Subagent tokens in the cost estimate (sidechains are skipped today)
+- [ ] Reminder times and the working-hours window editable in Settings (today: `settings.json`)
