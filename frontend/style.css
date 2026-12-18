@@ -240,7 +240,7 @@ html[data-theme=jelly] .fx .tt-remind { background-image: url(assets/themes/jell
 .pk small.gy { white-space: normal; }
 
 /* v0.8 whip: Mochi runs when whipped. Sprites per theme like the others; wind, cursor and icon are shared (Mochi's). */
-.p-whip_hit { background-image: url(assets/themes/mochi/pet/pet_whip_hit.png); --n: 4; --ms: 160ms; }
+.p-whip_hit { background-image: url(assets/themes/mochi/pet/pet_whip_hit.png); --n: 4; --ms: 80ms; }
 .p-run      { background-image: url(assets/themes/mochi/pet/pet_run.png);      --n: 6; --ms: 70ms; }
 .p-strike   { background-image: url(assets/themes/mochi/pet/pet_strike.png);   --n: 4; --ms: 500ms; }
 .p-shake    { background-image: url(assets/themes/mochi/pet/pet_shake.png);    --n: 4; --ms: 100ms; }
@@ -269,18 +269,21 @@ html[data-theme=jelly] .p-shake    { background-image: url(assets/themes/jelly/p
 #wrap.lap { animation: lap 1.4s ease-in-out; }
 @keyframes lap { 50% { transform: translateX(calc(var(--pet) * .6 * var(--dir))); } }
 /* Whip in hand: the cursor is the whip (hold, and snap for a moment after a hit). Hotspot at the tip, 2,2. */
-html.whip, html.whip * { cursor: url(assets/themes/mochi/ui/cursor_whip_hold.png) 2 2, crosshair !important; }
-html.whip.snap, html.whip.snap * { cursor: url(assets/themes/mochi/ui/cursor_whip_snap.png) 2 2, crosshair !important; }
+html.whip, html.whip * { cursor: url(assets/themes/mochi/ui/cursor_whip_hold.png) 57 6, crosshair !important; }
+html.whip.snap, html.whip.snap * { cursor: url(assets/themes/mochi/ui/cursor_whip_snap.png) 57 6, crosshair !important; }
 .wi { display: block; width: 14px; height: 14px; background: currentColor; image-rendering: pixelated;
   -webkit-mask: url(assets/themes/mochi/ui/icon_whip.png) no-repeat 0 0; mask: url(assets/themes/mochi/ui/icon_whip.png) no-repeat 0 0; }
 .ctl.ic { min-width: 28px; padding: 0 6px; display: flex; align-items: center; justify-content: center; }
-/* The two lashes of a hit: a white streak with an orange edge sweeps across Mochi, once per "chat". */
-#lash { position: absolute; z-index: 2; left: -8%; top: 38%; width: 116%; height: calc(var(--s) * 2px); pointer-events: none; opacity: 0;
-  background: #fff; box-shadow: 0 0 0 calc(var(--s) * 1px) #FFA94D; transform-origin: left center; --rot: -22deg; }
-#lash.l1 { top: 62%; --rot: 18deg; }
-#lash.go { animation: lash .32s steps(5) both; }
-@keyframes lash {
-  0%   { opacity: 1; transform: rotate(var(--rot)) scaleX(0); }
-  50%  { opacity: 1; transform: rotate(var(--rot)) scaleX(1); }
-  100% { opacity: 0; transform: rotate(var(--rot)) scaleX(1); }
-}
+/* The whip layer (design v2): 8 frames of 96x48 at (-32,-16) pet pixels, played once in 320 ms; the tip lands on Mochi's middle (16,20).
+   The impact sparks: 4 frames of 32x32 at (0,4), 240 ms. Both scale with the pet and may leave the pet's box. When the window grows to the
+   right (.fx) the whip is mirrored: its tip is at (47,36), so it sits at (-31,-16). */
+#lash, #impact { position: absolute; pointer-events: none; image-rendering: pixelated; background-repeat: no-repeat; z-index: 2; }
+#lash { left: calc(var(--s) * -32px); top: calc(var(--s) * -16px); width: calc(var(--s) * 96px); height: calc(var(--s) * 48px);
+  background-image: url(assets/themes/mochi/ui/whip_lash.png); background-size: auto 100%; }
+#stack.fx #lash { left: calc(var(--s) * -31px); transform: scaleX(-1); }
+#lash.go { animation: lashf .32s steps(8, end) both; }
+@keyframes lashf { to { background-position-x: calc(var(--s) * 96px * -8); } }
+#impact { left: 0; top: calc(var(--s) * 4px); width: var(--pet); height: var(--pet);
+  background-image: url(assets/themes/mochi/ui/fx_impact.png); background-size: auto 100%; }
+#impact.go { animation: impf .24s steps(4, end) both; }
+@keyframes impf { to { background-position-x: calc(var(--pet) * -4); } }

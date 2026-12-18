@@ -627,39 +627,9 @@
     ]
   },
   {
-    "name": "cursor_whip",
-    "from": 0,
-    "to": 1,
-    "frameCount": 2,
-    "repeat": 1,
-    "frameDurationsMs": [
-      100,
-      80
-    ],
-    "file": "ui/cursor_whip.png",
-    "frameSize": [
-      32,
-      32
-    ],
-    "source": "source/ui_whip.aseprite",
-    "hotspot": {
-      "x": 2,
-      "y": 2
-    },
-    "states": [
-      "hold",
-      "snap"
-    ],
-    "format": "apng",
-    "staticFrames": [
-      "ui/cursor_whip_hold.png",
-      "ui/cursor_whip_snap.png"
-    ]
-  },
-  {
     "name": "icon_whip",
-    "from": 2,
-    "to": 2,
+    "from": 0,
+    "to": 0,
     "frameCount": 1,
     "repeat": 1,
     "frameDurationsMs": [
@@ -674,8 +644,8 @@
   },
   {
     "name": "fx_wind",
-    "from": 3,
-    "to": 5,
+    "from": 1,
+    "to": 3,
     "frameCount": 3,
     "repeat": 0,
     "frameDurationsMs": [
@@ -694,5 +664,122 @@
       -25,
       0
     ]
+  },
+  {
+    "name": "whip_lash",
+    "from": 0,
+    "to": 7,
+    "repeat": 1,
+    "frameCount": 8,
+    "frameSize": [
+      96,
+      48
+    ],
+    "file": "ui/whip_lash.png",
+    "source": "source/whip_lash.aseprite",
+    "durationMs": 40,
+    "frameDurationsMs": [
+      40,
+      40,
+      40,
+      40,
+      40,
+      40,
+      40,
+      40
+    ],
+    "anchor": [
+      48,
+      36
+    ],
+    "petAnchor": [
+      16,
+      20
+    ],
+    "offset": [
+      -32,
+      -16
+    ],
+    "impactFrame": 4,
+    "impactMs": 160,
+    "mirroredAnchor": [
+      47,
+      36
+    ],
+    "mirroredOffset": [
+      -31,
+      -16
+    ],
+    "scaleWithPet": true
+  },
+  {
+    "name": "fx_impact",
+    "from": 0,
+    "to": 3,
+    "repeat": 1,
+    "frameCount": 4,
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "ui/fx_impact.png",
+    "source": "source/fx_impact.aseprite",
+    "durationMs": 60,
+    "frameDurationsMs": [
+      60,
+      60,
+      60,
+      60
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "petAnchor": [
+      16,
+      20
+    ],
+    "offset": [
+      0,
+      4
+    ],
+    "startMs": 160,
+    "scaleWithPet": true
+  },
+  {
+    "name": "cursor_whip_hold",
+    "from": 0,
+    "to": 0,
+    "repeat": 1,
+    "frameCount": 1,
+    "frameSize": [
+      64,
+      64
+    ],
+    "file": "ui/cursor_whip_hold.png",
+    "source": "source/cursor_whip_hold.aseprite",
+    "hotspot": {
+      "x": 57,
+      "y": 6
+    },
+    "format": "png"
+  },
+  {
+    "name": "cursor_whip_snap",
+    "from": 0,
+    "to": 0,
+    "repeat": 1,
+    "frameCount": 1,
+    "frameSize": [
+      64,
+      64
+    ],
+    "file": "ui/cursor_whip_snap.png",
+    "source": "source/cursor_whip_snap.aseprite",
+    "hotspot": {
+      "x": 57,
+      "y": 6
+    },
+    "format": "png"
   }
 ]

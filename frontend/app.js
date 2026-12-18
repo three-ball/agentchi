@@ -5,7 +5,7 @@
     sleep: [4, 400], working: [6, 150], need: [6, 120], done: [8, 100], idle_happy: [4, 500],
     error: [6, 80], error_hold: [2, 600], wake: [4, 100], drag: [2, 150], poke: [3, 100], hover: [2, 300],
     hungry: [4, 500], eat: [6, 100], doze: [4, 400], // v0.7 moods
-    whip_hit: [4, 160], run: [6, 70], strike: [4, 500], shake: [4, 100], // v0.8 whip
+    whip_hit: [4, 80], run: [6, 70], strike: [4, 500], shake: [4, 100], // v0.8 whip
   };
   const COLOR = { sleep: '#8A93A6', working: '#5B9DFF', need: '#FFA94D', done: '#43D18B', error: '#FF7A7A', idle: '#8A93A6', remind: '#43D18B' };
   const STR = {
@@ -179,10 +179,12 @@
   // ---- v0.8 whip: hits are counted by the app (bursts, combo, strike: internal/whip); this only plays what it answers ----
   const wind = $('wind'), hitTx = $('hit'), comboTx = $('combo'), sign = $('sign'), wrapEl = $('wrap');
   let whipOn = false, fxMode = null, fxTimer = null, runEnd = 0, strikeTimer = null, shakeTimer = null, labelTimer = null, comboTimer = null, lastSound = 0;
-  // A hit is two lashes, "chat chat": whip.wav plays twice (the second a little higher) and two streaks are drawn.
-  // The file is decoded for Web Audio, which works wherever the beeps do (an <audio> element is refused by some webviews).
+  // A hit follows the design team's timeline (themes/mochi/tags.json, whip_lash): 0 ms the whip starts (8 x 40 ms), 100 ms the
+  // first crack of whip.wav, 160 ms the whip reaches Mochi (frame 4): impact sparks, whip_hit and "CHAT!", 270 ms the second
+  // crack (1.08x), 320 ms the whip is gone, 400 ms the sparks, 480 ms the hit is over.
+  // The file is decoded for Web Audio, which works wherever the beeps do (an audio element is refused by some webviews).
   let whipBuf = null;
-  const HIT_MS = 4 * 160, LASH_GAP = 170; // the hit animation: 4 frames of 160 ms
+  const HIT_MS = 480, IMPACT_MS = 160, CRACKS = [[100, 1], [270, 1.08]];
   const loadWhip = () => {
     fetch('assets/themes/mochi/sfx/whip.wav').then((r) => r.arrayBuffer()).then((b) => {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
@@ -196,28 +198,28 @@
     if (!whipBuf) return play('poke', sound); // not decoded yet: a beep instead
     try {
       if (actx.state === 'suspended') actx.resume();
-      [0, 1].forEach((i) => {
+      for (const [ms, rate] of CRACKS) {
         const src = actx.createBufferSource(), v = actx.createGain();
-        src.buffer = whipBuf; src.playbackRate.value = i ? 1.2 : 1;
+        src.buffer = whipBuf; src.playbackRate.value = rate;
         v.gain.value = Math.min(1, g * 4); // the same three steps as the beeps: 0.16, 0.4, 0.88
         src.connect(v).connect(actx.destination);
-        src.start(actx.currentTime + 0.01 + i * LASH_GAP / 1000);
-      });
+        src.start(actx.currentTime + ms / 1000);
+      }
     } catch (_) { /* no audio device: stay silent */ }
   };
-  const lash = $('lash');
-  const drawLash = (n) => { // n = 0 or 1: the two streaks cross Mochi at opposite slants
-    lash.className = '';
-    void lash.offsetWidth; // restart the animation
-    lash.className = 'go l' + n;
-  };
-  const lashes = () => { drawLash(0); setTimeout(() => drawLash(1), LASH_GAP); };
+  // The whip layer (96x48 frames at (-32,-16), flipped when the window grows to the right) and the impact sparks (32x32 at (0,4)).
+  const lash = $('lash'), impact = $('impact');
+  let hitTimers = [];
+  const later = (ms, fn) => { hitTimers.push(setTimeout(fn, ms)); };
+  const clearHit = () => { hitTimers.forEach(clearTimeout); hitTimers = []; lash.hidden = impact.hidden = true; lash.className = impact.className = ''; };
+  const restart = (e) => { e.hidden = false; e.className = ''; void e.offsetWidth; e.className = 'go'; };
   const label = (txt, ms = 700) => { hitTx.textContent = txt; hitTx.hidden = false; clearTimeout(labelTimer); labelTimer = setTimeout(() => { hitTx.hidden = true; }, ms); };
   const showCombo = (n) => { clearTimeout(comboTimer); comboTx.hidden = n < 2; if (n >= 2) { comboTx.textContent = 'x' + n; comboTimer = setTimeout(() => { comboTx.hidden = true; }, 1500); } };
   function stopFx(keepAnim) { // back to the real state; keepAnim: the caller sets the next animation itself
     clearTimeout(fxTimer); clearTimeout(strikeTimer); clearTimeout(shakeTimer);
+    clearHit();
     fxActive = false; fxMode = null; runEnd = 0;
-    wind.hidden = true; sign.hidden = true; hitTx.hidden = true; comboTx.hidden = true; lash.className = '';
+    wind.hidden = true; sign.hidden = true; hitTx.hidden = true; comboTx.hidden = true;
     wrapEl.classList.remove('lap');
     if (!keepAnim) setAnim(real);
     scheduleShape();
@@ -238,7 +240,7 @@
     }, 1400);
   };
   const startStrike = () => {
-    clearTimeout(fxTimer); clearTimeout(shakeTimer); clearTimeout(strikeTimer);
+    clearHit(); clearTimeout(fxTimer); clearTimeout(shakeTimer); clearTimeout(strikeTimer);
     wind.hidden = true; comboTx.hidden = true; hitTx.hidden = true; wrapEl.classList.remove('lap');
     fxMode = 'strike'; fxAnim('strike');
     const lines = TXT.strike;
@@ -264,20 +266,20 @@
     if (fxMode === 'strike' || fxMode === 'wake') return;
     if (real === 'hungry') { show('need', TXT.tHungry, TXT.tIdle(idleMin()), '', null, 3000, true); return; } // hungry: no running, only the bubble
     const working = real === 'working' || real === 'doze';
-    label(TXT.chat, 400); setTimeout(() => label(TXT.chat + ' ' + TXT.chat, 900), LASH_GAP);
-    lashes();
-    showCombo(r.combo);
-    clearTimeout(fxTimer);
+    clearTimeout(fxTimer); clearHit();
     wrapEl.classList.remove('lap');
-    fxMode = 'hit'; fxAnim('whip_hit'); wind.hidden = true;
-    const now = Date.now();
-    if (working) runEnd = Math.max(runEnd, now + HIT_MS) + 3000; // 3 s of running, 3 s more for every hit
+    fxMode = 'hit'; fxActive = true; wind.hidden = true;
+    restart(lash);
+    later(IMPACT_MS, () => { restart(impact); fxAnim('whip_hit'); label(TXT.chat, 900); showCombo(r.combo); });
+    later(320, () => { lash.hidden = true; });
+    later(400, () => { impact.hidden = true; });
+    if (working) runEnd = Math.max(runEnd, Date.now() + HIT_MS) + 3000; // 3 s of running, 3 s more for every hit
     fxTimer = setTimeout(() => { if (working) startRun(); else startLap(); }, HIT_MS);
   };
   const hitPet = (session) => {
     $('whip').blur();
     document.documentElement.classList.add('snap');
-    setTimeout(() => document.documentElement.classList.remove('snap'), 250);
+    setTimeout(() => document.documentElement.classList.remove('snap'), 150);
     return fetch('/api/whip', { method: 'POST', body: JSON.stringify({ Session: session || '' }) })
       .then((r) => r.json()).then(onWhip).catch(() => {});
   };
