@@ -179,21 +179,31 @@
   // ---- v0.8 whip: hits are counted by the app (bursts, combo, strike: internal/whip); this only plays what it answers ----
   const wind = $('wind'), hitTx = $('hit'), comboTx = $('combo'), sign = $('sign'), wrapEl = $('wrap');
   let whipOn = false, fxMode = null, fxTimer = null, runEnd = 0, strikeTimer = null, shakeTimer = null, labelTimer = null, comboTimer = null, lastSound = 0;
-  // A hit is two lashes, "chat chat": the sound plays twice, the second a little higher, and two streaks are drawn.
-  const WHIP_SND = [new Audio('assets/themes/mochi/sfx/whip.wav'), new Audio('assets/themes/mochi/sfx/whip.wav')];
+  // A hit is two lashes, "chat chat": whip.wav plays twice (the second a little higher) and two streaks are drawn.
+  // The file is decoded for Web Audio, which works wherever the beeps do (an <audio> element is refused by some webviews).
+  let whipBuf = null;
   const HIT_MS = 4 * 160, LASH_GAP = 170; // the hit animation: 4 frames of 160 ms
+  const loadWhip = () => {
+    fetch('assets/themes/mochi/sfx/whip.wav').then((r) => r.arrayBuffer()).then((b) => {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      return actx.decodeAudioData(b);
+    }).then((buf) => { whipBuf = buf; }).catch(() => { setTimeout(loadWhip, 3000); });
+  };
+  loadWhip();
   const playWhip = () => {
     const g = GAIN[sound];
     if (!g) return;
-    WHIP_SND.forEach((a, i) => {
-      setTimeout(() => {
-        a.volume = Math.min(1, g * 4); // the same three steps as the beeps: 0.16, 0.4, 0.88
-        a.playbackRate = i ? 1.2 : 1;
-        a.currentTime = 0;
-        const p = a.play();
-        if (p && p.catch) p.catch(() => play('poke')); // the webview refuses to play the file: a beep instead
-      }, i * LASH_GAP);
-    });
+    if (!whipBuf) return play('poke', sound); // not decoded yet: a beep instead
+    try {
+      if (actx.state === 'suspended') actx.resume();
+      [0, 1].forEach((i) => {
+        const src = actx.createBufferSource(), v = actx.createGain();
+        src.buffer = whipBuf; src.playbackRate.value = i ? 1.2 : 1;
+        v.gain.value = Math.min(1, g * 4); // the same three steps as the beeps: 0.16, 0.4, 0.88
+        src.connect(v).connect(actx.destination);
+        src.start(actx.currentTime + 0.01 + i * LASH_GAP / 1000);
+      });
+    } catch (_) { /* no audio device: stay silent */ }
   };
   const lash = $('lash');
   const drawLash = (n) => { // n = 0 or 1: the two streaks cross Mochi at opposite slants
