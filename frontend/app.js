@@ -5,7 +5,7 @@
     sleep: [4, 400], working: [6, 150], need: [6, 120], done: [8, 100], idle_happy: [4, 500],
     error: [6, 80], error_hold: [2, 600], wake: [4, 100], drag: [2, 150], poke: [3, 100], hover: [2, 300],
     hungry: [4, 500], eat: [6, 100], doze: [4, 400], // v0.7 moods
-    whip_hit: [4, 80], run: [6, 70], strike: [4, 500], shake: [4, 100], // v0.8 whip
+    whip_hit: [4, 160], run: [6, 70], strike: [4, 500], shake: [4, 100], // v0.8 whip
   };
   const COLOR = { sleep: '#8A93A6', working: '#5B9DFF', need: '#FFA94D', done: '#43D18B', error: '#FF7A7A', idle: '#8A93A6', remind: '#43D18B' };
   const STR = {
@@ -180,13 +180,18 @@
   const wind = $('wind'), hitTx = $('hit'), comboTx = $('combo'), sign = $('sign'), wrapEl = $('wrap');
   let whipOn = false, fxMode = null, fxTimer = null, runEnd = 0, strikeTimer = null, shakeTimer = null, labelTimer = null, comboTimer = null, lastSound = 0;
   const WHIP_SND = new Audio('assets/themes/mochi/sfx/whip.wav');
-  const playWhip = () => {
+  const WHIP_SND2 = new Audio('assets/themes/mochi/sfx/whip.wav');
+  const crack = (a, g) => {
+    a.volume = Math.min(1, g * 4); // the same three steps as the beeps: 0.16, 0.4, 0.88
+    a.currentTime = 0;
+    const p = a.play();
+    if (p && p.catch) p.catch(() => play('poke')); // the webview refuses to play the file: a beep instead
+  };
+  const playWhip = () => { // two cracks, "chát chát": one at the start of the swing, one on the follow-through
     const g = GAIN[sound];
     if (!g) return;
-    WHIP_SND.volume = Math.min(1, g * 4); // the same three steps as the beeps: 0.16, 0.4, 0.88
-    WHIP_SND.currentTime = 0;
-    const p = WHIP_SND.play();
-    if (p && p.catch) p.catch(() => play('poke')); // the webview refuses to play the file: a beep instead
+    crack(WHIP_SND, g);
+    setTimeout(() => crack(WHIP_SND2, g), 280);
   };
   const label = (txt, ms = 700) => { hitTx.textContent = txt; hitTx.hidden = false; clearTimeout(labelTimer); labelTimer = setTimeout(() => { hitTx.hidden = true; }, ms); };
   const showCombo = (n) => { clearTimeout(comboTimer); comboTx.hidden = n < 2; if (n >= 2) { comboTx.textContent = 'x' + n; comboTimer = setTimeout(() => { comboTx.hidden = true; }, 1500); } };
@@ -240,7 +245,7 @@
     if (fxMode === 'strike' || fxMode === 'wake') return;
     if (real === 'hungry') { show('need', TXT.tHungry, TXT.tIdle(idleMin()), '', null, 3000, true); return; } // hungry: no running, only the bubble
     const working = real === 'working' || real === 'doze';
-    label(TXT.chat, 600);
+    label(TXT.chat, 900);
     showCombo(r.combo);
     clearTimeout(fxTimer);
     wrapEl.classList.remove('lap');

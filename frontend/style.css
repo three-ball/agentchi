@@ -240,7 +240,7 @@ html[data-theme=jelly] .fx .tt-remind { background-image: url(assets/themes/jell
 .pk small.gy { white-space: normal; }
 
 /* v0.8 whip: Mochi runs when whipped. Sprites per theme like the others; wind, cursor and icon are shared (Mochi's). */
-.p-whip_hit { background-image: url(assets/themes/mochi/pet/pet_whip_hit.png); --n: 4; --ms: 80ms; }
+.p-whip_hit { background-image: url(assets/themes/mochi/pet/pet_whip_hit.png); --n: 4; --ms: 160ms; }
 .p-run      { background-image: url(assets/themes/mochi/pet/pet_run.png);      --n: 6; --ms: 70ms; }
 .p-strike   { background-image: url(assets/themes/mochi/pet/pet_strike.png);   --n: 4; --ms: 500ms; }
 .p-shake    { background-image: url(assets/themes/mochi/pet/pet_shake.png);    --n: 4; --ms: 100ms; }
