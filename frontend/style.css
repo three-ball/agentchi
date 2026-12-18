@@ -274,3 +274,13 @@ html.whip.snap, html.whip.snap * { cursor: url(assets/themes/mochi/ui/cursor_whi
 .wi { display: block; width: 14px; height: 14px; background: currentColor; image-rendering: pixelated;
   -webkit-mask: url(assets/themes/mochi/ui/icon_whip.png) no-repeat 0 0; mask: url(assets/themes/mochi/ui/icon_whip.png) no-repeat 0 0; }
 .ctl.ic { min-width: 28px; padding: 0 6px; display: flex; align-items: center; justify-content: center; }
+/* The two lashes of a hit: a white streak with an orange edge sweeps across Mochi, once per "chat". */
+#lash { position: absolute; z-index: 2; left: -8%; top: 38%; width: 116%; height: calc(var(--s) * 2px); pointer-events: none; opacity: 0;
+  background: #fff; box-shadow: 0 0 0 calc(var(--s) * 1px) #FFA94D; transform-origin: left center; --rot: -22deg; }
+#lash.l1 { top: 62%; --rot: 18deg; }
+#lash.go { animation: lash .32s steps(5) both; }
+@keyframes lash {
+  0%   { opacity: 1; transform: rotate(var(--rot)) scaleX(0); }
+  50%  { opacity: 1; transform: rotate(var(--rot)) scaleX(1); }
+  100% { opacity: 0; transform: rotate(var(--rot)) scaleX(1); }
+}

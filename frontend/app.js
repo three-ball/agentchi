@@ -179,26 +179,35 @@
   // ---- v0.8 whip: hits are counted by the app (bursts, combo, strike: internal/whip); this only plays what it answers ----
   const wind = $('wind'), hitTx = $('hit'), comboTx = $('combo'), sign = $('sign'), wrapEl = $('wrap');
   let whipOn = false, fxMode = null, fxTimer = null, runEnd = 0, strikeTimer = null, shakeTimer = null, labelTimer = null, comboTimer = null, lastSound = 0;
-  const WHIP_SND = new Audio('assets/themes/mochi/sfx/whip.wav');
-  const WHIP_SND2 = new Audio('assets/themes/mochi/sfx/whip.wav');
-  const crack = (a, g) => {
-    a.volume = Math.min(1, g * 4); // the same three steps as the beeps: 0.16, 0.4, 0.88
-    a.currentTime = 0;
-    const p = a.play();
-    if (p && p.catch) p.catch(() => play('poke')); // the webview refuses to play the file: a beep instead
-  };
-  const playWhip = () => { // two cracks, "chát chát": one at the start of the swing, one on the follow-through
+  // A hit is two lashes, "chat chat": the sound plays twice, the second a little higher, and two streaks are drawn.
+  const WHIP_SND = [new Audio('assets/themes/mochi/sfx/whip.wav'), new Audio('assets/themes/mochi/sfx/whip.wav')];
+  const HIT_MS = 4 * 160, LASH_GAP = 170; // the hit animation: 4 frames of 160 ms
+  const playWhip = () => {
     const g = GAIN[sound];
     if (!g) return;
-    crack(WHIP_SND, g);
-    setTimeout(() => crack(WHIP_SND2, g), 280);
+    WHIP_SND.forEach((a, i) => {
+      setTimeout(() => {
+        a.volume = Math.min(1, g * 4); // the same three steps as the beeps: 0.16, 0.4, 0.88
+        a.playbackRate = i ? 1.2 : 1;
+        a.currentTime = 0;
+        const p = a.play();
+        if (p && p.catch) p.catch(() => play('poke')); // the webview refuses to play the file: a beep instead
+      }, i * LASH_GAP);
+    });
   };
+  const lash = $('lash');
+  const drawLash = (n) => { // n = 0 or 1: the two streaks cross Mochi at opposite slants
+    lash.className = '';
+    void lash.offsetWidth; // restart the animation
+    lash.className = 'go l' + n;
+  };
+  const lashes = () => { drawLash(0); setTimeout(() => drawLash(1), LASH_GAP); };
   const label = (txt, ms = 700) => { hitTx.textContent = txt; hitTx.hidden = false; clearTimeout(labelTimer); labelTimer = setTimeout(() => { hitTx.hidden = true; }, ms); };
   const showCombo = (n) => { clearTimeout(comboTimer); comboTx.hidden = n < 2; if (n >= 2) { comboTx.textContent = 'x' + n; comboTimer = setTimeout(() => { comboTx.hidden = true; }, 1500); } };
   function stopFx(keepAnim) { // back to the real state; keepAnim: the caller sets the next animation itself
     clearTimeout(fxTimer); clearTimeout(strikeTimer); clearTimeout(shakeTimer);
     fxActive = false; fxMode = null; runEnd = 0;
-    wind.hidden = true; sign.hidden = true; hitTx.hidden = true; comboTx.hidden = true;
+    wind.hidden = true; sign.hidden = true; hitTx.hidden = true; comboTx.hidden = true; lash.className = '';
     wrapEl.classList.remove('lap');
     if (!keepAnim) setAnim(real);
     scheduleShape();
@@ -245,19 +254,20 @@
     if (fxMode === 'strike' || fxMode === 'wake') return;
     if (real === 'hungry') { show('need', TXT.tHungry, TXT.tIdle(idleMin()), '', null, 3000, true); return; } // hungry: no running, only the bubble
     const working = real === 'working' || real === 'doze';
-    label(TXT.chat, 900);
+    label(TXT.chat, 400); setTimeout(() => label(TXT.chat + ' ' + TXT.chat, 900), LASH_GAP);
+    lashes();
     showCombo(r.combo);
     clearTimeout(fxTimer);
     wrapEl.classList.remove('lap');
     fxMode = 'hit'; fxAnim('whip_hit'); wind.hidden = true;
     const now = Date.now();
-    if (working) runEnd = Math.max(runEnd, now + len('whip_hit')) + 3000; // 3 s of running, 3 s more for every hit
-    fxTimer = setTimeout(() => { if (working) startRun(); else startLap(); }, len('whip_hit'));
+    if (working) runEnd = Math.max(runEnd, now + HIT_MS) + 3000; // 3 s of running, 3 s more for every hit
+    fxTimer = setTimeout(() => { if (working) startRun(); else startLap(); }, HIT_MS);
   };
   const hitPet = (session) => {
     $('whip').blur();
     document.documentElement.classList.add('snap');
-    setTimeout(() => document.documentElement.classList.remove('snap'), 80);
+    setTimeout(() => document.documentElement.classList.remove('snap'), 250);
     return fetch('/api/whip', { method: 'POST', body: JSON.stringify({ Session: session || '' }) })
       .then((r) => r.json()).then(onWhip).catch(() => {});
   };
