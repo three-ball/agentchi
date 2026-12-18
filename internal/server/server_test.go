@@ -11,6 +11,7 @@ import (
 	"github.com/three-ball/agentchi/internal/config"
 	"github.com/three-ball/agentchi/internal/perm"
 	"github.com/three-ball/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/whip"
 )
 
 func TestEventThenState(t *testing.T) {
@@ -393,5 +394,75 @@ func TestMoodSettings(t *testing.T) {
 	}
 	if got.Moods.Hungry != 60 || got.Moods.Doze != 0 || got.Moods.Lunch || !got.Moods.Leave || got.Moods.Cost || got.Remind.Seq != 2 {
 		t.Fatalf("state %+v", got)
+	}
+}
+
+func postJSON(h http.Handler, url, body string) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, url, strings.NewReader(body)))
+	return rec
+}
+
+// The real whip: a hit while the session works makes the next PostToolUse reply with additionalContext, once.
+func TestRealWhipSendsHurryOnPostToolUse(t *testing.T) {
+	store := state.NewStore()
+	set := config.Settings{RealWhip: true}
+	win := &WindowOps{Settings: func() (string, config.Settings) { return "en", set }}
+	h := Handler(store, "en", win, nil, WithWhip(whip.New()))
+	postJSON(h, "/event?host=vps", `{"session_id":"s1","cwd":"/w/api","hook_event_name":"UserPromptSubmit"}`)
+
+	if rec := postJSON(h, "/api/whip", `{}`); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"hurry":1`) {
+		t.Fatalf("whip: %d %s", rec.Code, rec.Body)
+	}
+	rec := postJSON(h, "/event?host=vps", `{"session_id":"s1","hook_event_name":"PostToolUse","tool_name":"Read"}`)
+	var out struct {
+		H struct{ HookEventName, AdditionalContext string } `json:"hookSpecificOutput"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || out.H.HookEventName != "PostToolUse" ||
+		!strings.Contains(out.H.AdditionalContext, "Hurry 1/3") || !strings.Contains(out.H.AdditionalContext, "Never skip") {
+		t.Fatalf("PostToolUse reply: %d %s", rec.Code, rec.Body)
+	}
+	if rec := postJSON(h, "/event?host=vps", `{"session_id":"s1","hook_event_name":"PostToolUse","tool_name":"Read"}`); rec.Code != http.StatusNoContent {
+		t.Fatalf("second PostToolUse must be silent: %d", rec.Code)
+	}
+	st := httptest.NewRecorder()
+	h.ServeHTTP(st, httptest.NewRequest(http.MethodGet, "/api/state", nil))
+	if !strings.Contains(st.Body.String(), `"whip":{"seq":1,"level":1`) {
+		t.Fatalf("state: %s", st.Body)
+	}
+	postJSON(h, "/event?host=vps", `{"session_id":"s1","hook_event_name":"Stop"}`) // turn ends: Hurry resets
+	postJSON(h, "/event?host=vps", `{"session_id":"s1","hook_event_name":"UserPromptSubmit"}`)
+	if rec := postJSON(h, "/event?host=vps", `{"session_id":"s1","hook_event_name":"PostToolUse","tool_name":"Read"}`); rec.Code != http.StatusNoContent {
+		t.Fatalf("after reset: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// With the real whip off (the default) the whip is only an effect: nothing is ever sent to the agent.
+func TestFakeWhipSendsNothing(t *testing.T) {
+	store := state.NewStore()
+	win := &WindowOps{Settings: func() (string, config.Settings) { return "en", config.Settings{} }}
+	h := Handler(store, "en", win, nil, WithWhip(whip.New()))
+	postJSON(h, "/event?host=vps", `{"session_id":"s1","hook_event_name":"UserPromptSubmit"}`)
+	if rec := postJSON(h, "/api/whip", `{}`); !strings.Contains(rec.Body.String(), `"hurry":0`) {
+		t.Fatalf("whip: %s", rec.Body)
+	}
+	if rec := postJSON(h, "/event?host=vps", `{"session_id":"s1","hook_event_name":"PostToolUse"}`); rec.Code != http.StatusNoContent {
+		t.Fatalf("fake whip leaked: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// An idle session or a Codex one is never hurried, and the setting can be switched through /api/settings.
+func TestWhipTargetsAndSetting(t *testing.T) {
+	store := state.NewStore()
+	cur := config.Settings{RealWhip: true}
+	win := &WindowOps{Settings: func() (string, config.Settings) { return "en", cur }, SetSettings: func(s config.Settings) { cur = s }}
+	h := Handler(store, "en", win, nil, WithWhip(whip.New()))
+	postJSON(h, "/event?host=vps", `{"session_id":"s1","hook_event_name":"SessionStart"}`)
+	postJSON(h, "/event?host=vps&agent=codex", `{"session_id":"c1","hook_event_name":"UserPromptSubmit"}`)
+	if rec := postJSON(h, "/api/whip", `{}`); !strings.Contains(rec.Body.String(), `"hurry":0`) {
+		t.Fatalf("idle/codex hurried: %s", rec.Body)
+	}
+	if rec := postJSON(h, "/api/settings", `{"RealWhip":false}`); rec.Code != http.StatusNoContent || cur.RealWhip {
+		t.Fatalf("settings: %d %+v", rec.Code, cur)
 	}
 }

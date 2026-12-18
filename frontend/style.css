@@ -238,3 +238,39 @@ html[data-theme=jelly] .fx .tt-remind { background-image: url(assets/themes/jell
 
 @media (prefers-reduced-motion: reduce) { .sp, .bd { animation: none !important; } }
 .pk small.gy { white-space: normal; }
+
+/* v0.8 whip: Mochi runs when whipped. Sprites per theme like the others; wind, cursor and icon are shared (Mochi's). */
+.p-whip_hit { background-image: url(assets/themes/mochi/pet/pet_whip_hit.png); --n: 4; --ms: 80ms; }
+.p-run      { background-image: url(assets/themes/mochi/pet/pet_run.png);      --n: 6; --ms: 70ms; }
+.p-strike   { background-image: url(assets/themes/mochi/pet/pet_strike.png);   --n: 4; --ms: 500ms; }
+.p-shake    { background-image: url(assets/themes/mochi/pet/pet_shake.png);    --n: 4; --ms: 100ms; }
+html[data-theme=honey] .p-whip_hit { background-image: url(assets/themes/honey/pet/pet_whip_hit.png); }
+html[data-theme=honey] .p-run      { background-image: url(assets/themes/honey/pet/pet_run.png); }
+html[data-theme=honey] .p-strike   { background-image: url(assets/themes/honey/pet/pet_strike.png); }
+html[data-theme=honey] .p-shake    { background-image: url(assets/themes/honey/pet/pet_shake.png); }
+html[data-theme=jelly] .p-whip_hit { background-image: url(assets/themes/jelly/pet/pet_whip_hit.png); }
+html[data-theme=jelly] .p-run      { background-image: url(assets/themes/jelly/pet/pet_run.png); }
+html[data-theme=jelly] .p-strike   { background-image: url(assets/themes/jelly/pet/pet_strike.png); }
+html[data-theme=jelly] .p-shake    { background-image: url(assets/themes/jelly/pet/pet_shake.png); }
+/* Wind behind the pet: 3 frames of 32x32, drawn 25 source pixels to the left, not clipped. */
+#wind { position: absolute; top: 0; left: calc(var(--s) * -25px); width: var(--pet); height: var(--pet); pointer-events: none;
+  background: url(assets/themes/mochi/ui/fx_wind.png) 0 0 / auto var(--pet) no-repeat; image-rendering: pixelated;
+  animation: spr calc(3 * 150ms) steps(3, end) infinite; --n: 3; }
+/* Texts the code draws: CHAT! above the pet, combo beside it (#FFA94D, Mochi Grid), the strike sign over its head. */
+.wt { position: absolute; z-index: 3; pointer-events: none; color: #FFA94D; font: 14px/20px Grid, monospace; white-space: nowrap; text-shadow: 0 2px 0 #0D0D12; }
+#hit { left: 50%; top: calc(var(--s) * -4px - 14px); transform: translateX(-50%); }
+#combo { left: 100%; top: calc(var(--pet) * .35); }
+#sign { z-index: 3; position: absolute; right: -12px; bottom: calc(100% - 8px * var(--s)); padding: 3px 8px; pointer-events: none; white-space: nowrap;
+  color: var(--acc); background: var(--bg); border: 2px solid var(--edge); font: 14px/20px Grid, monospace; }
+#sign::after { content: ''; position: absolute; top: 100%; right: calc(12px + var(--pet) / 2 - 8px); width: 0; height: 0;
+  border: 6px solid transparent; border-top-color: var(--edge); border-bottom: 0; }
+/* The idle lap: one run to the side and back. */
+#stack { --dir: -1; } #stack.fx { --dir: 1; }
+#wrap.lap { animation: lap 1.4s ease-in-out; }
+@keyframes lap { 50% { transform: translateX(calc(var(--pet) * .6 * var(--dir))); } }
+/* Whip in hand: the cursor is the whip (hold, and snap for a moment after a hit). Hotspot at the tip, 2,2. */
+html.whip, html.whip * { cursor: url(assets/themes/mochi/ui/cursor_whip_hold.png) 2 2, crosshair !important; }
+html.whip.snap, html.whip.snap * { cursor: url(assets/themes/mochi/ui/cursor_whip_snap.png) 2 2, crosshair !important; }
+.wi { display: block; width: 14px; height: 14px; background: currentColor; image-rendering: pixelated;
+  -webkit-mask: url(assets/themes/mochi/ui/icon_whip.png) no-repeat 0 0; mask: url(assets/themes/mochi/ui/icon_whip.png) no-repeat 0 0; }
+.ctl.ic { min-width: 28px; padding: 0 6px; display: flex; align-items: center; justify-content: center; }

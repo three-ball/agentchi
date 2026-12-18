@@ -5,6 +5,7 @@
     sleep: [4, 400], working: [6, 150], need: [6, 120], done: [8, 100], idle_happy: [4, 500],
     error: [6, 80], error_hold: [2, 600], wake: [4, 100], drag: [2, 150], poke: [3, 100], hover: [2, 300],
     hungry: [4, 500], eat: [6, 100], doze: [4, 400], // v0.7 moods
+    whip_hit: [4, 80], run: [6, 70], strike: [4, 500], shake: [4, 100], // v0.8 whip
   };
   const COLOR = { sleep: '#8A93A6', working: '#5B9DFF', need: '#FFA94D', done: '#43D18B', error: '#FF7A7A', idle: '#8A93A6', remind: '#43D18B' };
   const STR = {
@@ -13,7 +14,8 @@
           up: 'Thông', connecting: 'Đang nối', down: 'Ngắt', ssh: 'ĐƯỜNG SSH', tDown: 'Mất kết nối SSH', tUp: 'Đã nối lại SSH', s: 'giây', m: 'phút', h: 'giờ',
           gear: 'Cài đặt', back: 'Xong', settings: 'CÀI ĐẶT', lang: 'Ngôn ngữ', size: 'Cỡ thú cưng', theme: 'Giao diện', sound: 'Âm thanh 8-bit', off: 'Tắt', low: 'Nhỏ', mid: 'Vừa', high: 'Lớn',
           ask: 'CÂU HỎI', other: 'Hoặc gõ câu trả lời…', send: 'Gửi', skip: 'Trả lời ở terminal', multi: 'Chọn nhiều, rồi bấm Gửi',
-          tHungry: 'Đói quá. Cho xin 1 task', tIdle: (n) => 'Mochi · rảnh ' + n + ' phút', tTest: 'Test xanh. Deal with it.',
+          tHungry: 'Đói quá. Cho xin 1 task', whip: 'Cầm roi (Shift+bấm: quất nhanh)', real: 'Roi thật (giục Claude)', chat: 'CHÁT!', tHurry: (n) => 'Claude đã nhận Hurry ' + n,
+          strike: ['Đình công!', 'Đình công!', 'Đình công!', 'Đừng bán mạng cho tư bản'], tIdle: (n) => 'Mochi · rảnh ' + n + ' phút', tTest: 'Test xanh. Deal with it.',
           hungry: 'Mochi đói (phút)', doze: 'Ngủ gật (phút)', lunch: 'Nhắc ăn trưa', leave: 'Nhắc giờ về', cost: 'Hiện chi phí ~$', on: 'Bật',
           today: 'Hôm nay', turn: 'Lượt này', whole: 'Cả phiên', io: 'Vào / ra', cache: 'Cache đọc / ghi', est: 'Ước tính', tok: 'tok',
           priceNote: 'Giá API tham khảo theo model của phiên. Gói Pro/Max không trả theo token.',
@@ -23,7 +25,8 @@
           up: 'Up', connecting: 'Connecting', down: 'Down', ssh: 'SSH TUNNELS', tDown: 'SSH tunnel is down', tUp: 'SSH tunnel is back', s: 's', m: 'm', h: 'h',
           gear: 'Settings', back: 'Done', settings: 'SETTINGS', lang: 'Language', size: 'Pet size', theme: 'Theme', sound: '8-bit sound', off: 'Off', low: 'Low', mid: 'Mid', high: 'High',
           ask: 'QUESTION', other: 'Or type a reply…', send: 'Send', skip: 'Reply in terminal', multi: 'Pick several, then Send',
-          tHungry: 'Hungry. Feed me a task.', tIdle: (n) => 'Mochi · ' + n + ' min idle', tTest: 'Tests green. Deal with it.',
+          tHungry: 'Hungry. Feed me a task.', whip: 'Whip (Shift+click: quick hit)', real: 'Real whip (hurry Claude)', chat: 'WHAP!', tHurry: (n) => 'Claude got Hurry ' + n,
+          strike: ['On strike!', 'On strike!', 'On strike!', 'Fair pay for bots!'], tIdle: (n) => 'Mochi · ' + n + ' min idle', tTest: 'Tests green. Deal with it.',
           hungry: 'Hungry after (min)', doze: 'Doze after (min)', lunch: 'Lunch reminder', leave: 'Leave reminder', cost: 'Show cost ~$', on: 'On',
           today: 'Today', turn: 'This turn', whole: 'Whole session', io: 'In / out', cache: 'Cache read / write', est: 'Estimate', tok: 'tok',
           priceNote: 'Reference API prices for the session model. Pro/Max plans are not billed per token.',
@@ -69,7 +72,15 @@
 
   // ---- pet animations ----
   let dragging = false, dragMoved = false, pressed = false, resume = null;
-  const setAnim = (name) => {
+  // The whip effects (v0.8) sit on top of the real state: `real` is what the pet would show without them. A state change
+  // while they play waits for their end, except need and error, which always win.
+  const WHIP = new Set(['whip_hit', 'run', 'strike', 'shake']), PRIO = new Set(['need', 'need_ask', 'error', 'error_hold']);
+  let real = 'sleep', fxActive = false;
+  const setAnim = (name, fromFx) => {
+    if (!fromFx) {
+      real = name;
+      if (fxActive) { if (PRIO.has(name)) stopFx(true); else return; }
+    }
     if (dragging && name !== 'drag') { resume = name; return; } // a state change mid-drag shows once the drag ends
     anim = name; pet.className = 'sp p-' + name;
     const b = name === 'hungry' ? 'food' : name === 'doze' ? 'zzz' : '';
@@ -85,9 +96,10 @@
   const transition = (prev, next) => {
     clearTimeout(animTimer);
     setBadge(next);
+    if (fxActive && next !== 'working' && (fxMode === 'run' || fxMode === 'hit')) stopFx(true); // the turn is over: no more running
     const list = [];
-    if (anim === 'hungry' && next !== 'sleep') list.push(['eat', len('eat')], ['idle_happy', 2000]); // fed: a new prompt arrived
-    else if ((prev === 'sleep' || anim === 'doze') && next !== 'sleep') list.push(['wake', len('wake')]);
+    if (real === 'hungry' && next !== 'sleep') list.push(['eat', len('eat')], ['idle_happy', 2000]); // fed: a new prompt arrived
+    else if ((prev === 'sleep' || real === 'doze') && next !== 'sleep') list.push(['wake', len('wake')]);
     if (next === 'done') list.push(['done', len('done')], ['idle_happy', 8000], ['sleep', null]);
     else if (next === 'error') list.push(['error', len('error')], ['error_hold', null]);
     else list.push([next, null]);
@@ -113,6 +125,7 @@
   // Steady states only: sleep <-> hungry (fed with eat when work arrives) and working <-> doze.
   const refreshMood = () => {
     if (dragging || top === null) return;
+    if (fxActive) return;
     if (anim === 'sleep' && isHungry()) setAnim('hungry');
     else if (anim === 'hungry' && !isHungry()) { clearTimeout(animTimer); run([['eat', len('eat')], ['idle_happy', 2000], ['sleep', null]]); }
     else if (anim === 'working' && isDozy()) setAnim('doze');
@@ -137,6 +150,7 @@
   const drawGlasses = () => {
     gRaf = 0;
     if (gState === 'none') { glw.hidden = true; return; }
+    if (WHIP.has(anim)) { glw.hidden = true; gRaf = requestAnimationFrame(drawGlasses); return; } // the whip sprites have no eye offsets
     const age = Math.floor((performance.now() - gAt) / 100);
     let strip = 'pet_glasses_drop', i = Math.min(age, 5);
     if (gState === 'off') {
@@ -160,6 +174,96 @@
     if (!want && (gState === 'drop' || gState === 'hold')) { gState = 'off'; gAt = performance.now(); return true; }
     return false;
   };
+
+
+  // ---- v0.8 whip: hits are counted by the app (bursts, combo, strike: internal/whip); this only plays what it answers ----
+  const wind = $('wind'), hitTx = $('hit'), comboTx = $('combo'), sign = $('sign'), wrapEl = $('wrap');
+  let whipOn = false, fxMode = null, fxTimer = null, runEnd = 0, strikeTimer = null, shakeTimer = null, labelTimer = null, comboTimer = null, lastSound = 0;
+  const WHIP_SND = new Audio('assets/themes/mochi/sfx/whip.wav');
+  const playWhip = () => {
+    const g = GAIN[sound];
+    if (!g) return;
+    WHIP_SND.volume = Math.min(1, g * 4); // the same three steps as the beeps: 0.16, 0.4, 0.88
+    WHIP_SND.currentTime = 0;
+    const p = WHIP_SND.play();
+    if (p && p.catch) p.catch(() => play('poke')); // the webview refuses to play the file: a beep instead
+  };
+  const label = (txt, ms = 700) => { hitTx.textContent = txt; hitTx.hidden = false; clearTimeout(labelTimer); labelTimer = setTimeout(() => { hitTx.hidden = true; }, ms); };
+  const showCombo = (n) => { clearTimeout(comboTimer); comboTx.hidden = n < 2; if (n >= 2) { comboTx.textContent = 'x' + n; comboTimer = setTimeout(() => { comboTx.hidden = true; }, 1500); } };
+  function stopFx(keepAnim) { // back to the real state; keepAnim: the caller sets the next animation itself
+    clearTimeout(fxTimer); clearTimeout(strikeTimer); clearTimeout(shakeTimer);
+    fxActive = false; fxMode = null; runEnd = 0;
+    wind.hidden = true; sign.hidden = true; hitTx.hidden = true; comboTx.hidden = true;
+    wrapEl.classList.remove('lap');
+    if (!keepAnim) setAnim(real);
+    scheduleShape();
+  }
+  const fxAnim = (name) => { fxActive = true; setAnim(name, true); };
+  const startRun = () => { // run on the spot until runEnd, with the wind behind
+    fxMode = 'run'; fxAnim('run'); wind.hidden = false;
+    clearTimeout(fxTimer);
+    fxTimer = setTimeout(() => stopFx(), Math.max(0, runEnd - Date.now()));
+  };
+  const startLap = () => { // idle: one lap around the spot, then look at the user with a "?"
+    fxMode = 'lap'; fxAnim('run'); wind.hidden = false; wrapEl.classList.add('lap');
+    clearTimeout(fxTimer);
+    fxTimer = setTimeout(() => {
+      wrapEl.classList.remove('lap'); wind.hidden = true;
+      fxMode = 'look'; fxAnim('idle_happy'); label('?', 2000);
+      fxTimer = setTimeout(() => stopFx(), 2000);
+    }, 1400);
+  };
+  const startStrike = () => {
+    clearTimeout(fxTimer); clearTimeout(shakeTimer); clearTimeout(strikeTimer);
+    wind.hidden = true; comboTx.hidden = true; hitTx.hidden = true; wrapEl.classList.remove('lap');
+    fxMode = 'strike'; fxAnim('strike');
+    const lines = TXT.strike;
+    sign.textContent = lines[Math.floor(Math.random() * lines.length)];
+    sign.hidden = false;
+    strikeTimer = setTimeout(() => { // the strike is over: wake up, then the real state
+      sign.hidden = true; fxMode = 'wake'; fxAnim('wake');
+      fxTimer = setTimeout(() => stopFx(), len('wake'));
+    }, 10000);
+    scheduleShape();
+  };
+  const shake = () => { // a hit during the strike: shake the head, then sit again
+    if (fxMode !== 'strike') return;
+    fxAnim('shake');
+    clearTimeout(shakeTimer);
+    shakeTimer = setTimeout(() => { if (fxMode === 'strike') fxAnim('strike'); }, len('shake'));
+  };
+  const onWhip = (r) => {
+    playWhip();
+    if (PRIO.has(real) && !fxActive) return; // need and error stay on top: only the sound
+    if (r.shake) return shake();
+    if (r.strike) return startStrike();
+    if (fxMode === 'strike' || fxMode === 'wake') return;
+    if (real === 'hungry') { show('need', TXT.tHungry, TXT.tIdle(idleMin()), '', null, 3000, true); return; } // hungry: no running, only the bubble
+    const working = real === 'working' || real === 'doze';
+    label(TXT.chat, 600);
+    showCombo(r.combo);
+    clearTimeout(fxTimer);
+    wrapEl.classList.remove('lap');
+    fxMode = 'hit'; fxAnim('whip_hit'); wind.hidden = true;
+    const now = Date.now();
+    if (working) runEnd = Math.max(runEnd, now + len('whip_hit')) + 3000; // 3 s of running, 3 s more for every hit
+    fxTimer = setTimeout(() => { if (working) startRun(); else startLap(); }, len('whip_hit'));
+  };
+  const hitPet = (session) => {
+    $('whip').blur();
+    document.documentElement.classList.add('snap');
+    setTimeout(() => document.documentElement.classList.remove('snap'), 80);
+    return fetch('/api/whip', { method: 'POST', body: JSON.stringify({ Session: session || '' }) })
+      .then((r) => r.json()).then(onWhip).catch(() => {});
+  };
+  const setWhip = (on) => {
+    whipOn = on;
+    document.documentElement.classList.toggle('whip', on);
+    $('whip').setAttribute('aria-pressed', String(on));
+  };
+  $('whip').addEventListener('click', (e) => { e.stopPropagation(); setWhip(!whipOn); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && whipOn) setWhip(false); });
+  document.addEventListener('contextmenu', (e) => { if (whipOn) { e.preventDefault(); setWhip(false); } });
 
   // ---- window sizing: the app resizes the window, anchored bottom-right ----
   const fitWindow = () => {
@@ -232,7 +336,7 @@
   let settingsKey = '';
   const renderSettings = () => {
     const mo = moods();
-    const key = [snap.lang, scale, theme, sound, mo.hungry, mo.doze, mo.lunch, mo.leave, mo.cost].join();
+    const key = [snap.lang, scale, theme, sound, mo.hungry, mo.doze, mo.lunch, mo.leave, mo.cost, (snap.whip || {}).real].join();
     if (key === settingsKey && $('g-lang').childElementCount) return; // keep the buttons while the pointer is on them
     settingsKey = key;
     $('l-lang').textContent = TXT.lang;
@@ -244,6 +348,7 @@
     $('l-lunch').textContent = TXT.lunch + ' ' + (mo.lunchAt || '12:00');
     $('l-leave').textContent = TXT.leave + ' ' + (mo.leaveAt || '17:30');
     $('l-cost').textContent = TXT.cost;
+    $('l-real').textContent = TXT.real;
     const mins = (list, cur, key) => choice($('g-' + key), list.map((v) => [v, v < 0 ? TXT.off : String(v)]), cur === 0 ? -1 : cur, (v) => save({ [key === 'hungry' ? 'Hungry' : 'Doze']: v }));
     mins([-1, 30, 45, 60], mo.hungry, 'hungry');
     mins([-1, 5, 10, 15, 30], mo.doze, 'doze');
@@ -251,6 +356,7 @@
     onoff('g-lunch', mo.lunch, (v) => save({ Lunch: v ? '' : 'off' }));
     onoff('g-leave', mo.leave, (v) => save({ Leave: v ? '' : 'off' }));
     onoff('g-cost', mo.cost, (v) => save({ HideCost: !v }));
+    onoff('g-real', (snap.whip || {}).real, (v) => save({ RealWhip: v }));
     choice($('g-lang'), LANGS, snap.lang, (v) => save({ Lang: v }));
     choice($('g-size'), SIZES, scale, (v) => save({ Scale: v }));
     choice($('g-theme'), THEMES, theme, (v) => save({ Theme: v }));
@@ -297,6 +403,7 @@
         ag.dataset.since = s.since;
       }
       r.append(b, nm, st, ag);
+      r.addEventListener('click', (e) => { if (whipOn && s.status === 'working') { e.stopImmediatePropagation(); hitPet(skey(s)); } }, true);
       if (more) r.addEventListener('click', () => {
         if (expanded.has(skey(s))) expanded.delete(skey(s)); else expanded.add(skey(s));
         rowsKey = ''; renderPanel(); requestAnimationFrame(fitWindow);
@@ -353,6 +460,8 @@
     $('title').textContent = st ? TXT.settings : 'AGENTCHI';
     $('count').textContent = st ? '' : TXT.count(snap.sessions.length);
     $('gear').textContent = st ? TXT.back : TXT.gear;
+    $('whip').title = TXT.whip;
+    $('whip').hidden = st;
     if (st) { rowsKey = ''; return renderSettings(); }
     settingsKey = '';
     // Rebuild the rows only when something shown changed, so a click is never lost to a re-render and the
@@ -547,12 +656,20 @@
     const r = snap.remind || { seq: 0 };
     if (remindSeq !== null && r.seq !== remindSeq && r.title) {
       show('remind', r.title, r.sub, '', null, 15000);
-      if (anim === 'sleep' || anim === 'hungry') { // Mochi perks up for a moment, unless something more important shows
+      if (!fxActive && (real === 'sleep' || real === 'hungry')) { // Mochi perks up for a moment, unless something more important shows
         clearTimeout(animTimer);
         run([['wake', len('wake')], ['idle_happy', 3000], ['sleep', null]]);
       }
     }
     remindSeq = r.seq;
+  };
+
+  // The real whip: a toast when Claude got a Hurry (once per delivery).
+  let whipSeq = null;
+  const detectWhip = () => {
+    const w = snap.whip || { seq: 0 };
+    if (whipSeq !== null && w.seq !== whipSeq && w.level) show('done', TXT.tHurry(w.level), '', '', null, 4000, true);
+    whipSeq = w.seq;
   };
 
   // ---- polling ----
@@ -582,6 +699,7 @@
       snap.hooks = snap.hooks || [];
       detectToast(snap.sessions);
       detectMoods(top === null);
+      detectWhip();
       renderPerm();
       detectTunnelToast(snap.tunnels);
       if (snap.top !== top) {
@@ -608,22 +726,23 @@
   $('wrap').addEventListener('mousedown', (e) => { if (e.button === 0) { pressed = true; dragMoved = false; } });
   window.addEventListener('mousemove', (e) => {
     if (e.buttons & 1) {
-      if (pressed && !dragging) { window._wails?.invoke('wails:drag'); dragging = dragMoved = true; resume = anim; clearTimeout(animTimer); setAnim('drag'); }
+      if (pressed && !dragging) { window._wails?.invoke('wails:drag'); stopFx(true); dragging = dragMoved = true; resume = real; clearTimeout(animTimer); setAnim('drag'); }
     } else {
       pressed = false;
       if (dragging) { dragging = false; setAnim(resume || top || 'sleep'); }
     }
   }, true);
-  pet.addEventListener('click', () => { // click: poke, and pin or unpin the panel
+  pet.addEventListener('click', (e) => { // click: poke, and pin or unpin the panel; with the whip in hand (or Shift) it is a hit
     if (dragMoved) { dragMoved = false; return; } // that was a drop, not a click
+    if (whipOn || e.shiftKey) { hitPet(); return; }
     clearTimeout(hoverTimer);
     // Hovering already opens the panel, so a click while it is open must close it: drop hover too.
     if (hover || pinned) hover = pinned = false; else pinned = true;
     showPanel();
-    if (anim === 'hungry') { show('need', TXT.tHungry, TXT.tIdle(idleMin()), '', null, 3000, true); return; } // no poke, no sound
-    if (anim === 'poke') return;
+    if (real === 'hungry') { show('need', TXT.tHungry, TXT.tIdle(idleMin()), '', null, 3000, true); return; } // no poke, no sound
+    if (real === 'poke' || fxActive) return;
     play('poke');
-    const back = anim;
+    const back = real;
     clearTimeout(animTimer);
     setAnim('poke');
     animTimer = setTimeout(() => setAnim(back), len('poke'));

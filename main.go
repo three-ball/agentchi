@@ -32,6 +32,7 @@ import (
 	"github.com/three-ball/agentchi/internal/session"
 	"github.com/three-ball/agentchi/internal/state"
 	"github.com/three-ball/agentchi/internal/tunnel"
+	"github.com/three-ball/agentchi/internal/whip"
 )
 
 //go:embed all:frontend
@@ -180,7 +181,7 @@ func main() {
 			}
 			return fn(r)
 		},
-	}, tm.Statuses, server.WithPermissions(broker, 0), server.WithHooks(hw.gaps))
+	}, tm.Statuses, server.WithPermissions(broker, 0), server.WithHooks(hw.gaps), server.WithWhip(whip.New()))
 
 	addr := os.Getenv("AGENTCHI_ADDR")
 	if addr == "" {

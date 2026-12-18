@@ -8,7 +8,7 @@
 <body>
 <main id="stack" aria-label="Agentchi">
   <section id="panel" class="pn" hidden aria-label="Sessions">
-    <div class="hd"><span id="title">AGENTCHI</span><span class="hr"><span id="count"></span><button id="gear" class="ctl sm" type="button"></button></span></div>
+    <div class="hd"><span id="title">AGENTCHI</span><span class="hr"><span id="count"></span><button id="whip" class="ctl sm ic" type="button" aria-pressed="false"><i class="wi"></i></button><button id="gear" class="ctl sm" type="button"></button></span></div>
     <div id="rows"></div>
     <div id="foot" class="ft" hidden><span id="ft-l"></span><span id="ft-r"></span></div>
     <div id="settings" hidden>
@@ -21,6 +21,7 @@
       <div class="rw st"><span id="l-lunch"></span><span class="grp" id="g-lunch"></span></div>
       <div class="rw st"><span id="l-leave"></span><span class="grp" id="g-leave"></span></div>
       <div class="rw st"><span id="l-cost"></span><span class="grp" id="g-cost"></span></div>
+      <div class="rw st"><span id="l-real"></span><span class="grp" id="g-real"></span></div>
     </div>
   </section>
   <section id="perm" class="pn pm" hidden role="alertdialog" aria-labelledby="pm-title">
@@ -47,9 +48,13 @@
   <div id="bottom">
     <div id="toast" class="tt" hidden role="status"><span id="tt-title"></span><br><span id="tt-sub"></span></div>
     <div id="wrap">
+      <i id="wind" aria-hidden="true" hidden></i>
       <div id="pet" class="sp p-sleep" role="img" aria-label="Agentchi pet"></div>
       <div id="glw" aria-hidden="true" hidden><i id="gl"></i></div>
       <i id="bub" class="bub" aria-hidden="true" hidden></i>
+      <i id="hit" class="wt" aria-hidden="true" hidden></i>
+      <i id="combo" class="wt" aria-hidden="true" hidden></i>
+      <i id="sign" aria-hidden="true" hidden></i>
       <i id="badge" class="bd b-sleep c-sleep" aria-hidden="true"></i>
     </div>
   </div>

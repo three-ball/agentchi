@@ -233,3 +233,21 @@ func TestStopCommandSumsTranscript(t *testing.T) {
 		t.Fatalf("fallback payload %q", out)
 	}
 }
+
+// PostToolUse must let the server's reply reach Claude Code (the real whip answers with additionalContext).
+func TestPostToolUseKeepsStdout(t *testing.T) {
+	p := write(t, `{}`)
+	if _, err := Install("claude", p, "127.0.0.1:47821"); err != nil {
+		t.Fatal(err)
+	}
+	h := read(t, p)["hooks"].(map[string]any)
+	cmd := func(ev string) string {
+		return h[ev].([]any)[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)["command"].(string)
+	}
+	if c := cmd("PostToolUse"); strings.Contains(c, ">/dev/null 2>&1") || !strings.Contains(c, "curl -sf") {
+		t.Fatalf("PostToolUse command hides stdout: %s", c)
+	}
+	if !strings.Contains(cmd("UserPromptSubmit"), ">/dev/null 2>&1") {
+		t.Fatal("other hooks stay silent")
+	}
+}

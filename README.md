@@ -30,6 +30,7 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - [Run from source](#run-from-source)
 - [Local Claude Code](#local-claude-code)
 - [Moods, reminders and cost](#moods-reminders-and-cost)
+- [The whip](#the-whip)
 - [Codex CLI](#codex-cli)
 - [Allow / Deny from the dock](#allow--deny-from-the-dock)
 - [Quick replies and the reply summary](#quick-replies-and-the-reply-summary)
@@ -143,6 +144,14 @@ Restart Claude sessions that were already open: hooks load when a session starts
 - **Reminders**: lunch 12:00 and leave 17:30, Monday to Friday, once a day each; set `"lunch": "12:30"`, `"leave": "off"` and so on in `settings.json`. A reminder missed by the computer sleeping is shown if it wakes within 30 minutes, otherwise dropped. The last line used is kept in `~/.config/agentchi/reminders.json`.
 - **Cost**: the Stop hook sums `message.usage` of the transcript (one count per message id, subagent sidechains skipped). The dollar figure is a reference estimate from API list prices (cache reads at 0.1x, cache writes at 1.25x input); put your own in `~/.config/agentchi/prices.json`, for example `{"opus": [5, 25]}` (input and output dollars per million tokens, matched by model-name fragment). "Today" counts what sessions spend while Agentchi runs.
 
+## The whip
+
+Hurry Mochi up. Click the whip button on the panel header (the pointer turns into a whip), then click Mochi or a working session row; or **Shift + click** Mochi for a quick hit without picking the whip. Right click or Esc puts the whip away; a plain click still pokes.
+
+- A hit plays "CHAT!" and a whip sound (follows the sound setting). A working Mochi runs on the spot for 3 seconds, 3 more per hit, with a combo from x2 to x5. An idle Mochi runs one lap and looks at you. A hungry Mochi only shows the hungry bubble. Need and Error always show on top, and the whip never changes the session state, the badge, the tray or the notifications.
+- A **burst** is a run of hits less than 10 seconds apart. More than 15 hits in one burst and Mochi goes **on strike** for 10 seconds (a sign over her head, and she shakes her head at more hits). This is only an animation: Claude keeps working.
+- **Real whip** (Settings, off by default): without it the whip is just an effect. With it, each new burst raises *Hurry* by 1 (up to 3, back to 0 when the turn ends) for the Claude Code sessions that are working, and Agentchi sends it at the next `PostToolUse` hook as extra context: general rules (be brisk, never skip tests or safety, say so if more time is really needed) once per turn, then "Hurry N/3". A toast "Claude got Hurry N" confirms the delivery. It needs the updated hooks (`agentchi hooks install`, again with `--ssh HOST` for servers) and works for Claude Code only.
+
 ## Codex CLI
 
 ```bash
@@ -224,7 +233,7 @@ Files in `~/.config/agentchi/`:
 
 | File | What |
 |---|---|
-| `settings.json` | language, pet size, theme, sound and the moods (`hungry`, `doze`, `lunch`, `leave`, `hide_cost`, `test_toast`). Picked in Settings (button on the session panel, left click on the tray icon, or the tray menu); a saved language wins over `AGENTCHI_LANG` / `LANG` |
+| `settings.json` | language, pet size, theme, sound and the moods (`hungry`, `doze`, `lunch`, `leave`, `hide_cost`, `test_toast`, `real_whip`). Picked in Settings (button on the session panel, left click on the tray icon, or the tray menu); a saved language wins over `AGENTCHI_LANG` / `LANG` |
 | `window.json` | where you left the pet |
 | `hosts.json` | SSH servers whose tunnels Agentchi keeps open |
 | `prices.json` | optional price overrides for the cost estimate |

@@ -565,5 +565,65 @@
     "holdLast": false,
     "frameCount": 4,
     "durationMs": 100
+  },
+  {
+    "name": "whip_hit",
+    "from": 86,
+    "to": 89,
+    "direction": "forward",
+    "repeat": 1,
+    "frameCount": 4,
+    "durationMs": 80,
+    "file": "pet/pet_whip_hit.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ]
+  },
+  {
+    "name": "run",
+    "from": 90,
+    "to": 95,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 6,
+    "durationMs": 70,
+    "file": "pet/pet_run.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ]
+  },
+  {
+    "name": "strike",
+    "from": 96,
+    "to": 99,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 4,
+    "durationMs": 500,
+    "file": "pet/pet_strike.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ]
+  },
+  {
+    "name": "shake",
+    "from": 100,
+    "to": 103,
+    "direction": "forward",
+    "repeat": 1,
+    "frameCount": 4,
+    "durationMs": 100,
+    "file": "pet/pet_shake.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ]
   }
 ]

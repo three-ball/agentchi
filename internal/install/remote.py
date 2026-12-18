@@ -46,6 +46,12 @@ def command(addr, agent):
             '>/dev/null 2>&1 || true %s' % (addr, q, MARKER))
 
 
+def post_tool_command(addr, agent):
+    q = "&agent=codex" if agent == "codex" else ""
+    return ('curl -sf -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- '
+            '2>/dev/null || true %s' % (addr, q, MARKER))
+
+
 def permission_command(addr, agent):
     q = "&agent=codex" if agent == "codex" else ""
     return ('curl -s -m 125 -X POST "http://%s/permission?host=$(hostname)%s" --data-binary @- '
@@ -63,6 +69,8 @@ def hook_entry(ev, addr, agent):
         return e
     if ev == "Stop":
         h["command"] = stop_command(addr, agent)
+    if ev == "PostToolUse":
+        h["command"] = post_tool_command(addr, agent)
     if ev in ("PermissionRequest", "PreToolUse"):
         h["command"] = permission_command(addr, agent)
         h["timeout"] = PERMISSION_TIMEOUT

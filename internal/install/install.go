@@ -51,6 +51,13 @@ func Command(addr, agent string) string {
 	return fmt.Sprintf(`curl -s -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- >/dev/null 2>&1 || true %s`, addr, agentQuery(agent), Marker)
 }
 
+// PostToolCommand is the command of the Claude Code PostToolUse hook. Unlike Command it lets what the server answers
+// reach Claude Code: the "real whip" replies with JSON (additionalContext); every other time the reply is empty.
+// -f keeps an HTTP error page out of stdout.
+func PostToolCommand(addr, agent string) string {
+	return fmt.Sprintf(`curl -sf -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- 2>/dev/null || true %s`, addr, agentQuery(agent), Marker)
+}
+
 // PermissionCommand returns the command for the PermissionRequest hook. It prints the dock's decision (JSON for
 // Claude Code) and prints nothing when the dock is not running, unanswered or unreachable, so Claude Code then asks in
 // its own prompt as before.
@@ -103,6 +110,9 @@ func hookEntry(ev, addr, agent string) map[string]any {
 	}
 	if ev == "Stop" {
 		h["command"] = StopCommand(addr, agent)
+	}
+	if ev == "PostToolUse" {
+		h["command"] = PostToolCommand(addr, agent)
 	}
 	if ev == "PermissionRequest" || ev == "PreToolUse" {
 		h["command"] = PermissionCommand(addr, agent)

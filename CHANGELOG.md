@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+The whip. New art for all three themes (whip_hit, run, strike, shake), a shared whip cursor, icon and wind, and `whip.wav`.
+
+- **Whip button** on the panel header (or **Shift + click** on Mochi): the pointer becomes a whip; click Mochi or a working session row to hit. Right click or Esc puts it away. A plain click still pokes
+- **Effects** (always on): a hit makes Mochi jump with "CHAT!" and a whip sound (follows the sound setting). Working Mochi runs on the spot for 3 s, 3 s more per hit, with wind and a combo x2 to x5. Idle Mochi runs one lap and looks at you with a "?". Hungry Mochi only shows the hungry bubble. Need and Error always show on top; the whip never changes session state, badge, tray or notifications
+- **Strike**: more than 15 hits in one burst (hits less than 10 s apart) and Mochi sits down with a sign for 10 s ("On strike!", sometimes "Fair pay for bots!"; Vietnamese: "Dinh cong!" or "Dung ban mang cho tu ban"). Hits during the strike make her shake her head. It is only an animation: the agent keeps working
+- **Real whip** (Settings, off by default): every new burst raises Hurry by 1 (max 3, reset when the turn ends) for the Claude Code sessions that are working. At the next `PostToolUse` hook Agentchi answers with `additionalContext`: general rules (be brisk, never skip tests or safety) once per turn, then "Hurry N/3". A toast "Claude got Hurry N" shows when it was delivered. Claude Code only; Codex sessions are never hurried
+- The `PostToolUse` hook command now lets the server's reply through (`curl -sf`, no `>/dev/null`). **Run `agentchi hooks install` again** (and with `--ssh HOST`) and restart open Claude sessions to get the real whip
+- `settings.json` gains `real_whip`; `POST /api/settings` takes `RealWhip`. New `POST /api/whip`
+
 ## 0.7.0 (2026-12-18)
 
 Mochi gets moods. New art for all three themes (hungry, eat, doze, sunglasses, thought bubbles, reminder toast).

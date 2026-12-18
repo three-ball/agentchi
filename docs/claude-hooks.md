@@ -33,7 +33,7 @@ The `|| true` keeps Claude Code working when Agentchi is not running.
 | Claude Code event | Pet state |
 |---|---|
 | SessionStart | idle |
-| UserPromptSubmit, PostToolUse, PostToolUseFailure | working (PostToolUse flips back after you approve a prompt). A Bash test command that passes (PostToolUse) puts sunglasses on Mochi; one that fails (PostToolUseFailure) takes them off |
+| UserPromptSubmit, PostToolUse, PostToolUseFailure | working (PostToolUse flips back after you approve a prompt). The PostToolUse command lets the server answer: with the real whip on it replies `{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"... Hurry N/3."}}`, otherwise nothing. A Bash test command that passes (PostToolUse) puts sunglasses on Mochi; one that fails (PostToolUseFailure) takes them off |
 | Notification | need |
 | PermissionRequest | need, and the dock can answer it (see below) |
 | Stop | done. `hooks install` writes a Stop command that first runs a small `python3 -c` over `transcript_path` and posts the token totals (`agentchi_usage`) with the payload; without python3 it posts the plain payload |

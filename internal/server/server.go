@@ -13,6 +13,7 @@ import (
 	"github.com/three-ball/agentchi/internal/perm"
 	"github.com/three-ball/agentchi/internal/state"
 	"github.com/three-ball/agentchi/internal/tunnel"
+	"github.com/three-ball/agentchi/internal/whip"
 )
 
 // Flips says which way the window grows from the pet: normally up and to the
@@ -57,6 +58,13 @@ type Moods struct {
 	LeaveAt   string `json:"leaveAt,omitempty"` // "HH:MM": the end of the working day (Mochi is not hungry after it)
 }
 
+// WhipInfo is the whip part of GET /api/state: whether the real whip is on, and the last Hurry the agent received
+// (Seq changes with each delivery, so the dock shows one toast per delivery).
+type WhipInfo struct {
+	whip.Notice
+	Real bool `json:"real"`
+}
+
 // Option customises Handler.
 type Option func(*options)
 
@@ -71,6 +79,7 @@ type options struct {
 	hooks   func() []HookGap
 	broker  *perm.Broker
 	timeout time.Duration
+	whip    *whip.Whip
 }
 
 // DefaultPermTimeout is how long POST /permission waits for an answer before it lets Claude Code ask in the terminal.
@@ -82,6 +91,9 @@ const DefaultPermTimeout = 110 * time.Second
 func WithPermissions(b *perm.Broker, timeout time.Duration) Option {
 	return func(o *options) { o.broker, o.timeout = b, timeout }
 }
+
+// WithWhip enables POST /api/whip, the Hurry the real whip sends in the reply to PostToolUse, and GET /api/state's whip.
+func WithWhip(w *whip.Whip) Option { return func(o *options) { o.whip = w } }
 
 // WithHooks reports, in GET /api/state, which machines lack hooks so the dock can ask to run `agentchi hooks install`.
 func WithHooks(fn func() []HookGap) Option { return func(o *options) { o.hooks = fn } }
@@ -120,7 +132,43 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 				o.broker.CancelSession(e.Host, e.SessionID)
 			}
 		}
+		if o.whip != nil && agent == "claude" {
+			key := e.Host + "/" + e.SessionID
+			switch e.Hook {
+			case "Stop", "StopFailure", "SessionEnd", "UserPromptSubmit": // the turn ended (or a new one began): Hurry starts over
+				o.whip.Reset(key)
+			case "PostToolUse": // the real whip: tell the agent through the context of its next tool result
+				if text := o.whip.Take(key); text != "" {
+					w.Header().Set("Content-Type", "application/json")
+					_ = json.NewEncoder(w).Encode(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PostToolUse", "additionalContext": text}})
+					return
+				}
+			}
+		}
 		w.WriteHeader(http.StatusNoContent)
+	})
+	// POST /api/whip: one hit of the whip. Body {"Session":"host/id"} aims at one session, empty at every working one.
+	mux.HandleFunc("/api/whip", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || o.whip == nil {
+			http.Error(w, "not available", http.StatusMethodNotAllowed)
+			return
+		}
+		var req struct{ Session string }
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req)
+		var keys []string
+		for _, s := range store.Snapshot().Sessions {
+			k := s.Host + "/" + s.ID
+			if s.Status == state.Working && s.Agent == "claude" && (req.Session == "" || req.Session == k) {
+				keys = append(keys, k)
+			}
+		}
+		real := false
+		if win.Settings != nil {
+			_, st := win.Settings()
+			real = st.RealWhip
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(o.whip.Hit(keys, real))
 	})
 	// POST /permission: the PermissionRequest hook. The answer is the JSON Claude Code expects on stdout; 204 (no
 	// body) means "no decision", and Claude Code then shows its own prompt as usual.
@@ -177,6 +225,10 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		}
 		moods := Moods{Hungry: st.HungryMin(), Doze: st.DozeMin(), Lunch: st.LunchAt() != "", Leave: st.LeaveAt() != "",
 			Cost: !st.HideCost, TestToast: st.TestToast, LunchAt: st.LunchAt(), LeaveAt: st.LeaveAt()}
+		wi := WhipInfo{Real: st.RealWhip}
+		if o.whip != nil {
+			wi.Notice = o.whip.LastNotice()
+		}
 		gaps := []HookGap{}
 		if o.hooks != nil {
 			gaps = append(gaps, o.hooks()...)
@@ -193,7 +245,8 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			Hooks   []HookGap       `json:"hooks"`
 			Moods   Moods           `json:"moods"`
 			Remind  Reminder        `json:"remind"`
-		}{store.Snapshot(), cur, scale, theme, sound, ts, fl, menu, gaps, moods, rem})
+			Whip    WhipInfo        `json:"whip"`
+		}{store.Snapshot(), cur, scale, theme, sound, ts, fl, menu, gaps, moods, rem, wi})
 	})
 	mux.HandleFunc("/api/window", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || win.Resize == nil {
@@ -226,6 +279,7 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			Hungry, Doze        *int
 			Lunch, Leave        *string
 			HideCost, TestToast *bool
+			RealWhip            *bool
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -292,6 +346,9 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		}
 		if req.TestToast != nil {
 			cur.TestToast = *req.TestToast
+		}
+		if req.RealWhip != nil {
+			cur.RealWhip = *req.RealWhip
 		}
 		win.SetSettings(cur)
 		w.WriteHeader(http.StatusNoContent)

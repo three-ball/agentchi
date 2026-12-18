@@ -213,6 +213,8 @@ type Settings struct {
 	Leave     string `json:"leave,omitempty"`      // "HH:MM" of the leave reminder (default 17:30), "off" to skip it
 	HideCost  bool   `json:"hide_cost,omitempty"`  // do not show tokens and the estimated cost
 	TestToast bool   `json:"test_toast,omitempty"` // show a toast when a test passes (the sunglasses always show)
+
+	RealWhip bool `json:"real_whip,omitempty"` // the whip also hurries Claude (off by default: the whip is only an effect)
 }
 
 // Defaults of the moods.
