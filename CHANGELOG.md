@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-12-18)
 
 The whip. New art for all three themes (whip_hit, run, strike, shake), a shared whip layer (`whip_lash`, 96x48, drawn over the pet), impact sparks, whip cursor, icon and wind, and `whip.wav`.
 

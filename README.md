@@ -16,11 +16,12 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - Click a session to peek at the agent's last message
 - **Themes and sounds**: three pets (Mochi, Honey Giraffe, Jelly Cat), each with its own panel, badges, toasts and colours; optional 8-bit sounds; pet size from 2x to 6x
 - **Moods (v0.7)**: hungry after 45 idle minutes in working hours, dozing on a turn longer than 10 minutes, sunglasses when a test command passes, lunch (12:00) and leave (17:30) reminders on weekdays with random meme lines in Vietnamese or English
+- **The whip (v0.8)**: a whip button (or Shift + click) lets you hit Mochi: long lash, sparks, "CHAT!", a running Mochi, a strike after 16 hits, and an optional real whip that tells Claude to hurry
 - **Time and cost**: turn clock on the working row, tokens per session, an estimated cost (~$) and a total for today
 - Reads Claude Code and Codex CLI hooks; each session carries a CC / CX tag ([docs/codex-hooks.md](docs/codex-hooks.md))
 - Linux first (Linux Mint / Ubuntu on X11, and GNOME on Wayland through XWayland). Go + [Wails v3](https://v3.wails.io)
 
-> Status: early (v0.7.0). Pet window, session panel, toasts, desktop notifications and hook intake work for Claude Code and Codex.
+> Status: early (v0.8.0). Pet window, session panel, toasts, desktop notifications and hook intake work for Claude Code and Codex.
 > Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)). Allow/Deny from the dock works for local and remote sessions (see [Allow / Deny](#allow--deny-from-the-dock)).
 
 ## Contents
@@ -85,7 +86,7 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 <p align="center"><img src="docs/images/themes.png" alt="The same session panel in the Mochi, Honey Giraffe and Jelly Cat themes" width="100%"></p>
 
-**Settings** (button on the panel, left click on the tray icon, or the tray menu): language VI / EN, pet size 2x to 6x, theme (Mochi, Honey Giraffe, Jelly Cat), 8-bit sound volume (Off / Low / Mid / High), how long Mochi waits before getting hungry (Off / 30 / 45 / 60 minutes) or dozing (Off / 5 / 10 / 15 / 30), the lunch and leave reminders (on / off) and whether the estimated cost is shown. Reminder times (`lunch`, `leave`) and the rest are also in `~/.config/agentchi/settings.json`.
+**Settings** (button on the panel, left click on the tray icon, or the tray menu): language VI / EN, pet size 2x to 6x, theme (Mochi, Honey Giraffe, Jelly Cat), 8-bit sound volume (Off / Low / Mid / High), how long Mochi waits before getting hungry (Off / 30 / 45 / 60 minutes) or dozing (Off / 5 / 10 / 15 / 30), the lunch and leave reminders (on / off) and whether the estimated cost is shown, and the real whip (off by default). Reminder times (`lunch`, `leave`) and the rest are also in `~/.config/agentchi/settings.json`.
 
 <p align="center"><img src="docs/images/settings.png" alt="Settings in English and Vietnamese" width="100%"></p>
 
@@ -97,11 +98,11 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 ## Install
 
-Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.7.0**:
+Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.8.0**:
 
 ```bash
-wget https://github.com/three-ball/agentchi/releases/download/v0.7.0/agentchi_0.7.0_amd64.deb
-sudo apt install ./agentchi_0.7.0_amd64.deb
+wget https://github.com/three-ball/agentchi/releases/download/v0.8.0/agentchi_0.8.0_amd64.deb
+sudo apt install ./agentchi_0.8.0_amd64.deb
 agentchi                                                   # or find Agentchi in the app menu
 cp /usr/share/applications/agentchi.desktop ~/.config/autostart/   # optional: start on login
 ```
@@ -134,7 +135,7 @@ agentchi hooks status
 agentchi hooks uninstall
 ```
 
-Restart Claude sessions that were already open: hooks load when a session starts. **After updating to v0.7.0 run `hooks install` again** (and with `--ssh HOST`): it adds `PostToolUseFailure` for the sunglasses and replaces the `Stop` hook with one that also reports token usage (it needs `python3` on the machine where Claude runs; without it the hook still works, you just get no tokens). Hungry, dozing and the reminders need no hooks.
+Restart Claude sessions that were already open: hooks load when a session starts. **After updating to v0.7.0 or later (v0.8.0 changes the `PostToolUse` hook for the real whip) run `hooks install` again** (and with `--ssh HOST`): it adds `PostToolUseFailure` for the sunglasses and replaces the `Stop` hook with one that also reports token usage (it needs `python3` on the machine where Claude runs; without it the hook still works, you just get no tokens). Hungry, dozing and the reminders need no hooks.
 
 ## Moods, reminders and cost
 
@@ -145,6 +146,8 @@ Restart Claude sessions that were already open: hooks load when a session starts
 - **Cost**: the Stop hook sums `message.usage` of the transcript (one count per message id, subagent sidechains skipped). The dollar figure is a reference estimate from API list prices (cache reads at 0.1x, cache writes at 1.25x input); put your own in `~/.config/agentchi/prices.json`, for example `{"opus": [5, 25]}` (input and output dollars per million tokens, matched by model-name fragment). "Today" counts what sessions spend while Agentchi runs.
 
 ## The whip
+
+<p align="center"><img src="docs/images/whip.png" alt="Mochi hit by the whip, a x3 combo, running a lap when idle, and on strike" width="100%"></p>
 
 Hurry Mochi up. Click the whip button on the panel header (the pointer turns into a whip), then click Mochi or a working session row; or **Shift + click** Mochi for a quick hit without picking the whip. Right click or Esc puts the whip away; a plain click still pokes.
 
@@ -272,4 +275,4 @@ PermissionRequest hook --POST /permission (blocks)--> dock card --Allow/Deny--> 
 
 ## Licence
 
-Code: MIT. Pet art and UI kit of all three themes (v0.7 moods art included) (Mochi, Honey Giraffe, Jelly Cat; `frontend/assets/themes/*`): CC0. Font Mochi Grid: SIL OFL 1.1. See [LICENSE](LICENSE).
+Code: MIT. Pet art and UI kit of all three themes (v0.7 moods art and v0.8 whip art included) (Mochi, Honey Giraffe, Jelly Cat; `frontend/assets/themes/*`): CC0. Font Mochi Grid: SIL OFL 1.1. See [LICENSE](LICENSE).
