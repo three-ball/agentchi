@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1 (2026-12-18)
+
+- Settings: the real whip row is labelled "Real whip" / "Roi thật" (the longer v0.8.0 label wrapped onto two lines)
+- Whip toast and README text: the Vietnamese "CHÁT!" and English "WHAP!" are shown as such; README gains "How the whip works" and the `/api/whip` and `internal/whip` entries in Layout
+
 ## 0.8.0 (2026-12-18)
 
 The whip. New art for all three themes (whip_hit, run, strike, shake), a shared whip layer (`whip_lash`, 96x48, drawn over the pet), impact sparks, whip cursor, icon and wind, and `whip.wav`.

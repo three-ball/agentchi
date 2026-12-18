@@ -16,12 +16,12 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - Click a session to peek at the agent's last message
 - **Themes and sounds**: three pets (Mochi, Honey Giraffe, Jelly Cat), each with its own panel, badges, toasts and colours; optional 8-bit sounds; pet size from 2x to 6x
 - **Moods (v0.7)**: hungry after 45 idle minutes in working hours, dozing on a turn longer than 10 minutes, sunglasses when a test command passes, lunch (12:00) and leave (17:30) reminders on weekdays with random meme lines in Vietnamese or English
-- **The whip (v0.8)**: a whip button (or Shift + click) lets you hit Mochi: long lash, sparks, "CHAT!", a running Mochi, a strike after 16 hits, and an optional real whip that tells Claude to hurry
+- **The whip (v0.8)**: a whip button (or Shift + click) lets you hit Mochi: long lash, sparks, "WHAP!" ("CHÁT!" in Vietnamese), a running Mochi, a strike after 16 hits, and an optional real whip that tells Claude to hurry
 - **Time and cost**: turn clock on the working row, tokens per session, an estimated cost (~$) and a total for today
 - Reads Claude Code and Codex CLI hooks; each session carries a CC / CX tag ([docs/codex-hooks.md](docs/codex-hooks.md))
 - Linux first (Linux Mint / Ubuntu on X11, and GNOME on Wayland through XWayland). Go + [Wails v3](https://v3.wails.io)
 
-> Status: early (v0.8.0). Pet window, session panel, toasts, desktop notifications and hook intake work for Claude Code and Codex.
+> Status: early (v0.8.1). Pet window, session panel, toasts, desktop notifications and hook intake work for Claude Code and Codex.
 > Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)). Allow/Deny from the dock works for local and remote sessions (see [Allow / Deny](#allow--deny-from-the-dock)).
 
 ## Contents
@@ -98,11 +98,11 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 ## Install
 
-Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.8.0**:
+Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.8.1**:
 
 ```bash
-wget https://github.com/three-ball/agentchi/releases/download/v0.8.0/agentchi_0.8.0_amd64.deb
-sudo apt install ./agentchi_0.8.0_amd64.deb
+wget https://github.com/three-ball/agentchi/releases/download/v0.8.1/agentchi_0.8.1_amd64.deb
+sudo apt install ./agentchi_0.8.1_amd64.deb
 agentchi                                                   # or find Agentchi in the app menu
 cp /usr/share/applications/agentchi.desktop ~/.config/autostart/   # optional: start on login
 ```
@@ -135,7 +135,7 @@ agentchi hooks status
 agentchi hooks uninstall
 ```
 
-Restart Claude sessions that were already open: hooks load when a session starts. **After updating to v0.7.0 or later (v0.8.0 changes the `PostToolUse` hook for the real whip) run `hooks install` again** (and with `--ssh HOST`): it adds `PostToolUseFailure` for the sunglasses and replaces the `Stop` hook with one that also reports token usage (it needs `python3` on the machine where Claude runs; without it the hook still works, you just get no tokens). Hungry, dozing and the reminders need no hooks.
+Restart Claude sessions that were already open: hooks load when a session starts. **After updating to v0.7.0 or later (v0.8.0 changed the `PostToolUse` hook for the real whip) run `hooks install` again** (and with `--ssh HOST`): it adds `PostToolUseFailure` for the sunglasses and replaces the `Stop` hook with one that also reports token usage (it needs `python3` on the machine where Claude runs; without it the hook still works, you just get no tokens). Hungry, dozing and the reminders need no hooks.
 
 ## Moods, reminders and cost
 
@@ -151,7 +151,7 @@ Restart Claude sessions that were already open: hooks load when a session starts
 
 Hurry Mochi up. Click the whip button on the panel header (the pointer turns into a whip), then click Mochi or a working session row; or **Shift + click** Mochi for a quick hit without picking the whip. Right click or Esc puts the whip away; a plain click still pokes.
 
-- A hit draws a long whip lashing Mochi, sparks and "CHAT!", and plays the whip sound twice (follows the sound setting). A working Mochi runs on the spot for 3 seconds, 3 more per hit, with a combo from x2 to x5. An idle Mochi runs one lap and looks at you. A hungry Mochi only shows the hungry bubble. Need and Error always show on top, and the whip never changes the session state, the badge, the tray or the notifications.
+- A hit draws a long whip lashing Mochi, sparks and "WHAP!" ("CHÁT!" in Vietnamese), and plays the whip sound twice (follows the sound setting). A working Mochi runs on the spot for 3 seconds, 3 more per hit, with a combo from x2 to x5. An idle Mochi runs one lap and looks at you. A hungry Mochi only shows the hungry bubble. Need and Error always show on top, and the whip never changes the session state, the badge, the tray or the notifications.
 - A **burst** is a run of hits less than 10 seconds apart. More than 15 hits in one burst and Mochi goes **on strike** for 10 seconds (a sign over her head, and she shakes her head at more hits). This is only an animation: Claude keeps working.
 - **Real whip** (Settings, off by default): without it the whip is just an effect. With it, each new burst raises *Hurry* by 1 (up to 3, back to 0 when the turn ends) for the Claude Code sessions that are working, and Agentchi sends it at the next `PostToolUse` hook as extra context: general rules (be brisk, never skip tests or safety, say so if more time is really needed) once per turn, then "Hurry N/3". A toast "Claude got Hurry N" confirms the delivery. It needs the updated hooks (`agentchi hooks install`, again with `--ssh HOST` for servers) and works for Claude Code only.
 
@@ -255,6 +255,13 @@ The pet always shows the most urgent session: need > error > working > done > sl
 PermissionRequest hook --POST /permission (blocks)--> dock card --Allow/Deny--> JSON on the hook's stdout --> Claude Code
 ```
 
+### How the whip works
+
+```
+whip click --POST /api/whip--> internal/whip (burst, combo, strike, Hurry) --> pet plays the answer
+PostToolUse hook --POST /event--> reply {"hookSpecificOutput":{"additionalContext":"... Hurry N/3"}} --> Claude Code
+```
+
 ## Layout
 
 | Path | What |
@@ -263,7 +270,8 @@ PermissionRequest hook --POST /permission (blocks)--> dock card --Allow/Deny--> 
 | `internal/state` | session store and priority, token usage and cost estimate |
 | `internal/mood` | lunch / leave reminders: schedule and meme lines |
 | `internal/hook` | Claude Code hook payload to event |
-| `internal/server` | `/event`, `/permission`, `/api/state`, `/api/window` |
+| `internal/server` | `/event`, `/permission`, `/api/state`, `/api/window`, `/api/whip` |
+| `internal/whip` | whip bursts, combo, strike and the real whip's Hurry level |
 | `internal/perm` | pending Allow/Deny requests and questions, and the hook's answer |
 | `internal/summary` | first sentence of Claude's last message, for the toast and notification |
 | `internal/notify` | desktop notifications via `notify-send` |
