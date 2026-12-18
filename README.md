@@ -20,8 +20,25 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - Reads Claude Code and Codex CLI hooks; each session carries a CC / CX tag ([docs/codex-hooks.md](docs/codex-hooks.md))
 - Linux first (Linux Mint / Ubuntu on X11, and GNOME on Wayland through XWayland). Go + [Wails v3](https://v3.wails.io)
 
-> Status: early. Pet window, session panel, toasts, desktop notifications and hook intake work for Claude Code and Codex.
+> Status: early (v0.7.0). Pet window, session panel, toasts, desktop notifications and hook intake work for Claude Code and Codex.
 > Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)). Allow/Deny from the dock works for local and remote sessions (see [Allow / Deny](#allow--deny-from-the-dock)).
+
+## Contents
+
+- [Screenshots](#screenshots)
+- [Install](#install)
+- [Run from source](#run-from-source)
+- [Local Claude Code](#local-claude-code)
+- [Moods, reminders and cost](#moods-reminders-and-cost)
+- [Codex CLI](#codex-cli)
+- [Allow / Deny from the dock](#allow--deny-from-the-dock)
+- [Quick replies and the reply summary](#quick-replies-and-the-reply-summary)
+- [GNOME on Wayland](#gnome-on-wayland)
+- [Remote servers over SSH](#remote-servers-over-ssh)
+- [Configuration](#configuration)
+- [How it works](#how-it-works)
+- [Layout](#layout)
+- [Licence](#licence)
 
 ## Screenshots
 
@@ -190,7 +207,28 @@ bin/agentchi hosts list | add HOST | remove HOST   # tunnels without touching ho
 
 If port 47821 is busy on the server, set `{"ssh": "my-server", "remote_port": 47900}` in `hosts.json`, then run `hooks uninstall --ssh` and `hooks install --ssh` again. To check the tunnel, run on the server: `curl -s -X POST 127.0.0.1:47821/event -d '{}'` should answer with HTTP 204. Run only one Agentchi at a time, otherwise the second one cannot take the server port.
 
-Environment: `AGENTCHI_ADDR` (listen address), `AGENTCHI_LANG=vi|en` (UI language, defaults to `LANG`), `AGENTCHI_NOTIFY=0` (turn off desktop notifications), `AGENTCHI_TRAY=0` (no tray icon), `AGENTCHI_BACKEND=x11|wayland|auto` (see [GNOME on Wayland](#gnome-on-wayland)). Language, pet size, theme, sound and the moods are picked in the settings (button on the session panel, left click on the tray icon, or the tray menu) and saved in `~/.config/agentchi/settings.json`; a saved language wins over `AGENTCHI_LANG` / `LANG`.
+## Configuration
+
+Environment variables:
+
+| Variable | Effect |
+|---|---|
+| `AGENTCHI_ADDR` | listen address of the hook server (default `127.0.0.1:47821`) |
+| `AGENTCHI_LANG=vi\|en` | UI language, defaults to `LANG` |
+| `AGENTCHI_NOTIFY=0` | turn off desktop notifications |
+| `AGENTCHI_TRAY=0` | no tray icon |
+| `AGENTCHI_BACKEND=x11\|wayland\|auto` | see [GNOME on Wayland](#gnome-on-wayland) |
+
+Files in `~/.config/agentchi/`:
+
+| File | What |
+|---|---|
+| `settings.json` | language, pet size, theme, sound and the moods (`hungry`, `doze`, `lunch`, `leave`, `hide_cost`, `test_toast`). Picked in Settings (button on the session panel, left click on the tray icon, or the tray menu); a saved language wins over `AGENTCHI_LANG` / `LANG` |
+| `window.json` | where you left the pet |
+| `hosts.json` | SSH servers whose tunnels Agentchi keeps open |
+| `prices.json` | optional price overrides for the cost estimate |
+| `reminders.json` | which reminders fired today and the last line used |
+
 
 ## How it works
 
