@@ -36,9 +36,13 @@ type Question struct {
 	Multi    bool     `json:"multi"`
 }
 
-// Request is one pending permission prompt, or (Kind "question") one AskUserQuestion call.
+// Request is one pending permission prompt, or (Kind "question") one AskUserQuestion call, or (Kind "reply") the
+// quick replies offered when an agent stops.
 type Request struct {
-	Kind        string          `json:"kind"` // "permission" or "question"
+	Kind        string          `json:"kind"`              // "permission", "question" or "reply"
+	Replies     []string        `json:"replies,omitempty"` // labels of the buttons of a reply card
+	ReplyTexts  []string        `json:"-"`                 // what each button sends to the agent, same order as Replies
+	Until       time.Time       `json:"until,omitempty"`   // a reply card waits until then
 	Questions   []Question      `json:"questions,omitempty"`
 	Agent       string          `json:"agent"` // "claude" or "codex"
 	Hook        string          `json:"-"`     // the hook event that asked: PermissionRequest or PreToolUse
@@ -60,6 +64,7 @@ type Decision struct {
 	Suggestion *Suggestion       // set when the user picked one of the suggestions (always an allow)
 	Answers    map[string]string // question text -> answer, for a question
 	Skip       bool              // "answer in the terminal": no decision
+	Text       string            // the reply text picked on a reply card
 }
 
 // Outcome says how Wait ended.
@@ -97,6 +102,9 @@ func (b *Broker) Wait(r Request, timeout time.Duration, done <-chan struct{}) (D
 	b.seq++
 	r.ID = fmt.Sprintf("p%d", b.seq)
 	r.Since = b.now()
+	if r.Kind == "reply" {
+		r.Until = r.Since.Add(timeout)
+	}
 	e := &entry{req: r, ch: make(chan Decision, 1), off: make(chan struct{})}
 	b.pend[r.ID] = e
 	b.mu.Unlock()
@@ -131,6 +139,12 @@ func (b *Broker) Decide(id, choice string) error {
 	case choice == "deny":
 	case choice == "skip":
 		d.Skip = true
+	case strings.HasPrefix(choice, "r"):
+		var n int
+		if _, err := fmt.Sscanf(choice[1:], "%d", &n); err != nil || e.req.Kind != "reply" || n < 0 || n >= len(e.req.ReplyTexts) {
+			return errors.New("unknown reply")
+		}
+		d = Decision{Allow: true, Text: e.req.ReplyTexts[n]}
 	case strings.HasPrefix(choice, "s"):
 		var n int
 		if _, err := fmt.Sscanf(choice[1:], "%d", &n); err != nil || n < 0 || n >= len(e.req.Suggestions) {
@@ -250,5 +264,15 @@ func Output(d Decision) []byte {
 		"hookEventName": "PermissionRequest",
 		"decision":      dec,
 	}})
+	return b
+}
+
+// ReplyPrefix goes in front of a tapped reply, so the agent knows where the words came from.
+const ReplyPrefix = "The user replied from Agentchi: "
+
+// StopReply is what the Stop hook prints for the reply the user tapped: decision "block" with the text as the reason
+// makes both Claude Code and Codex carry on with it as their next instruction.
+func StopReply(text string) []byte {
+	b, _ := json.Marshal(map[string]any{"decision": "block", "reason": ReplyPrefix + text})
 	return b
 }

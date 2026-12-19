@@ -1,6 +1,7 @@
 package hook
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -100,4 +101,34 @@ func TestParseUsage(t *testing.T) {
 	if err != nil || u.In != 10 || u.Out != 20 || u.CacheRead != 30 || u.CacheWrite != 40 {
 		t.Fatalf("%+v %v", e.Usage, err)
 	}
+}
+
+func TestCodexTestOutcome(t *testing.T) {
+	cases := []struct{ out, want string }{
+		{"ok  \tgithub.com/x/y\t0.012s", "pass"},
+		{"--- FAIL: TestA (0.00s)\nFAIL\tgithub.com/x/y\t0.01s", "fail"},
+		{"===== 3 passed in 0.5s =====", "pass"},
+		{"===== 1 failed, 3 passed in 0.5s =====", "fail"},
+		{"test result: ok. 5 passed; 0 failed; 0 ignored", "pass"},
+		{"Tests:       2 failed, 5 passed, 7 total", "fail"},
+		{"npm ERR! Test failed", "fail"},
+		{"building...", ""},
+	}
+	for _, c := range cases {
+		body := `{"session_id":"c","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"go test ./..."},"tool_response":` + mustJSON(c.out) + `}`
+		e, err := Parse(strings.NewReader(body), "h", "codex")
+		if err != nil || e.Test != c.want {
+			t.Errorf("%q: test=%q want %q (%v)", c.out, e.Test, c.want, err)
+		}
+	}
+	// Not a test command: nothing to judge.
+	e, _ := Parse(strings.NewReader(`{"session_id":"c","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":"ok"}`), "h", "codex")
+	if e.Test != "" {
+		t.Fatalf("ls judged as a test: %q", e.Test)
+	}
+}
+
+func mustJSON(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
 }

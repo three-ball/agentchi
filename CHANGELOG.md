@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (planned v0.9.0)
+
+- **Reply cards**: when Claude Code or Codex stops, Mochi offers your templates (default: LGTM, Commit & Push, Review). One tap and the agent carries on with that text; no tap, Dismiss, or a new prompt in the terminal and the turn ends as usual. How: the `Stop` hook waits for the dock (up to the wait you chose) and prints `{"decision":"block","reason":"The user replied from Agentchi: <text>"}`. Settings: wait (off/15/30/60/120 s, default 30) and an editor for the templates, one per line as `Label | text` (up to 6; `reply_wait` and `reply_templates` in `settings.json`; `POST /api/settings` takes `ReplyWait` and `ReplyTemplates`). The tap is only possible from the dock window itself (`/ui/permissions/decide`), never from a remote machine. **Run `agentchi hooks install` again** (and with `--ssh HOST`, also `--agent codex`): the Stop hook now has a 130 s timeout and prints the server's answer
+- **Codex sunglasses**: a passing test run (`go test`, `pytest`, ...) in a Codex session drops the sunglasses, a failing one takes them off. Codex tells hooks the command's output but not its exit code, so Agentchi reads the output (`ok`, `PASS`, `N passed` against `FAIL`, `N failed`, `panic:`, `Traceback`, ...); when it is unclear the glasses stay as they are
+- **Codex tokens and cost**: the Codex Stop hook reads the session's rollout (last `token_count`, model of the last turn) with `python3`, locally and over SSH. Cached input is counted as cache read; GPT-5 and Codex models get reference prices (`gpt-5`, `codex`: $1.25 / $10 per million, override in `prices.json`)
+- **Reminder times in Settings**: lunch and leave reminders have `-` / `+` buttons (15 minutes a step, which also switch the reminder on) next to the on/off toggle
+- Fix: the doze zzz bubble rose over the session panel; it now sits on Mochi's head room and can never reach the panel (the hungry bubble moves with it)
+
 ## 0.8.1 (2026-12-18)
 
 - Settings: the real whip row is labelled "Real whip" / "Roi thật" (the longer v0.8.0 label wrapped onto two lines)

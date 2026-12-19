@@ -5,7 +5,7 @@ import json, os, sys
 MARKER = "# agentchi"
 EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "Notification", "PermissionRequest", "PreToolUse", "Stop", "SessionEnd"]
 CODEX_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop"]
-PERMISSION_TIMEOUT = 130  # seconds; must outlast the server wait (110 s) and the curl limit (125 s)
+PERMISSION_TIMEOUT = 130  # seconds (PermissionRequest and Stop); must outlast the server waits (110 s, 120 s) and the curl limit (125 s)
 
 
 def events_of(agent):
@@ -33,11 +33,34 @@ d["agentchi_usage"]={"by_model":b}
 print(json.dumps(d))"""
 
 
+CODEX_USAGE_SCRIPT = """import sys,json
+d=json.load(sys.stdin)
+t={}
+m=""
+for l in open(d["transcript_path"]):
+    try:
+        o=json.loads(l)
+        p=o["payload"]
+        if o.get("type")=="turn_context" and p.get("model"):
+            m=p["model"]
+        elif o.get("type")=="event_msg" and p.get("type")=="token_count" and p.get("info"):
+            t=p["info"]["total_token_usage"]
+    except Exception:
+        pass
+if t:
+    c=int(t.get("cached_input_tokens") or 0)
+    d["agentchi_usage"]={"by_model":{m:[max(int(t.get("input_tokens") or 0)-c,0),int(t.get("output_tokens") or 0),c,0]}}
+    print(json.dumps(d))"""
+
+REPLY_CURL_TIMEOUT = 125  # seconds; outlasts the longest wait for a reply tap (120 s)
+
+
 def stop_command(addr, agent):
     q = "&agent=codex" if agent == "codex" else ""
-    return ('D=$(cat); U=$(printf \'%%s\' "$D" | python3 -c \'%s\' 2>/dev/null); printf \'%%s\' "${U:-$D}" | curl -s -m 2 -X POST '
-            '"http://%s/event?host=$(hostname)%s" --data-binary @- >/dev/null 2>&1 || true %s'
-            % (USAGE_SCRIPT, addr, q, MARKER))
+    script = CODEX_USAGE_SCRIPT if agent == "codex" else USAGE_SCRIPT
+    return ('D=$(cat); U=$(printf \'%%s\' "$D" | python3 -c \'%s\' 2>/dev/null); printf \'%%s\' "${U:-$D}" | curl -sf -m %d -X POST '
+            '"http://%s/event?host=$(hostname)%s" --data-binary @- 2>/dev/null || true %s'
+            % (script, REPLY_CURL_TIMEOUT, addr, q, MARKER))
 
 
 def command(addr, agent):
@@ -63,12 +86,16 @@ def hook_entry(ev, addr, agent):
     e = {"hooks": [h]}
     if agent == "codex":
         e["matcher"] = ""
+        if ev == "Stop":
+            h["command"] = stop_command(addr, agent)
+            h["timeout"] = PERMISSION_TIMEOUT
         if ev == "PermissionRequest":
             h["command"] = permission_command(addr, agent)
             h["timeout"] = PERMISSION_TIMEOUT
         return e
     if ev == "Stop":
         h["command"] = stop_command(addr, agent)
+        h["timeout"] = PERMISSION_TIMEOUT  # blocks while the dock offers reply cards
     if ev == "PostToolUse":
         h["command"] = post_tool_command(addr, agent)
     if ev in ("PermissionRequest", "PreToolUse"):

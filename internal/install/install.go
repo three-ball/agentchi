@@ -41,8 +41,9 @@ func agentQuery(agent string) string {
 	return ""
 }
 
-// PermissionTimeout is the hook timeout (seconds) written for PermissionRequest. That hook blocks while the dock waits
-// for an answer, so it must outlast server.DefaultPermTimeout (110 s) and the curl limit below (125 s).
+// PermissionTimeout is the hook timeout (seconds) written for PermissionRequest and Stop. Those hooks block while the dock
+// waits for an answer, so it must outlast server.DefaultPermTimeout (110 s), the longest reply wait (120 s) and the curl
+// limits (125 s).
 const PermissionTimeout = 130
 
 // Command returns the shell command a hook runs. It never fails, so Claude
@@ -89,11 +90,42 @@ for k,u in m.values():
 d["agentchi_usage"]={"by_model":b}
 print(json.dumps(d))`
 
-// StopCommand is the command of the Claude Code Stop hook: the same as Command, but the payload first passes through
-// usageScript so Agentchi also learns the session's token usage, on this machine or on a remote one over SSH.
-// Without python3, or when the script fails, the original payload is posted as it was.
+// codexUsageScript is usageScript for a Codex rollout: the last token_count event holds the session's running total
+// (input tokens include the cached ones, so those are split off) and the last turn_context names the model. It must
+// not contain a single quote either, and it is mirrored in remote.py.
+const codexUsageScript = `import sys,json
+d=json.load(sys.stdin)
+t={}
+m=""
+for l in open(d["transcript_path"]):
+    try:
+        o=json.loads(l)
+        p=o["payload"]
+        if o.get("type")=="turn_context" and p.get("model"):
+            m=p["model"]
+        elif o.get("type")=="event_msg" and p.get("type")=="token_count" and p.get("info"):
+            t=p["info"]["total_token_usage"]
+    except Exception:
+        pass
+if t:
+    c=int(t.get("cached_input_tokens") or 0)
+    d["agentchi_usage"]={"by_model":{m:[max(int(t.get("input_tokens") or 0)-c,0),int(t.get("output_tokens") or 0),c,0]}}
+    print(json.dumps(d))`
+
+// ReplyCurlTimeout is the curl limit (seconds) of the Stop hook: it outlasts the longest wait for a reply tap (120 s).
+const ReplyCurlTimeout = 125
+
+// StopCommand is the command of the Stop hook: the same as Command, but the payload first passes through the usage
+// script of the agent so Agentchi also learns the session's token usage, on this machine or on a remote one over SSH.
+// Without python3, or when the script fails, the original payload is posted as it was. What Agentchi answers is
+// printed: when the user taps a reply card that is {"decision":"block","reason":...}, which makes the agent carry on;
+// otherwise nothing, and the agent stops as usual.
 func StopCommand(addr, agent string) string {
-	return fmt.Sprintf(`D=$(cat); U=$(printf '%%s' "$D" | python3 -c '%s' 2>/dev/null); printf '%%s' "${U:-$D}" | curl -s -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- >/dev/null 2>&1 || true %s`, usageScript, addr, agentQuery(agent), Marker)
+	script := usageScript
+	if agent == "codex" {
+		script = codexUsageScript
+	}
+	return fmt.Sprintf(`D=$(cat); U=$(printf '%%s' "$D" | python3 -c '%s' 2>/dev/null); printf '%%s' "${U:-$D}" | curl -sf -m %d -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- 2>/dev/null || true %s`, script, ReplyCurlTimeout, addr, agentQuery(agent), Marker)
 }
 
 // hookEntry is the hooks entry Agentchi adds for event ev.
@@ -102,6 +134,10 @@ func hookEntry(ev, addr, agent string) map[string]any {
 	e := map[string]any{"hooks": []any{h}}
 	if agent == "codex" { // Codex has no AskUserQuestion; only PermissionRequest blocks for an answer
 		e["matcher"] = ""
+		if ev == "Stop" {
+			h["command"] = StopCommand(addr, agent)
+			h["timeout"] = PermissionTimeout
+		}
 		if ev == "PermissionRequest" {
 			h["command"] = PermissionCommand(addr, agent)
 			h["timeout"] = PermissionTimeout
@@ -110,6 +146,7 @@ func hookEntry(ev, addr, agent string) map[string]any {
 	}
 	if ev == "Stop" {
 		h["command"] = StopCommand(addr, agent)
+		h["timeout"] = PermissionTimeout // blocks while the dock offers reply cards
 	}
 	if ev == "PostToolUse" {
 		h["command"] = PostToolCommand(addr, agent)

@@ -2,6 +2,7 @@ package config
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -144,5 +145,41 @@ func TestPlaceAndClampAcrossMonitors(t *testing.T) {
 	// Pet at the top of the portrait monitor: panel flips down.
 	if l := Place(Rect{X: 900, Y: 0, W: 128, H: 144}, 400, 300, desk); !l.FlipY || l.Y != 0 {
 		t.Fatalf("portrait top: %+v", l)
+	}
+}
+
+func TestReplyTemplates(t *testing.T) {
+	if got := (Settings{}).Templates(); len(got) != len(DefaultReplies) || got[0].Label != "LGTM" || got[1].Label != "Commit & Push" {
+		t.Fatalf("defaults %+v", got)
+	}
+	s := Settings{ReplyTemplates: []string{"Ship | commit and push", "  ", "plain text", "| only text", "label |"}}.Normalize()
+	if len(s.ReplyTemplates) != 4 {
+		t.Fatalf("blank line kept: %q", s.ReplyTemplates)
+	}
+	got := s.Templates()
+	want := []Template{{"Ship", "commit and push"}, {"plain text", "plain text"}, {"only text", "only text"}, {"label", "label"}}
+	for i, w := range want {
+		if got[i] != w {
+			t.Errorf("%d: %+v want %+v", i, got[i], w)
+		}
+	}
+	long := Settings{ReplyTemplates: []string{strings.Repeat("é", 100)}}.Templates()[0]
+	if len([]rune(long.Label)) != MaxLabelRunes {
+		t.Fatalf("label %d runes", len([]rune(long.Label)))
+	}
+	many := Settings{ReplyTemplates: []string{"1", "2", "3", "4", "5", "6", "7", "8"}}.Normalize()
+	if len(many.ReplyTemplates) != MaxTemplates {
+		t.Fatalf("%d templates kept", len(many.ReplyTemplates))
+	}
+}
+
+func TestReplySeconds(t *testing.T) {
+	for in, want := range map[int]int{0: 30, -1: 0, 15: 15, 120: 120} {
+		if got := (Settings{ReplyWait: in}).ReplySeconds(); got != want {
+			t.Errorf("wait %d: %d want %d", in, got, want)
+		}
+	}
+	if (Settings{ReplyWait: 7}).Normalize().ReplyWait != 0 {
+		t.Fatal("unknown wait kept")
 	}
 }

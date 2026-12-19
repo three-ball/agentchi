@@ -108,10 +108,14 @@ func TestPermissionHookBlocksWithLongTimeout(t *testing.T) {
 	if h["timeout"] != float64(PermissionTimeout) {
 		t.Fatalf("timeout %v", h["timeout"])
 	}
-	// The other hooks stay fire-and-forget with no custom timeout.
+	// Stop waits for a reply tap too; the other hooks stay fire-and-forget with no custom timeout.
 	s := read(t, p)["hooks"].(map[string]any)["Stop"].([]any)[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)
-	if _, has := s["timeout"]; has || !strings.Contains(s["command"].(string), "/event?host=") {
+	if s["timeout"] != float64(PermissionTimeout) || !strings.Contains(s["command"].(string), "/event?host=") {
 		t.Fatalf("Stop hook %v", s)
+	}
+	u := read(t, p)["hooks"].(map[string]any)["UserPromptSubmit"].([]any)[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)
+	if _, has := u["timeout"]; has {
+		t.Fatalf("UserPromptSubmit hook %v", u)
 	}
 }
 
@@ -206,7 +210,7 @@ func TestStopCommandSumsTranscript(t *testing.T) {
 	}
 	os.WriteFile(tr, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
 	// Replace curl by cat so the command prints what it would post.
-	cmd := strings.Replace(StopCommand("127.0.0.1:1", "claude"), `curl -s -m 2 -X POST "http://127.0.0.1:1/event?host=$(hostname)" --data-binary @- >/dev/null 2>&1`, "cat", 1)
+	cmd := strings.Replace(StopCommand("127.0.0.1:1", "claude"), `curl -sf -m 125 -X POST "http://127.0.0.1:1/event?host=$(hostname)" --data-binary @- 2>/dev/null`, "cat", 1)
 	c := exec.Command("sh", "-c", cmd)
 	c.Stdin = strings.NewReader(`{"session_id":"s","hook_event_name":"Stop","transcript_path":"` + tr + `"}`)
 	out, err := c.Output()
@@ -249,5 +253,62 @@ func TestPostToolUseKeepsStdout(t *testing.T) {
 	}
 	if !strings.Contains(cmd("UserPromptSubmit"), ">/dev/null 2>&1") {
 		t.Fatal("other hooks stay silent")
+	}
+}
+
+// The Codex Stop command reads the running total of the rollout (last token_count) and the model of the last turn.
+func TestCodexStopCommandReadsRollout(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 not installed")
+	}
+	dir := t.TempDir()
+	tr := filepath.Join(dir, "rollout.jsonl")
+	lines := []string{
+		`{"type":"session_meta","payload":{"id":"x"}}`,
+		`{"type":"turn_context","payload":{"model":"gpt-5.5"}}`,
+		`{"type":"event_msg","payload":{"type":"token_count","info":null}}`,
+		`{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":60,"output_tokens":7,"total_tokens":107}}}}`,
+		`{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":300,"cached_input_tokens":200,"output_tokens":20,"total_tokens":320}}}}`,
+	}
+	os.WriteFile(tr, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
+	cmd := strings.Replace(StopCommand("127.0.0.1:1", "codex"), `curl -sf -m 125 -X POST "http://127.0.0.1:1/event?host=$(hostname)&agent=codex" --data-binary @- 2>/dev/null`, "cat", 1)
+	if !strings.Contains(cmd, "cat ") && !strings.Contains(cmd, "| cat") {
+		t.Fatalf("curl not replaced: %s", cmd)
+	}
+	c := exec.Command("sh", "-c", cmd)
+	c.Stdin = strings.NewReader(`{"session_id":"s","hook_event_name":"Stop","transcript_path":"` + tr + `"}`)
+	out, err := c.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Usage struct {
+			ByModel map[string][4]int64 `json:"by_model"`
+		} `json:"agentchi_usage"`
+	}
+	if err := json.Unmarshal(out, &got); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if got.Usage.ByModel["gpt-5.5"] != [4]int64{100, 20, 200, 0} || len(got.Usage.ByModel) != 1 {
+		t.Fatalf("usage %v", got.Usage.ByModel)
+	}
+	// A rollout without any count: the payload goes through untouched.
+	os.WriteFile(tr, []byte(lines[0]+"\n"), 0o644)
+	c = exec.Command("sh", "-c", cmd)
+	c.Stdin = strings.NewReader(`{"session_id":"s","hook_event_name":"Stop","transcript_path":"` + tr + `"}`)
+	out, _ = c.Output()
+	if strings.Contains(string(out), "agentchi_usage") {
+		t.Fatalf("usage invented: %s", out)
+	}
+}
+
+// Both Stop hooks wait for a reply tap, so they carry the long timeout.
+func TestStopHookHasReplyTimeout(t *testing.T) {
+	for _, agent := range []string{"claude", "codex"} {
+		e := hookEntry("Stop", "127.0.0.1:47821", agent)
+		h := e["hooks"].([]any)[0].(map[string]any)
+		if h["timeout"] != PermissionTimeout || !strings.Contains(h["command"].(string), "curl -sf -m 125") {
+			t.Fatalf("%s: %v", agent, h)
+		}
 	}
 }

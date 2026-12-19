@@ -13,13 +13,14 @@ import (
 
 // payload is the subset of the Claude Code hook JSON that Agentchi reads.
 type payload struct {
-	SessionID        string `json:"session_id"`
-	CWD              string `json:"cwd"`
-	HookEventName    string `json:"hook_event_name"`
-	Message          string `json:"message"`
-	NotificationType string `json:"notification_type"`
-	LastMessage      string `json:"last_assistant_message"`
-	ToolName         string `json:"tool_name"`
+	SessionID        string          `json:"session_id"`
+	CWD              string          `json:"cwd"`
+	HookEventName    string          `json:"hook_event_name"`
+	Message          string          `json:"message"`
+	NotificationType string          `json:"notification_type"`
+	LastMessage      string          `json:"last_assistant_message"`
+	ToolName         string          `json:"tool_name"`
+	ToolResponse     json.RawMessage `json:"tool_response"`
 	ToolInput        struct {
 		Command string `json:"command"`
 	} `json:"tool_input"`
@@ -39,6 +40,28 @@ var testCmd = regexp.MustCompile(`(?i)(^|[\s;&|(])(` +
 // IsTestCommand reports whether a shell command runs a test suite (go test, pytest, npm test, cargo test, ...).
 func IsTestCommand(cmd string) bool { return testCmd.MatchString(cmd) }
 
+var (
+	// Codex tells a hook the output of a command but not its exit code, so a test run is judged by what it printed.
+	failOut = regexp.MustCompile(`(^|\s)(FAIL|FAILED|FAILURES?|ERRORS?|panic:|Traceback)\b|--- FAIL|npm ERR!|\b[1-9][0-9]* (failed|failures?|errors?)\b`)
+	passOut = regexp.MustCompile(`(?m)^ok\s|\bPASS\b|\bpassed\b|test result: ok|\b0 failed\b|All tests passed`)
+)
+
+// OutputOutcome reads what a test command printed (the tool_response of a hook): "fail" when it shows a failure,
+// "pass" when it shows a pass and no failure, "" when it is not clear (the sunglasses then stay as they are).
+func OutputOutcome(resp json.RawMessage) string {
+	var text string
+	if json.Unmarshal(resp, &text) != nil {
+		text = string(resp)
+	}
+	switch {
+	case failOut.MatchString(text):
+		return "fail"
+	case passOut.MatchString(text):
+		return "pass"
+	}
+	return ""
+}
+
 // maxLast caps the stored last message (runes); the panel shows a scrollable excerpt.
 const maxLast = 2000
 
@@ -56,7 +79,7 @@ func ParseClaude(r io.Reader, host string) (state.Event, error) { return Parse(r
 // Parse reads one hook payload of agent ("claude" or "codex"; both send the same fields for the events Agentchi uses).
 func Parse(r io.Reader, host, agent string) (state.Event, error) {
 	var p payload
-	if err := json.NewDecoder(io.LimitReader(r, 1<<16)).Decode(&p); err != nil {
+	if err := json.NewDecoder(io.LimitReader(r, 1<<22)).Decode(&p); err != nil {
 		return state.Event{}, err
 	}
 	if p.SessionID == "" {
@@ -89,9 +112,13 @@ func Parse(r io.Reader, host, agent string) (state.Event, error) {
 		e.Status = state.Working
 		// PostToolUse only fires for a tool that succeeded, PostToolUseFailure for one that failed.
 		if p.ToolName == "Bash" && IsTestCommand(p.ToolInput.Command) {
-			e.Test = "pass"
-			if p.HookEventName == "PostToolUseFailure" {
-				e.Test = "fail"
+			if agent == "codex" { // no PostToolUseFailure and no exit code: judge by the output
+				e.Test = OutputOutcome(p.ToolResponse)
+			} else {
+				e.Test = "pass"
+				if p.HookEventName == "PostToolUseFailure" {
+					e.Test = "fail"
+				}
 			}
 		}
 	case "Notification", "PermissionRequest":

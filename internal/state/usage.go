@@ -48,6 +48,7 @@ func DefaultPrices() Prices {
 		Models: []PriceEntry{
 			{"opus-4-1", Price{15, 75}}, {"opus-4-0", Price{15, 75}}, {"opus-4-2", Price{15, 75}}, {"claude-opus-4", Price{5, 25}},
 			{"opus", Price{5, 25}}, {"haiku", Price{1, 5}}, {"sonnet", Price{3, 15}}, {"fable", Price{3, 15}},
+			{"gpt-5", Price{1.25, 10}}, {"codex", Price{1.25, 10}}, // OpenAI: cached input is billed at 0.1x too
 		},
 		Fallback: Price{3, 15},
 	}
