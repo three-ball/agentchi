@@ -58,6 +58,10 @@ type Moods struct {
 	LunchAt   string `json:"lunchAt,omitempty"`
 	LeaveAt   string `json:"leaveAt,omitempty"` // "HH:MM": the end of the working day (Mochi is not hungry after it)
 
+	LowQuota int `json:"lowQuota"` // remind at this percent of quota left, 0 = off
+	Break    int `json:"break"`    // minutes of continuous work before the stretch reminder, 0 = off
+	Water    int `json:"water"`    // minutes between drink-water reminders, 0 = off
+
 	ReplyWait      int      `json:"replyWait"`      // seconds the dock offers reply cards after a stop, 0 = off
 	ReplyTemplates []string `json:"replyTemplates"` // the lines in use ("Label | text"), for the editor in Settings
 }
@@ -169,6 +173,19 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	// POST /quota: the status line of Claude Code (install.StatuslineCommand) posts its JSON here; only the rate limits
+	// are read. They are the account's, so any host may report them.
+	mux.HandleFunc("/quota", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		q, ok := hook.ParseQuota(http.MaxBytesReader(w, r.Body, 1<<20))
+		if ok {
+			store.SetQuota(q)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	// POST /api/whip: one hit of the whip. Body {"Session":"host/id"} aims at one session, empty at every working one.
 	mux.HandleFunc("/api/whip", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || o.whip == nil {
@@ -247,7 +264,7 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		}
 		moods := Moods{Hungry: st.HungryMin(), Doze: st.DozeMin(), Lunch: st.LunchAt() != "", Leave: st.LeaveAt() != "",
 			Cost: !st.HideCost, TestToast: st.TestToast, LunchAt: st.LunchAt(), LeaveAt: st.LeaveAt(),
-			ReplyWait: st.ReplySeconds(), ReplyTemplates: replyLines(st)}
+			ReplyWait: st.ReplySeconds(), ReplyTemplates: replyLines(st), LowQuota: st.LowQuotaPct(), Break: st.BreakMin(), Water: st.WaterMin()}
 		wi := WhipInfo{Real: st.RealWhip}
 		if o.whip != nil {
 			wi.Notice = o.whip.LastNotice()
@@ -305,6 +322,8 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			RealWhip            *bool
 			ReplyWait           *int
 			ReplyTemplates      *[]string
+			LowQuota, Break     *int
+			Water               *int
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -362,6 +381,20 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			}
 			if *c.in != "off" && *c.in != "" && !config.ClockOK(*c.in) {
 				http.Error(w, "time must be HH:MM or off", http.StatusBadRequest)
+				return
+			}
+			*c.out = *c.in
+		}
+		for _, c := range []struct {
+			in      *int
+			out     *int
+			choices []int
+		}{{req.LowQuota, &cur.LowQuota, config.LowQuotaChoices}, {req.Break, &cur.Break, config.BreakChoices}, {req.Water, &cur.Water, config.WaterChoices}} {
+			if c.in == nil {
+				continue
+			}
+			if !slices.Contains(c.choices, *c.in) {
+				http.Error(w, "unknown choice", http.StatusBadRequest)
 				return
 			}
 			*c.out = *c.in

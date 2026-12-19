@@ -37,7 +37,9 @@ The `|| true` keeps Claude Code working when Agentchi is not running.
 | Notification | need |
 | PermissionRequest | need, and the dock can answer it (see below) |
 | Stop | done. `hooks install` writes a Stop command that first runs a small `python3 -c` over `transcript_path` and posts the token totals (`agentchi_usage`) with the payload; without python3 it posts the plain payload. The hook then **waits for a reply card** (timeout 130 s, see below) |
-| StopFailure | error |
+| StopFailure | error. With `error: rate_limit` Mochi shows the exhausted pose (and the time the quota is back, if the status line reported it) |
+| PreCompact, PostCompact | no state change: Mochi gets a full belly while Claude compacts, then burps |
+| SubagentStart, SubagentStop | no state change: a tiny Mochi per running subagent (`agent_id`) |
 | SessionEnd | session removed |
 
 **Remote machines (SSH).** Agentchi can keep an SSH reverse tunnel open for you and install the hooks on the server:
@@ -99,3 +101,10 @@ Research notes, from the Claude Code docs (hooks and Agent SDK "user input" page
 
 The text of Claude's last message in the `Stop` payload (`last_assistant_message`) feeds the toast and notification summary;
 `transcript_path` may lag behind, so Agentchi does not read it.
+
+
+## Quota from the status line (optional)
+
+The low-quota warning and the "comes back at 16:30" time need the numbers Claude Code gives only to a status line command (`rate_limits.five_hour.used_percentage`, `resets_at`, and the same for `seven_day`; claude.ai Pro/Max only, after the first response of a session). `agentchi hooks install --statusline` (also `--ssh HOST`) points `statusLine` at a small wrapper that posts that JSON to Agentchi (`POST /quota`, in the background, 1 s limit) and then runs your own status line command on the same input, so what you see does not change. The wrapper keeps your command in `B='<base64>'` at the front, and `agentchi hooks uninstall` writes it back (or removes `statusLine` if you had none). Without a status line of your own the line stays empty, and Claude Code then hides a few footer hints, which is why this is opt-in.
+
+Only the CLI (and terminals inside IDEs) run the status line. The Claude Desktop app's Code tab ignores `statusLine` (open issue anthropics/claude-code#41456 when this was written), so there the exhausted pose still works, from the `StopFailure` hook, but it cannot show the time the quota is back, and there is no low-quota warning.

@@ -3,12 +3,14 @@
 package install
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -17,7 +19,8 @@ import (
 const Marker = "# agentchi"
 
 // Events are the Claude Code hook events Agentchi listens to.
-var Events = []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "Notification", "PermissionRequest", "PreToolUse", "Stop", "SessionEnd"}
+// StopFailure (rate limits), PreCompact / PostCompact and SubagentStart / SubagentStop drive the care features of v0.9.
+var Events = []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "Notification", "PermissionRequest", "PreToolUse", "Stop", "StopFailure", "PreCompact", "PostCompact", "SubagentStart", "SubagentStop", "SessionEnd"}
 
 // CodexEvents are the Codex CLI hook events (Codex has no Notification, SessionEnd or StopFailure).
 var CodexEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop"}
@@ -352,4 +355,93 @@ func normalize(e any) any {
 	var out any
 	_ = json.Unmarshal(b, &out)
 	return out
+}
+
+// StatusMarker ends the status line command Agentchi writes. The command also carries the user's own status line
+// (base64 in B), which it keeps running, so Uninstall can put it back.
+const StatusMarker = "# agentchi-statusline"
+
+var statusOrig = regexp.MustCompile(`^B='([A-Za-z0-9+/=]*)';`)
+
+// StatuslineCommand wraps orig (the user's status line command, may be empty): it posts the JSON Claude Code feeds a
+// status line to Agentchi's /quota (in the background, never delaying the line) and then runs orig on the same JSON.
+func StatuslineCommand(addr, orig string) string {
+	cmd := fmt.Sprintf(`B='%s'; D=$(cat); printf '%%s' "$D" | curl -s -m 1 -X POST "http://%s/quota?host=$(hostname)" --data-binary @- >/dev/null 2>&1 &`,
+		base64.StdEncoding.EncodeToString([]byte(orig)), addr)
+	if orig != "" {
+		cmd += ` printf '%s' "$D" | eval "$(printf %s "$B" | base64 -d)"`
+	}
+	return cmd + " " + StatusMarker
+}
+
+func statusIsOurs(cmd string) bool { return strings.HasSuffix(strings.TrimSpace(cmd), StatusMarker) }
+
+func statusOrigOf(cmd string) string {
+	m := statusOrig.FindStringSubmatch(cmd)
+	if m == nil {
+		return ""
+	}
+	b, _ := base64.StdEncoding.DecodeString(m[1])
+	return string(b)
+}
+
+// InstallStatusline makes Claude Code's status line report the rate limits to Agentchi, keeping the user's own
+// status line (its command, padding, ...) working. It returns false when it is already so.
+func InstallStatusline(path, addr string) (bool, error) {
+	m, err := load(path)
+	if err != nil {
+		return false, err
+	}
+	sl, _ := m["statusLine"].(map[string]any)
+	if m["statusLine"] != nil && sl == nil {
+		return false, errors.New(`"statusLine" in settings.json is not an object`)
+	}
+	if sl == nil {
+		sl = map[string]any{}
+	}
+	cmd, _ := sl["command"].(string)
+	if t, _ := sl["type"].(string); t != "" && t != "command" {
+		return false, fmt.Errorf("statusLine type %q is not supported", t)
+	}
+	orig := cmd
+	if statusIsOurs(cmd) {
+		orig = statusOrigOf(cmd)
+	}
+	want := StatuslineCommand(addr, orig)
+	if cmd == want && sl["type"] == "command" {
+		return false, nil
+	}
+	sl["type"], sl["command"] = "command", want
+	m["statusLine"] = sl
+	return true, save(path, m)
+}
+
+// UninstallStatusline puts the user's own status line back (or removes it when there was none).
+func UninstallStatusline(path string) (bool, error) {
+	m, err := load(path)
+	if err != nil {
+		return false, err
+	}
+	sl, _ := m["statusLine"].(map[string]any)
+	cmd, _ := sl["command"].(string)
+	if sl == nil || !statusIsOurs(cmd) {
+		return false, nil
+	}
+	if orig := statusOrigOf(cmd); orig != "" {
+		sl["command"] = orig
+	} else {
+		delete(m, "statusLine")
+	}
+	return true, save(path, m)
+}
+
+// StatuslineStatus reports whether the status line reports to Agentchi.
+func StatuslineStatus(path string) (bool, error) {
+	m, err := load(path)
+	if err != nil {
+		return false, err
+	}
+	sl, _ := m["statusLine"].(map[string]any)
+	cmd, _ := sl["command"].(string)
+	return statusIsOurs(cmd), nil
 }

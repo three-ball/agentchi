@@ -132,3 +132,36 @@ func mustJSON(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
 }
+
+func TestParseCareEvents(t *testing.T) {
+	e, _ := ParseClaude(strings.NewReader(`{"session_id":"s","hook_event_name":"StopFailure","error":"rate_limit","last_assistant_message":"API Error: Rate limit reached"}`), "h")
+	if e.Status != state.Error || e.Error != "rate_limit" {
+		t.Fatalf("%+v", e)
+	}
+	e, _ = ParseClaude(strings.NewReader(`{"session_id":"s","hook_event_name":"SubagentStart","agent_id":"a1","agent_type":"Explore"}`), "h")
+	if e.Status != "" || e.AgentID != "a1" || e.Hook != "SubagentStart" {
+		t.Fatalf("%+v", e)
+	}
+	for _, ev := range []string{"PreCompact", "PostCompact", "SubagentStop"} {
+		if e, err := ParseClaude(strings.NewReader(`{"session_id":"s","hook_event_name":"`+ev+`","trigger":"auto"}`), "h"); err != nil || e.Status != "" || e.Hook != ev {
+			t.Fatalf("%s %+v %v", ev, e, err)
+		}
+	}
+	e, _ = ParseClaude(strings.NewReader(`{"session_id":"s","hook_event_name":"Notification","notification_type":"quota_auto_resume_fired"}`), "h")
+	if e.Status != state.Working {
+		t.Fatalf("%+v", e)
+	}
+}
+
+func TestParseQuota(t *testing.T) {
+	q, ok := ParseQuota(strings.NewReader(`{"model":{},"rate_limits":{"five_hour":{"used_percentage":23.5,"resets_at":1738425600},"seven_day":{"used_percentage":41.2}}}`))
+	if !ok || q.FiveHour == nil || q.FiveHour.Used != 23.5 || q.FiveHour.ResetsAt.Unix() != 1738425600 || q.SevenDay != nil {
+		t.Fatalf("%+v %v", q, ok)
+	}
+	if _, ok := ParseQuota(strings.NewReader(`{"model":{}}`)); ok {
+		t.Fatal("no limits is not ok")
+	}
+	if _, ok := ParseQuota(strings.NewReader(`nonsense`)); ok {
+		t.Fatal("garbage is not ok")
+	}
+}

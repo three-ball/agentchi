@@ -221,7 +221,45 @@ type Settings struct {
 	// answer decision:block with the text, so the agent carries on without typing.
 	ReplyWait      int      `json:"reply_wait,omitempty"`      // seconds the Stop hook waits for a tap (default 30), -1 = off
 	ReplyTemplates []string `json:"reply_templates,omitempty"` // lines "Label | text" or just "text"; empty = DefaultReplies
+
+	// Care (v0.9). 0 means the default, -1 off.
+	LowQuota int `json:"low_quota,omitempty"` // remind when this percent of the quota (or less) is left (default 25)
+	Break    int `json:"break,omitempty"`     // minutes of continuous work before the stretch reminder (default 90)
+	Water    int `json:"water,omitempty"`     // minutes between drink-water reminders (default 60)
 }
+
+// Defaults and choices of the care reminders.
+const (
+	DefaultLowQuota = 25
+	DefaultBreak    = 90
+	DefaultWater    = 60
+)
+
+// Choices Settings offers (-1 is off).
+var (
+	LowQuotaChoices = []int{-1, 10, 25, 50}
+	BreakChoices    = []int{-1, 45, 60, 90, 120}
+	WaterChoices    = []int{-1, 30, 45, 60, 90}
+)
+
+func orDefault(v, def int) int {
+	switch {
+	case v < 0:
+		return 0
+	case v == 0:
+		return def
+	}
+	return v
+}
+
+// LowQuotaPct is the percent of quota left at which the dock warns, 0 when off.
+func (s Settings) LowQuotaPct() int { return orDefault(s.LowQuota, DefaultLowQuota) }
+
+// BreakMin is the minutes of continuous work before the stretch reminder, 0 when off.
+func (s Settings) BreakMin() int { return orDefault(s.Break, DefaultBreak) }
+
+// WaterMin is the minutes between the drink-water reminders, 0 when off.
+func (s Settings) WaterMin() int { return orDefault(s.Water, DefaultWater) }
 
 // Template is one reply the dock offers when an agent stops.
 type Template struct {
@@ -416,6 +454,14 @@ func (s Settings) Normalize() Settings {
 	}
 	if s.ReplyWait != 0 && !slices.Contains(ReplyWaitChoices, s.ReplyWait) {
 		s.ReplyWait = 0
+	}
+	for _, c := range []struct {
+		v       *int
+		choices []int
+	}{{&s.LowQuota, LowQuotaChoices}, {&s.Break, BreakChoices}, {&s.Water, WaterChoices}} {
+		if *c.v != 0 && !slices.Contains(c.choices, *c.v) {
+			*c.v = 0
+		}
 	}
 	var lines []string
 	for _, l := range s.ReplyTemplates {

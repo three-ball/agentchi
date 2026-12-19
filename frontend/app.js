@@ -6,6 +6,7 @@
     error: [6, 80], error_hold: [2, 600], wake: [4, 100], drag: [2, 150], poke: [3, 100], hover: [2, 300],
     hungry: [4, 500], eat: [6, 100], doze: [4, 400], // v0.7 moods
     whip_hit: [4, 80], run: [6, 70], strike: [4, 500], shake: [4, 100], // v0.8 whip
+    exhausted: [4, 400], full: [4, 250], burp: [6, 100], stretch: [6, 150], drink: [6, 120], // v0.9 care
   };
   const COLOR = { sleep: '#8A93A6', working: '#5B9DFF', need: '#FFA94D', done: '#43D18B', error: '#FF7A7A', idle: '#8A93A6', remind: '#43D18B' };
   const STR = {
@@ -19,6 +20,9 @@
           hungry: 'Mochi đói (phút)', doze: 'Ngủ gật (phút)', lunch: 'Nhắc ăn trưa', leave: 'Nhắc giờ về', cost: 'Hiện chi phí ~$', on: 'Bật',
           today: 'Hôm nay', turn: 'Lượt này', whole: 'Cả phiên', io: 'Vào / ra', cache: 'Cache đọc / ghi', est: 'Ước tính', tok: 'tok',
           priceNote: 'Giá API tham khảo theo model của phiên. Gói Pro/Max không trả theo token.',
+          tLow: (p) => 'Quota còn ' + p + '%', tLowSub: (t) => (t ? 'Hồi lúc ' + t : 'Sắp hết rồi'), tExh: 'Hết quota rồi, nghỉ chút', resets: (t) => 'Hồi lúc ' + t,
+          tBurp: 'Claude vừa quên bớt', tBurpSub: 'Nhắc lại ý chính nhé', tBreak: 'Đứng dậy vươn vai đi!', tWater: 'Uống ngụm nước nào', chipDone: 'Xong', chipLater: 'Để sau', chipDrank: 'Đã uống',
+          lowQuota: 'Quota thấp (%)', breakMin: 'Giải lao (phút)', waterMin: 'Uống nước (phút)',
           replyTitle: 'TRẢ LỜI NHANH', replySkip: 'Bỏ qua', replyWait: 'Thẻ trả lời (giây)', replyTpl: 'Mẫu trả lời', edit: 'Sửa', save: 'Lưu', defaults: 'Mặc định',
           replyHelp: 'Mỗi dòng một mẫu: Nhãn | nội dung (tối đa 6)', replySent: (l) => 'Đã gửi: ' + l, step: 'Chỉnh giờ (15 phút)',
           hooksMissing: 'Thiếu hook', hooksRun: 'Chạy lại', hooksOn: 'trên', perm: 'XIN QUYỀN', allow: 'Cho phép', deny: 'Từ chối', always: 'Luôn cho phép', mode: 'Chuyển chế độ', dirs: 'Thêm thư mục', last: 'Tin nhắn cuối' },
@@ -32,6 +36,9 @@
           hungry: 'Hungry after (min)', doze: 'Doze after (min)', lunch: 'Lunch reminder', leave: 'Leave reminder', cost: 'Show cost ~$', on: 'On',
           today: 'Today', turn: 'This turn', whole: 'Whole session', io: 'In / out', cache: 'Cache read / write', est: 'Estimate', tok: 'tok',
           priceNote: 'Reference API prices for the session model. Pro/Max plans are not billed per token.',
+          tLow: (p) => p + '% quota left', tLowSub: (t) => (t ? 'Resets ' + t : 'Running low'), tExh: 'Out of quota, resting', resets: (t) => 'Resets ' + t,
+          tBurp: 'Claude just forgot a bit', tBurpSub: 'Repeat the key points', tBreak: 'Time to stretch!', tWater: 'Sip some water', chipDone: 'Done', chipLater: 'Later', chipDrank: 'Drank',
+          lowQuota: 'Low quota (%)', breakMin: 'Stretch (min)', waterMin: 'Water (min)',
           replyTitle: 'QUICK REPLY', replySkip: 'Dismiss', replyWait: 'Reply card (s)', replyTpl: 'Reply templates', edit: 'Edit', save: 'Save', defaults: 'Defaults',
           replyHelp: 'One per line: Label | text (max 6)', replySent: (l) => 'Sent: ' + l, step: 'Change time (15 min)',
           hooksMissing: 'Missing hooks', hooksRun: 'Run again', hooksOn: 'on', perm: 'PERMISSION', allow: 'Allow', deny: 'Deny', always: 'Always allow', mode: 'Switch mode to', dirs: 'Add directory', last: 'Last message' },
@@ -42,6 +49,8 @@
   const bub = $('bub'), glw = $('glw'), gl = $('gl');
   const pet = $('pet'), badge = $('badge'), panel = $('panel'), rows = $('rows'), toast = $('toast');
   let top = null, anim = null, animTimer = null, snap = { top: 'sleep', sessions: [], tunnels: [] }, perms = [];
+  // v0.9 care state: a drink is due (water bubble), the quota is low (battery bubble), the work streak and the reminders' clocks.
+  const care = { water: false, low: false, streakStart: 0, seenActive: 0, breakFor: 0, breakSnooze: 0, lastWater: Date.now(), waterSnooze: 0, waterSince: 0, lowFor: new Set(), burps: null };
   let view = 'list', menuSeen = null, scale = 3, theme = 'mochi', sound = 'mid', hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '';
 
   // ---- 8-bit sounds: square-wave beeps made with Web Audio, no sound files ----
@@ -51,6 +60,10 @@
     done: [[523, 0.08, 'square'], [659, 0.08, 'square'], [784, 0.08, 'square'], [1047, 0.18, 'square']],
     error: [[220, 0.14, 'sawtooth'], [165, 0.14, 'sawtooth'], [110, 0.26, 'sawtooth']],
     poke: [[988, 0.05, 'square'], [1319, 0.08, 'square']],
+    pop: [[330, 0.04, 'square'], [660, 0.05, 'square']],
+    burp: [[140, 0.09, 'sawtooth'], [110, 0.07, 'sawtooth'], [180, 0.12, 'sawtooth']],
+    gulp: [[420, 0.05, 'square'], [300, 0.05, 'square'], [420, 0.05, 'square'], [300, 0.05, 'square'], [520, 0.09, 'square']],
+    remind: [[660, 0.07, 'square'], [880, 0.07, 'square'], [660, 0.07, 'square']],
   };
   const GAIN = { low: 0.04, mid: 0.1, high: 0.22 }; // square waves are loud: these are the peak levels
   let actx = null;
@@ -78,7 +91,7 @@
   let dragging = false, dragMoved = false, pressed = false, resume = null;
   // The whip effects (v0.8) sit on top of the real state: `real` is what the pet would show without them. A state change
   // while they play waits for their end, except need and error, which always win.
-  const WHIP = new Set(['whip_hit', 'run', 'strike', 'shake']), PRIO = new Set(['need', 'need_ask', 'error', 'error_hold']);
+  const WHIP = new Set(['whip_hit', 'run', 'strike', 'shake']), PRIO = new Set(['need', 'need_ask', 'error', 'error_hold', 'exhausted']);
   let real = 'sleep', fxActive = false;
   const setAnim = (name, fromFx) => {
     if (!fromFx) {
@@ -87,10 +100,15 @@
     }
     if (dragging && name !== 'drag') { resume = name; return; } // a state change mid-drag shows once the drag ends
     anim = name; pet.className = 'sp p-' + name;
-    const b = name === 'hungry' ? 'food' : name === 'doze' ? 'zzz' : '';
+    showBubble(name);
+  };
+  // The bubble over the pet's head: food and zzz belong to their pose; a pending drink and a low quota show on a quiet pet.
+  const NOBUB = new Set(['need', 'need_ask', 'error', 'error_hold', 'exhausted', 'drink', 'stretch', 'burp', 'full', 'eat', 'wake', 'drag', ...WHIP]);
+  const showBubble = (name) => {
+    const b = name === 'hungry' ? 'food' : name === 'doze' ? 'zzz' : NOBUB.has(name) ? '' : care.water ? 'water' : care.low ? 'battery' : '';
     bub.hidden = !b; bub.className = 'bub' + (b ? ' bub-' + b : '');
   };
-  const setBadge = (k) => { badge.className = 'bd b-' + k + ' c-' + k; };
+  const setBadge = (k) => { if (k === 'exhausted') k = 'error'; badge.className = 'bd b-' + k + ' c-' + k; }; // exhausted wears the error badge
   const len = (a) => T[a][0] * T[a][1];
   const run = (list, i = 0) => { // [[anim, ms|null], ...]; null = stay
     const [a, ms] = list[i];
@@ -102,9 +120,11 @@
     setBadge(next);
     if (fxActive && next !== 'working' && (fxMode === 'run' || fxMode === 'hit')) stopFx(true); // the turn is over: no more running
     const list = [];
-    if (real === 'hungry' && next !== 'sleep') list.push(['eat', len('eat')], ['idle_happy', 2000]); // fed: a new prompt arrived
+    if (real === 'exhausted' && next !== 'exhausted') list.push(['wake', len('wake')]); // the quota is back, or a new prompt came: wake up first
+    else if (real === 'hungry' && next !== 'sleep') list.push(['eat', len('eat')], ['idle_happy', 2000]); // fed: a new prompt arrived
     else if ((prev === 'sleep' || real === 'doze') && next !== 'sleep') list.push(['wake', len('wake')]);
-    if (next === 'done') list.push(['done', len('done')], ['idle_happy', 8000], ['sleep', null]);
+    if (next === 'exhausted') list.push(['exhausted', null]);
+    else if (next === 'done') list.push(['done', len('done')], ['idle_happy', 8000], ['sleep', null]);
     else if (next === 'error') list.push(['error', len('error')], ['error_hold', null]);
     else list.push([next, null]);
     run(list);
@@ -132,9 +152,13 @@
     if (fxActive) return;
     if (anim === 'sleep' && isHungry()) setAnim('hungry');
     else if (anim === 'hungry' && !isHungry()) { clearTimeout(animTimer); run([['eat', len('eat')], ['idle_happy', 2000], ['sleep', null]]); }
+    else if ((anim === 'working' || anim === 'doze') && isCompacting()) setAnim('full');
+    else if (anim === 'full' && !isCompacting()) { clearTimeout(animTimer); setAnim(baseAnim()); } // no burp came (PostCompact lost): just sit up
     else if (anim === 'working' && isDozy()) setAnim('doze');
     else if (anim === 'doze' && !isDozy()) setAnim('working');
   };
+  const isCompacting = () => snap.sessions.some((s) => s.compacting);
+  const baseAnim = () => (top === 'done' ? 'idle_happy' : top || 'sleep'); // what the pet shows when nothing else plays
   setInterval(refreshMood, 5000);
 
   // Sunglasses: strips drop (6 x 100 ms, then hold the last frame) and off (4 x 100 ms). The overlay follows the pet's eyes:
@@ -322,7 +346,7 @@
   const sendShape = () => {
     const pad = 8; // also covers the gap between pet and panel, so the pointer can cross it
     const rects = [];
-    for (const id of ['wrap', 'badge', 'panel', 'perm', 'ask', 'reply', 'toast']) {
+    for (const id of ['wrap', 'badge', 'panel', 'perm', 'ask', 'reply', 'chips', 'toast', 'minis']) {
       const e = $(id);
       if (e.hidden) continue;
       const r = e.getBoundingClientRect();
@@ -411,7 +435,7 @@
   $('rtpl-reset').addEventListener('click', () => { save({ ReplyTemplates: [] }); toggleTplEditor(); });
   const renderSettings = () => {
     const mo = moods();
-    const key = [snap.lang, scale, theme, sound, mo.hungry, mo.doze, mo.lunch, mo.leave, mo.lunchAt, mo.leaveAt, mo.cost, (snap.whip || {}).real, mo.replyWait, rtplOpen].join();
+    const key = [snap.lang, scale, theme, sound, mo.hungry, mo.doze, mo.lunch, mo.leave, mo.lunchAt, mo.leaveAt, mo.cost, (snap.whip || {}).real, mo.replyWait, mo.lowQuota, mo.break, mo.water, rtplOpen].join();
     if (key === settingsKey && $('g-lang').childElementCount) return; // keep the buttons while the pointer is on them
     settingsKey = key;
     $('l-lang').textContent = TXT.lang;
@@ -422,6 +446,9 @@
     $('l-doze').textContent = TXT.doze;
     $('l-lunch').textContent = TXT.lunch;
     $('l-leave').textContent = TXT.leave;
+    $('l-quota').textContent = TXT.lowQuota;
+    $('l-break').textContent = TXT.breakMin;
+    $('l-water').textContent = TXT.waterMin;
     $('l-rwait').textContent = TXT.replyWait;
     $('l-rtpl').textContent = TXT.replyTpl;
     $('l-cost').textContent = TXT.cost;
@@ -435,6 +462,10 @@
     const onoff = (id, on, onPick) => choice($(id), [[false, TXT.off], [true, TXT.on]], !!on, onPick);
     clockRow('g-lunch', 'Lunch', mo.lunchAt, '12:00');
     clockRow('g-leave', 'Leave', mo.leaveAt, '17:30');
+    const careChoice = (id, list, cur, key) => choice($(id), list.map((v) => [v, v < 0 ? TXT.off : String(v)]), cur || -1, (v) => save({ [key]: v }));
+    careChoice('g-quota', [-1, 10, 25, 50], mo.lowQuota, 'LowQuota');
+    careChoice('g-break', [-1, 45, 60, 90, 120], mo.break, 'Break');
+    careChoice('g-water', [-1, 30, 45, 60, 90], mo.water, 'Water');
     choice($('g-rwait'), [-1, 15, 30, 60, 120].map((v) => [v, v < 0 ? TXT.off : String(v)]), mo.replyWait || -1, (v) => save({ ReplyWait: v }));
     choice($('g-rtpl'), [[true, TXT.edit]], rtplOpen, () => toggleTplEditor());
     onoff('g-cost', mo.cost, (v) => save({ HideCost: !v }));
@@ -716,13 +747,23 @@
   // ---- toast ----
   const showToast = (s) => {
     if (s.status === 'need' && perms.some((p) => p.host === s.host && p.session === s.id)) return; // the permission card already asks
+    if (s.status === 'error' && s.exhausted) { show('error', TXT.tExh, s.until ? TXT.resets(hhmm(s.until)) : '', '', s.agent); return; }
     const who = (s.name || s.id.slice(0, 8)) + ' · ' + s.host, title = { need: TXT.tNeed, done: TXT.tDone, error: TXT.tError }[s.status];
     // A finished session shows what Claude said, on both lines (the name stays in the tooltip and the notification).
     if (s.status === 'done' && s.summary) show('done', s.summary, '', title + ' · ' + who, s.agent);
     else show(s.status, title, who, '', s.agent);
   };
-  const show = (kind, title, sub, tip, agent, ms = 6000, silent = false) => {
-    if (!silent) play(kind === 'need' || kind === 'done' || kind === 'error' ? kind : 'done');
+  const chipsEl = $('chips');
+  const show = (kind, title, sub, tip, agent, ms = 6000, silent = false, chips = null) => {
+    if (!silent) play(kind === 'need' || kind === 'done' || kind === 'error' ? kind : kind === 'remind' ? 'remind' : 'done');
+    chipsEl.replaceChildren();
+    for (const [label, fn] of chips || []) { // buttons under the toast: one tap answers and closes it
+      const b = el('button', 'ctl', label);
+      b.type = 'button';
+      b.addEventListener('click', (e) => { e.stopPropagation(); hideToast(); fn(); });
+      chipsEl.append(b);
+    }
+    chipsEl.hidden = !chips;
     toast.className = 'tt tt-' + kind + (sub ? '' : ' tt-one');
     toast.title = tip || '';
     $('tt-title').replaceChildren(...(agent ? [agTag(agent)] : []), title);
@@ -733,7 +774,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(hideToast, ms);
   };
-  const hideToast = () => { clearTimeout(toastTimer); toast.hidden = true; requestAnimationFrame(fitWindow); };
+  const hideToast = () => { clearTimeout(toastTimer); toast.hidden = true; chipsEl.hidden = true; chipsEl.replaceChildren(); requestAnimationFrame(fitWindow); };
   toast.addEventListener('click', hideToast);
   const detectToast = (sessions) => {
     const now = new Map(sessions.map((s) => [s.host + '/' + s.id, s.status]));
@@ -792,6 +833,129 @@
     whipSeq = w.seq;
   };
 
+  // ---- v0.9 care: quota, a full belly, tiny Mochis for subagents, stretch and water reminders ----
+  const hhmm = (iso) => { const d = new Date(iso); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+  const effTop = () => (snap.top === 'error' && snap.exhausted ? 'exhausted' : snap.top);
+
+  // Tiny Mochis (16x16 frames, drawn at the pet's scale): pop in, work, then wave and pop out. At most 3, then "+N".
+  const MINI = { pop: ['mini_pop', 4, 80], work: ['mini_working', 4, 150], wave: ['mini_wave', 4, 120] };
+  const minisEl = $('minis'), mini = new Map(); // agent id -> { el, timer }
+  const playMini = (m, [strip, n, ms], opt = {}) => { // frames by timer: loop, play once (then onEnd), or backwards
+    clearInterval(m.timer);
+    let i = opt.reverse ? n - 1 : 0;
+    const draw = () => { m.el.style.backgroundImage = 'url(assets/themes/' + theme + '/pet/' + strip + '.png)'; m.el.style.backgroundPositionX = 'calc(var(--s) * 16px * ' + -i + ')'; };
+    draw();
+    m.timer = setInterval(() => {
+      i += opt.reverse ? -1 : 1;
+      if (i < 0 || i >= n) {
+        if (opt.loop) i = 0;
+        else { clearInterval(m.timer); if (opt.onEnd) opt.onEnd(); return; }
+      }
+      draw();
+    }, ms);
+  };
+  const miniIn = (id) => {
+    const m = { el: el('i', 'mn'), timer: 0, leaving: false };
+    mini.set(id, m);
+    minisEl.prepend(m.el);
+    play('pop');
+    playMini(m, MINI.pop, { onEnd: () => playMini(m, MINI.work, { loop: true }) });
+    requestAnimationFrame(fitWindow);
+  };
+  const miniOut = (id) => {
+    const m = mini.get(id);
+    if (!m || m.leaving) return;
+    m.leaving = true;
+    playMini(m, MINI.wave, { onEnd: () => { play('pop'); playMini(m, MINI.pop, { reverse: true, onEnd: () => { m.el.remove(); mini.delete(id); renderMore(); requestAnimationFrame(fitWindow); } }); } });
+  };
+  let moreN = 0;
+  const renderMore = () => {
+    let e = $('mn-more');
+    if (moreN > 0 && !e) { e = el('i', 'mn-more'); e.id = 'mn-more'; minisEl.append(e); }
+    if (e) { e.textContent = '+' + moreN; e.hidden = moreN <= 0; }
+  };
+  const syncMinis = () => {
+    const ids = snap.sessions.flatMap((x) => x.subagents || []);
+    const show = ids.slice(0, 3);
+    moreN = ids.length - show.length;
+    for (const id of [...mini.keys()]) if (!show.includes(id)) miniOut(id);
+    for (const id of show) if (!mini.has(id)) miniIn(id);
+    renderMore();
+  };
+
+  // Quota: the exhausted pose shows the time the quota is back; a low quota gets the battery bubble and one toast per window.
+  const lim = $('lim');
+  const detectQuota = () => {
+    const sess = snap.sessions.find((x) => x.exhausted && x.until);
+    lim.hidden = !(real === 'exhausted' && sess) || !panel.hidden;
+    if (!lim.hidden) lim.textContent = TXT.resets(hhmm(sess.until));
+    const th = moods().lowQuota, q = snap.quota;
+    let low = null;
+    if (th && q && !snap.exhausted) {
+      for (const [name, w] of [['fiveHour', q.fiveHour], ['sevenDay', q.sevenDay]]) {
+        if (w && 100 - w.used <= th && (!low || w.used > low.used)) low = { name, ...w };
+      }
+    }
+    const was = care.low;
+    care.low = !!low;
+    if (low) {
+      const key = low.name + low.resetsAt;
+      if (!care.lowFor.has(key)) { // once per window and reset time; the first look after a start counts too
+        care.lowFor.add(key);
+        show('need', TXT.tLow(Math.max(0, Math.round(100 - low.used))), TXT.tLowSub(hhmm(low.resetsAt)), '', null, 8000);
+      }
+    }
+    if (was !== care.low) showBubble(anim);
+  };
+
+  // Compaction: the pet gets full, then burps once when Claude is done (the toast reminds you to repeat the key points).
+  const detectCompact = () => {
+    const now = new Map(snap.sessions.map((x) => [x.host + '/' + x.id, x.burps || 0]));
+    if (care.burps) {
+      let burped = false;
+      for (const [k, n] of now) if (n > (care.burps.get(k) || 0)) burped = true;
+      if (burped) {
+        show('done', TXT.tBurp, TXT.tBurpSub, '', null, 7000, true);
+        play('burp');
+        if (!fxActive && !PRIO.has(real)) { clearTimeout(animTimer); run([['burp', len('burp')], [baseAnim(), null]]); }
+      }
+    }
+    care.burps = now;
+  };
+
+  // Stretch and water reminders. "Working" means events within the last 10 minutes; a gap that long ends the streak.
+  const ACTIVE_MS = 10 * 60000;
+  const detectCareTimers = () => {
+    const now = Date.now(), la = Date.parse(snap.lastActive || 0) || 0;
+    if (!la) return;
+    if (!care.streakStart) care.streakStart = la;
+    if (care.seenActive && la !== care.seenActive && la - care.seenActive >= ACTIVE_MS) care.streakStart = la;
+    care.seenActive = la;
+    const active = now - la < ACTIVE_MS || snap.sessions.some((x) => x.status === 'working');
+    if (!active) { care.streakStart = 0; return; } // the break happened by itself
+    const bm = moods().break;
+    if (bm && care.breakFor !== care.streakStart && now - care.streakStart >= bm * 60000 && now >= care.breakSnooze) {
+      care.breakFor = care.streakStart;
+      const done = () => { care.streakStart = Date.now(); care.breakFor = 0; };
+      const later = () => { care.breakFor = 0; care.breakSnooze = Date.now() + 15 * 60000; };
+      show('remind', TXT.tBreak, '', '', null, 30000, false, [[TXT.chipDone, done], [TXT.chipLater, later]]);
+      if (!fxActive && !PRIO.has(real)) { clearTimeout(animTimer); run([['stretch', 3 * len('stretch')], [baseAnim(), null]]); }
+    }
+    const wm = moods().water;
+    if (wm && !care.water && now - care.lastWater >= wm * 60000 && now >= care.waterSnooze) {
+      care.water = true; care.waterSince = now;
+      showBubble(anim);
+      const drank = () => {
+        care.water = false; care.lastWater = Date.now(); showBubble(anim);
+        play('gulp');
+        if (!fxActive && !PRIO.has(real)) { clearTimeout(animTimer); run([['drink', len('drink')], [baseAnim(), null]]); }
+      };
+      const later = () => { care.water = false; care.waterSnooze = Date.now() + 10 * 60000; showBubble(anim); };
+      show('remind', TXT.tWater, '', '', null, 30000, false, [[TXT.chipDrank, drank], [TXT.chipLater, later]]);
+    }
+    if (care.water && now - care.waterSince > 5 * 60000) { care.water = false; care.waterSnooze = now + 10 * 60000; showBubble(anim); } // nobody answered
+  };
+
   // ---- polling ----
   const poll = async () => {
     try {
@@ -818,13 +982,17 @@
       snap.tunnels = snap.tunnels || [];
       snap.hooks = snap.hooks || [];
       detectToast(snap.sessions);
+      detectQuota();
+      detectCompact();
+      detectCareTimers();
+      syncMinis();
       detectMoods(top === null);
       detectWhip();
       renderPerm();
       detectTunnelToast(snap.tunnels);
-      if (snap.top !== top) {
+      if (effTop() !== top) {
         const prev = top;
-        top = snap.top;
+        top = effTop();
         if (prev === null) { setBadge(top); setAnim(top === 'done' ? 'idle_happy' : top); }
         else transition(prev, top);
       }

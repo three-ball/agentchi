@@ -305,3 +305,40 @@ html.whip.snap, html.whip.snap * { cursor: url(assets/themes/mochi/ui/cursor_whi
 .rp-sum { margin: 2px 0 0; color: #8A93A6; font-size: 13px; line-height: 18px; max-height: 36px; overflow: hidden; word-break: break-word; }
 #reply .pm-sug { margin-top: 8px; max-height: 190px; overflow-y: auto; }
 #rp-left { color: #8A93A6; }
+
+/* v0.9 care: exhausted, full, burp, stretch, drink (pet strips), the water and battery bubbles, tiny Mochis, chips. */
+.p-exhausted { background-image: url(assets/themes/mochi/pet/pet_exhausted.png); --n: 4; --ms: 400ms; }
+.p-full      { background-image: url(assets/themes/mochi/pet/pet_full.png);      --n: 4; --ms: 250ms; }
+.p-burp      { background-image: url(assets/themes/mochi/pet/pet_burp.png);      --n: 6; --ms: 100ms; }
+.p-stretch   { background-image: url(assets/themes/mochi/pet/pet_stretch.png);   --n: 6; --ms: 150ms; }
+.p-drink     { background-image: url(assets/themes/mochi/pet/pet_drink.png);     --n: 6; --ms: 120ms; }
+html[data-theme=honey] .p-exhausted { background-image: url(assets/themes/honey/pet/pet_exhausted.png); }
+html[data-theme=honey] .p-full { background-image: url(assets/themes/honey/pet/pet_full.png); }
+html[data-theme=honey] .p-burp { background-image: url(assets/themes/honey/pet/pet_burp.png); }
+html[data-theme=honey] .p-stretch { background-image: url(assets/themes/honey/pet/pet_stretch.png); }
+html[data-theme=honey] .p-drink { background-image: url(assets/themes/honey/pet/pet_drink.png); }
+html[data-theme=jelly] .p-exhausted { background-image: url(assets/themes/jelly/pet/pet_exhausted.png); }
+html[data-theme=jelly] .p-full { background-image: url(assets/themes/jelly/pet/pet_full.png); }
+html[data-theme=jelly] .p-burp { background-image: url(assets/themes/jelly/pet/pet_burp.png); }
+html[data-theme=jelly] .p-stretch { background-image: url(assets/themes/jelly/pet/pet_stretch.png); }
+html[data-theme=jelly] .p-drink { background-image: url(assets/themes/jelly/pet/pet_drink.png); }
+/* The two new bubbles are shared by every theme (they live with Mochi's UI art). */
+.bub-battery { background-image: url(assets/themes/mochi/ui/bubble_battery.png); }
+.bub-water { background-image: url(assets/themes/mochi/ui/bubble_water.png); }
+
+/* The time the quota comes back, over the exhausted pet (hidden while the panel is open, it would cover it). */
+#lim { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--pet) * .22); white-space: nowrap; padding: 0 8px; font-style: normal; color: #FF7A7A;
+  background: var(--bg); border: 2px solid #FF7A7A; pointer-events: none; z-index: 2; }
+
+/* Tiny Mochis: one per running subagent, standing on the pet's ground line, same scale as the pet (half its size). */
+#minis { display: flex; align-items: flex-end; gap: 2px; align-self: flex-end; margin-right: 4px; pointer-events: none; }
+#minis:empty { display: none; }
+.mn { flex: none; width: calc(16px * var(--s)); height: calc(16px * var(--s)); background-repeat: no-repeat; background-size: auto 100%; image-rendering: pixelated; }
+.mn-more { font-style: normal; color: var(--acc); align-self: flex-end; padding: 0 2px; }
+
+/* Chips under a reminder toast (Done / Later, Drank / Later). */
+#chips { display: flex; gap: 8px; justify-content: flex-end; }
+#chips .ctl { height: 30px; padding: 0 12px; }
+
+/* Settings has grown past a laptop screen: it scrolls inside the panel instead of growing the window. */
+#settings { max-height: 520px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) var(--deep); }

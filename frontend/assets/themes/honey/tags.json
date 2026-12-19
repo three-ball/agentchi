@@ -625,5 +625,213 @@
       16,
       32
     ]
+  },
+  {
+    "name": "exhausted",
+    "from": 104,
+    "to": 107,
+    "frameCount": 4,
+    "durationMs": 400,
+    "frameDurationsMs": [
+      400,
+      400,
+      400,
+      400
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "anchor": [
+      16,
+      32
+    ],
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_exhausted.png",
+    "source": "source/pixelbit.aseprite"
+  },
+  {
+    "name": "full",
+    "from": 108,
+    "to": 111,
+    "frameCount": 4,
+    "durationMs": 250,
+    "frameDurationsMs": [
+      250,
+      250,
+      250,
+      250
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "anchor": [
+      16,
+      32
+    ],
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_full.png",
+    "source": "source/pixelbit.aseprite"
+  },
+  {
+    "name": "burp",
+    "from": 112,
+    "to": 117,
+    "frameCount": 6,
+    "durationMs": 100,
+    "frameDurationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ],
+    "repeat": 1,
+    "direction": "forward",
+    "anchor": [
+      16,
+      32
+    ],
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_burp.png",
+    "source": "source/pixelbit.aseprite"
+  },
+  {
+    "name": "stretch",
+    "from": 118,
+    "to": 123,
+    "frameCount": 6,
+    "durationMs": 150,
+    "frameDurationsMs": [
+      150,
+      150,
+      150,
+      150,
+      150,
+      150
+    ],
+    "repeat": 1,
+    "direction": "forward",
+    "anchor": [
+      16,
+      32
+    ],
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_stretch.png",
+    "source": "source/pixelbit.aseprite",
+    "appRepeats": 3
+  },
+  {
+    "name": "drink",
+    "from": 124,
+    "to": 129,
+    "frameCount": 6,
+    "durationMs": 120,
+    "frameDurationsMs": [
+      120,
+      120,
+      120,
+      120,
+      120,
+      120
+    ],
+    "repeat": 1,
+    "direction": "forward",
+    "anchor": [
+      16,
+      32
+    ],
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_drink.png",
+    "source": "source/pixelbit.aseprite"
+  },
+  {
+    "name": "mini_pop",
+    "from": 0,
+    "to": 3,
+    "frameCount": 4,
+    "durationMs": 80,
+    "frameDurationsMs": [
+      80,
+      80,
+      80,
+      80
+    ],
+    "repeat": 1,
+    "direction": "forward",
+    "anchor": [
+      8,
+      16
+    ],
+    "frameSize": [
+      16,
+      16
+    ],
+    "file": "pet/mini_pop.png",
+    "source": "source/mini.aseprite",
+    "reverseOnExit": true
+  },
+  {
+    "name": "mini_working",
+    "from": 4,
+    "to": 7,
+    "frameCount": 4,
+    "durationMs": 150,
+    "frameDurationsMs": [
+      150,
+      150,
+      150,
+      150
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "anchor": [
+      8,
+      16
+    ],
+    "frameSize": [
+      16,
+      16
+    ],
+    "file": "pet/mini_working.png",
+    "source": "source/mini.aseprite"
+  },
+  {
+    "name": "mini_wave",
+    "from": 8,
+    "to": 11,
+    "frameCount": 4,
+    "durationMs": 120,
+    "frameDurationsMs": [
+      120,
+      120,
+      120,
+      120
+    ],
+    "repeat": 1,
+    "direction": "forward",
+    "anchor": [
+      8,
+      16
+    ],
+    "frameSize": [
+      16,
+      16
+    ],
+    "file": "pet/mini_wave.png",
+    "source": "source/mini.aseprite"
   }
 ]

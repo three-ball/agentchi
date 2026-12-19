@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -587,5 +588,47 @@ func TestSettingsReplyFields(t *testing.T) {
 	var st struct{ Moods Moods }
 	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil || st.Moods.ReplyWait != 60 || len(st.Moods.ReplyTemplates) != 2 {
 		t.Fatalf("state %s (%v)", rec.Body, err)
+	}
+}
+
+func TestQuotaEndpoint(t *testing.T) {
+	store := state.NewStore()
+	h := Handler(store, "en", nil, nil)
+	resets := time.Now().Add(time.Hour).Unix()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/quota?host=vm", strings.NewReader(
+		`{"rate_limits":{"five_hour":{"used_percentage":80,"resets_at":`+strconv.FormatInt(resets, 10)+`}}}`)))
+	if rec.Code != http.StatusNoContent {
+		t.Fatal(rec.Code)
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/state", nil))
+	var st struct{ Quota *state.Quota }
+	if err := json.Unmarshal(rec.Body.Bytes(), &st); err != nil || st.Quota == nil || st.Quota.FiveHour.Used != 80 {
+		t.Fatalf("%s %v", rec.Body, err)
+	}
+}
+
+func TestSettingsCareFields(t *testing.T) {
+	var saved config.Settings
+	win := &WindowOps{Settings: func() (string, config.Settings) { return "en", saved }, SetSettings: func(s config.Settings) { saved = s }}
+	h := Handler(state.NewStore(), "en", win, nil)
+	post := func(body string) int {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(body)))
+		return rec.Code
+	}
+	if c := post(`{"LowQuota":50,"Break":-1,"Water":30}`); c != http.StatusNoContent || saved.LowQuotaPct() != 50 || saved.BreakMin() != 0 || saved.WaterMin() != 30 {
+		t.Fatalf("%d %+v", c, saved)
+	}
+	if post(`{"Break":77}`) != http.StatusBadRequest {
+		t.Fatal("bad break accepted")
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/state", nil))
+	var st struct{ Moods Moods }
+	json.Unmarshal(rec.Body.Bytes(), &st)
+	if st.Moods.LowQuota != 50 || st.Moods.Break != 0 || st.Moods.Water != 30 {
+		t.Fatalf("%+v", st.Moods)
 	}
 }

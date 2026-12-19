@@ -312,3 +312,49 @@ func TestStopHookHasReplyTimeout(t *testing.T) {
 		}
 	}
 }
+
+func TestStatuslineWrapAndRestore(t *testing.T) {
+	p := write(t, `{"model":"x","statusLine":{"type":"command","command":"jq -r .model.display_name","padding":2}}`)
+	on, err := InstallStatusline(p, addr)
+	if err != nil || !on {
+		t.Fatal(on, err)
+	}
+	sl := read(t, p)["statusLine"].(map[string]any)
+	cmd := sl["command"].(string)
+	if !strings.HasSuffix(cmd, StatusMarker) || sl["padding"] != float64(2) || statusOrigOf(cmd) != "jq -r .model.display_name" {
+		t.Fatalf("%v", sl)
+	}
+	if again, _ := InstallStatusline(p, addr); again {
+		t.Fatal("not idempotent")
+	}
+	if ok, _ := StatuslineStatus(p); !ok {
+		t.Fatal("status")
+	}
+	if off, err := UninstallStatusline(p); err != nil || !off {
+		t.Fatal(off, err)
+	}
+	if got := read(t, p)["statusLine"].(map[string]any)["command"]; got != "jq -r .model.display_name" {
+		t.Fatalf("not restored: %v", got)
+	}
+	// No status line of their own: it is removed again.
+	p = write(t, `{}`)
+	InstallStatusline(p, addr)
+	if _, has := read(t, p)["statusLine"]; !has {
+		t.Fatal("not installed")
+	}
+	UninstallStatusline(p)
+	if _, has := read(t, p)["statusLine"]; has {
+		t.Fatal("not removed")
+	}
+}
+
+// The wrapper prints what the user's own status line prints.
+func TestStatuslineKeepsUsersOutput(t *testing.T) {
+	cmd := StatuslineCommand("127.0.0.1:1", `cat | tr a-z A-Z`)
+	c := exec.Command("sh", "-c", cmd)
+	c.Stdin = strings.NewReader("hello")
+	out, err := c.Output()
+	if err != nil || string(out) != "HELLO" {
+		t.Fatalf("%q %v", out, err)
+	}
+}

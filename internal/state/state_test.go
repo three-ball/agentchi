@@ -148,3 +148,85 @@ func TestPricesFile(t *testing.T) {
 		t.Fatal("price file ignored")
 	}
 }
+
+func clockStore(now *time.Time) *Store {
+	s := NewStore()
+	s.now = func() time.Time { return *now }
+	return s
+}
+
+func TestExhaustedFromRateLimit(t *testing.T) {
+	now := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	s := clockStore(&now)
+	reset := now.Add(90 * time.Minute)
+	s.SetQuota(Quota{FiveHour: &Window{Used: 100, ResetsAt: reset}, SevenDay: &Window{Used: 40, ResetsAt: now.Add(48 * time.Hour)}})
+	s.Apply(Event{SessionID: "a", Host: "h", Hook: "StopFailure", Status: Error, Error: "rate_limit"})
+	s.Apply(Event{SessionID: "b", Host: "h", Hook: "StopFailure", Status: Error, Error: "server_error"})
+	snap := s.Snapshot()
+	if snap.Top != "error" || snap.Exhausted { // one real error: the pet is hurt, not exhausted
+		t.Fatalf("top %s exhausted %v", snap.Top, snap.Exhausted)
+	}
+	s.Apply(Event{SessionID: "b", Host: "h", Hook: "UserPromptSubmit", Status: Working})
+	s.Apply(Event{SessionID: "b", Host: "h", Hook: "Stop", Status: Done})
+	snap = s.Snapshot()
+	var a Session
+	for _, x := range snap.Sessions {
+		if x.ID == "a" {
+			a = x
+		}
+	}
+	if !snap.Exhausted || !a.Exhausted || !a.Until.Equal(reset) || snap.Quota == nil || snap.Quota.FiveHour.Used != 100 {
+		t.Fatalf("%+v %+v", snap, a)
+	}
+	now = reset.Add(time.Second) // the quota is back
+	snap = s.Snapshot()
+	if snap.Exhausted || snap.Top == "error" || snap.Quota != nil && snap.Quota.FiveHour != nil {
+		t.Fatalf("after reset: %+v", snap)
+	}
+	// Without data the pet stays exhausted until a prompt arrives.
+	s2 := NewStore()
+	s2.Apply(Event{SessionID: "a", Host: "h", Hook: "StopFailure", Status: Error, Error: "rate_limit"})
+	if sn := s2.Snapshot(); !sn.Exhausted || !sn.Sessions[0].Until.IsZero() {
+		t.Fatalf("%+v", sn)
+	}
+	s2.Apply(Event{SessionID: "a", Host: "h", Hook: "UserPromptSubmit", Status: Working})
+	if sn := s2.Snapshot(); sn.Exhausted || sn.Sessions[0].Exhausted {
+		t.Fatalf("%+v", sn)
+	}
+}
+
+func TestCompactAndSubagents(t *testing.T) {
+	now := time.Now()
+	s := clockStore(&now)
+	s.Apply(Event{SessionID: "a", Host: "h", Status: Working, Hook: "UserPromptSubmit"})
+	s.Apply(Event{SessionID: "a", Host: "h", Hook: "PreCompact"})
+	if x := s.Snapshot().Sessions[0]; !x.Compacting || x.Status != Working {
+		t.Fatalf("%+v", x)
+	}
+	s.Apply(Event{SessionID: "a", Host: "h", Hook: "PostCompact"})
+	if x := s.Snapshot().Sessions[0]; x.Compacting || x.Burps != 1 {
+		t.Fatalf("%+v", x)
+	}
+	s.Apply(Event{SessionID: "a", Host: "h", Hook: "PostCompact"}) // a stray one is no burp
+	if x := s.Snapshot().Sessions[0]; x.Burps != 1 {
+		t.Fatalf("burps %d", x.Burps)
+	}
+	s.Apply(Event{SessionID: "a", Host: "h", Hook: "PreCompact"})
+	now = now.Add(11 * time.Minute) // PostCompact never came
+	if x := s.Snapshot().Sessions[0]; x.Compacting {
+		t.Fatal("stuck full")
+	}
+	s.Apply(Event{SessionID: "a", Host: "h", Hook: "SubagentStart", AgentID: "x1"})
+	s.Apply(Event{SessionID: "a", Host: "h", Hook: "SubagentStart", AgentID: "x2"})
+	if x := s.Snapshot().Sessions[0]; len(x.Subagents) != 2 || x.Status != Working {
+		t.Fatalf("%+v", x)
+	}
+	s.Apply(Event{SessionID: "a", Host: "h", Hook: "SubagentStop", AgentID: "x1"})
+	if x := s.Snapshot().Sessions[0]; len(x.Subagents) != 1 || x.Subagents[0] != "x2" {
+		t.Fatalf("%+v", x)
+	}
+	now = now.Add(4 * time.Hour) // SubagentStop never came
+	if x := s.Snapshot().Sessions[0]; len(x.Subagents) != 0 {
+		t.Fatalf("%+v", x)
+	}
+}

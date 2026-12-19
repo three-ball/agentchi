@@ -58,7 +58,7 @@ func (w *hookWatch) run(stop <-chan struct{}) {
 		case <-time.After(d):
 		}
 		for _, h := range hosts {
-			r, err := install.Remote("", h.SSH, "status", fmt.Sprintf("127.0.0.1:%d", h.Port(defaultPort)), "", "claude")
+			r, err := install.Remote("", h.SSH, "status", fmt.Sprintf("127.0.0.1:%d", h.Port(defaultPort)), "", "claude", false)
 			if err != nil {
 				continue // unreachable now: keep what we knew
 			}

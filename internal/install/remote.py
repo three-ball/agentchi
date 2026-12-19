@@ -1,9 +1,9 @@
 # Agentchi remote hook installer. Sent to the remote machine over `ssh host python3 - ...`.
 # Mirrors internal/install/install.go: same marker, events, backup and atomic write.
-import json, os, sys
+import base64, json, os, re, sys
 
 MARKER = "# agentchi"
-EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "Notification", "PermissionRequest", "PreToolUse", "Stop", "SessionEnd"]
+EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "Notification", "PermissionRequest", "PreToolUse", "Stop", "StopFailure", "PreCompact", "PostCompact", "SubagentStart", "SubagentStop", "SessionEnd"]
 CODEX_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop"]
 PERMISSION_TIMEOUT = 130  # seconds (PermissionRequest and Stop); must outlast the server waits (110 s, 120 s) and the curl limit (125 s)
 
@@ -214,14 +214,84 @@ def status(path, agent):
     return [ev for ev in events_of(agent) if isinstance(hooks.get(ev), list) and any(ours(e) for e in hooks[ev])]
 
 
+STATUS_MARKER = "# agentchi-statusline"
+
+
+def statusline_command(addr, orig):
+    b = base64.b64encode(orig.encode()).decode()
+    cmd = ('B=\'%s\'; D=$(cat); printf \'%%s\' "$D" | curl -s -m 1 -X POST "http://%s/quota?host=$(hostname)" '
+           '--data-binary @- >/dev/null 2>&1 &' % (b, addr))
+    if orig:
+        cmd += ' printf \'%s\' "$D" | eval "$(printf %s "$B" | base64 -d)"'
+    return cmd + " " + STATUS_MARKER
+
+
+def status_is_ours(cmd):
+    return isinstance(cmd, str) and cmd.strip().endswith(STATUS_MARKER)
+
+
+def status_orig(cmd):
+    m = re.match(r"^B='([A-Za-z0-9+/=]*)';", cmd)
+    return base64.b64decode(m.group(1)).decode() if m else ""
+
+
+def install_statusline(path, addr):
+    m = load(path)
+    sl = m.get("statusLine")
+    if sl is None:
+        sl = {}
+    if not isinstance(sl, dict):
+        sys.exit('"statusLine" in settings.json is not an object')
+    cmd = sl.get("command", "")
+    t = sl.get("type", "")
+    if t and t != "command":
+        sys.exit('statusLine type "%s" is not supported' % t)
+    orig = status_orig(cmd) if status_is_ours(cmd) else cmd
+    want = statusline_command(addr, orig)
+    if cmd == want and sl.get("type") == "command":
+        return False
+    sl["type"], sl["command"] = "command", want
+    m["statusLine"] = sl
+    save(path, m)
+    return True
+
+
+def uninstall_statusline(path):
+    m = load(path)
+    sl = m.get("statusLine")
+    if not isinstance(sl, dict) or not status_is_ours(sl.get("command")):
+        return False
+    orig = status_orig(sl["command"])
+    if orig:
+        sl["command"] = orig
+    else:
+        del m["statusLine"]
+    save(path, m)
+    return True
+
+
+def statusline_status(path):
+    sl = load(path).get("statusLine")
+    return isinstance(sl, dict) and status_is_ours(sl.get("command"))
+
+
 def main():
     action, addr, path = sys.argv[1], sys.argv[2], sys.argv[3]
     agent = sys.argv[4] if len(sys.argv) > 4 else "claude"
     path = os.path.expanduser(path)
+    sline = len(sys.argv) > 5 and sys.argv[5] == "statusline"
     fn = {"install": lambda: install(path, addr, agent), "uninstall": lambda: uninstall(path), "status": lambda: status(path, agent)}
     if action not in fn:
         sys.exit("unknown action " + action)
-    print(json.dumps({"path": path, "events": fn[action]()}))
+    out = {"path": path, "events": fn[action]()}
+    if agent == "claude":  # the status line belongs to Claude Code; uninstall always puts the user's own back
+        if action == "install" and sline:
+            out["statusline"] = install_statusline(path, addr)
+        elif action == "uninstall":
+            out["statusline"] = uninstall_statusline(path)
+        elif action == "status":
+            out["statusline"] = statusline_status(path)
+    print(json.dumps(out))
 
 
 main()

@@ -474,7 +474,7 @@ func workAreas(app *application.App) []config.Area {
 // tunnel started by the app forwards back to this machine.
 func hooksCmd(args []string) int {
 	usage := func() int {
-		fmt.Fprintln(os.Stderr, "usage: agentchi hooks install|uninstall|status [--agent claude|codex] [--ssh HOST] [path/to/settings.json]")
+		fmt.Fprintln(os.Stderr, "usage: agentchi hooks install|uninstall|status [--agent claude|codex] [--ssh HOST] [--statusline] [path/to/settings.json]")
 		return 2
 	}
 	if len(args) == 0 {
@@ -482,6 +482,7 @@ func hooksCmd(args []string) int {
 	}
 	action := args[0]
 	var sshHost, path string
+	statusline := false
 	agent := "claude"
 	rest := args[1:]
 	for i := 0; i < len(rest); i++ {
@@ -492,6 +493,8 @@ func hooksCmd(args []string) int {
 		case rest[i] == "--agent" && i+1 < len(rest) && (rest[i+1] == "claude" || rest[i+1] == "codex"):
 			agent = rest[i+1]
 			i++
+		case rest[i] == "--statusline" && agent == "claude":
+			statusline = true
 		case strings.HasPrefix(rest[i], "-"):
 			return usage()
 		default:
@@ -514,12 +517,13 @@ func hooksCmd(args []string) int {
 				port = h.Port(defaultPort)
 			}
 		}
-		r, err := install.Remote("", sshHost, action, fmt.Sprintf("127.0.0.1:%d", port), path, agent)
+		r, err := install.Remote("", sshHost, action, fmt.Sprintf("127.0.0.1:%d", port), path, agent, statusline)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "agentchi:", err)
 			return 1
 		}
 		fmt.Printf("%s:%s %s: hooks on %v\n", sshHost, r.Path, action, r.Events)
+		statuslineNote(action, r.Statusline)
 		if action == "install" {
 			codexNote(agent)
 		}
@@ -553,6 +557,12 @@ func hooksCmd(args []string) int {
 	switch action {
 	case "install":
 		list, err = install.Install(agent, path, addr)
+		if err == nil && statusline {
+			var on bool
+			if on, err = install.InstallStatusline(path, addr); err == nil {
+				statuslineNote(action, on)
+			}
+		}
 		if err == nil {
 			if len(list) == 0 {
 				fmt.Printf("already installed in %s\n", path)
@@ -565,11 +575,23 @@ func hooksCmd(args []string) int {
 		list, err = install.Uninstall(path)
 		if err == nil {
 			fmt.Printf("removed hooks %v from %s\n", list, path)
+			if agent == "claude" {
+				var off bool
+				if off, err = install.UninstallStatusline(path); err == nil {
+					statuslineNote(action, off)
+				}
+			}
 		}
 	case "status":
 		list, err = install.Status(agent, path)
 		if err == nil {
 			fmt.Printf("%s: agentchi hooks on %v\n", path, list)
+			if agent == "claude" {
+				var on bool
+				if on, err = install.StatuslineStatus(path); err == nil {
+					statuslineNote(action, on)
+				}
+			}
 		}
 	}
 	if err != nil {
@@ -577,6 +599,20 @@ func hooksCmd(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+// statuslineNote says what happened to the status line (the source of the quota numbers).
+func statuslineNote(action string, on bool) {
+	switch {
+	case action == "status":
+		fmt.Printf("status line reports the quota to Agentchi: %v\n", on)
+	case action == "uninstall" && on:
+		fmt.Println("status line: your own is back")
+	case action == "install" && on:
+		fmt.Println("status line now also reports your Claude quota to Agentchi (yours keeps working); `hooks uninstall` puts it back")
+	case action == "install":
+		fmt.Println("status line already reports the quota")
+	}
 }
 
 // codexNote reminds that Codex runs a hook only after the user has trusted it once.

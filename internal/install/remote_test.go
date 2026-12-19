@@ -90,3 +90,35 @@ func TestRemoteCodexMatchesGo(t *testing.T) {
 		t.Fatalf("status %v", st.Events)
 	}
 }
+
+func TestRemoteStatuslineMatchesGo(t *testing.T) {
+	dir := t.TempDir()
+	seed := `{"statusLine":{"type":"command","command":"echo hi 'there'","padding":1}}`
+	a, b := filepath.Join(dir, "a.json"), filepath.Join(dir, "b.json")
+	os.WriteFile(a, []byte(seed), 0o644)
+	os.WriteFile(b, []byte(seed), 0o644)
+	if _, err := InstallStatusline(a, "127.0.0.1:47821"); err != nil {
+		t.Fatal(err)
+	}
+	if r := py(t, "install", "127.0.0.1:47821", b, "claude", "statusline"); !r.Statusline {
+		t.Fatalf("%+v", r)
+	}
+	ja, jb := map[string]any{}, map[string]any{}
+	ba, _ := os.ReadFile(a)
+	bb, _ := os.ReadFile(b)
+	json.Unmarshal(ba, &ja)
+	json.Unmarshal(bb, &jb)
+	if !reflect.DeepEqual(ja["statusLine"], jb["statusLine"]) {
+		t.Fatalf("differ:\n%s\n%s", ba, bb)
+	}
+	if r := py(t, "status", "x", b, "claude"); !r.Statusline {
+		t.Fatal("status")
+	}
+	if r := py(t, "uninstall", "x", b, "claude"); !r.Statusline {
+		t.Fatal("uninstall")
+	}
+	left, _ := os.ReadFile(b)
+	if !strings.Contains(string(left), "echo hi 'there'") || strings.Contains(string(left), "agentchi") {
+		t.Fatalf("not restored: %s", left)
+	}
+}

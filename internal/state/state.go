@@ -38,6 +38,33 @@ type Session struct {
 	Glasses bool      `json:"glasses,omitempty"` // a test passed this turn: the pet wears sunglasses
 	Usage   *Usage    `json:"usage,omitempty"`   // tokens and estimated cost of the whole session (set by the Stop hook)
 	fresh   bool      // first seen at SessionStart, so its usage counts towards today in full
+
+	Exhausted  bool      `json:"exhausted,omitempty"`  // the turn ended on a rate limit (StopFailure rate_limit): the quota is used up
+	Until      time.Time `json:"until,omitempty"`      // when the quota comes back, if the status line told us
+	Compacting bool      `json:"compacting,omitempty"` // Claude is compacting its context (between PreCompact and PostCompact)
+	Burps      int       `json:"burps,omitempty"`      // compactions finished, counted: a change means "burp now"
+	Subagents  []string  `json:"subagents,omitempty"`  // ids of the subagents that are running
+	compactAt  time.Time
+	agents     map[string]time.Time // running subagents and when they started
+}
+
+// Staleness limits: a missing PostCompact or SubagentStop must not leave the pet full or crowded for ever.
+const (
+	compactMax  = 10 * time.Minute
+	subagentMax = 3 * time.Hour
+)
+
+// Window is one rate-limit window of the account (Claude Code's status line reports the 5 hour and the 7 day one).
+type Window struct {
+	Used     float64   `json:"used"` // percent, 0 to 100
+	ResetsAt time.Time `json:"resetsAt"`
+}
+
+// Quota is the latest rate-limit data of the account, from the status line of any Claude Code session.
+type Quota struct {
+	FiveHour *Window   `json:"fiveHour,omitempty"`
+	SevenDay *Window   `json:"sevenDay,omitempty"`
+	At       time.Time `json:"at"`
 }
 
 // Event is a normalized status change coming from an agent adapter.
@@ -51,6 +78,8 @@ type Event struct {
 	Message   string
 	Last      string           // the agent's last message (only set by the event that carries it)
 	Hook      string           // the hook event name that produced this event, when known
+	Error     string           // StopFailure: the error type ("rate_limit", "server_error", ...)
+	AgentID   string           // SubagentStart and SubagentStop: the subagent
 	Test      string           // "pass" or "fail" when the event is the result of a test command
 	Usage     map[string]Usage // per model, from the Stop hook: the session's total so far
 	End       bool             // the session is gone, remove it
@@ -64,6 +93,9 @@ type Snapshot struct {
 	// LastActive is the last time any hook event arrived (or when the app started): the pet gets hungry when it is old.
 	LastActive time.Time `json:"lastActive"`
 	Today      Total     `json:"today"` // tokens and cost spent today, over every session seen since the app started
+	// Exhausted is true when the top state is "error" only because of rate limits: the pet shows the exhausted pose.
+	Exhausted bool   `json:"exhausted,omitempty"`
+	Quota     *Quota `json:"quota,omitempty"` // the windows that have not reset yet
 }
 
 // Store is a concurrency-safe registry of sessions.
@@ -76,6 +108,7 @@ type Store struct {
 	day      string
 	today    Total
 	prices   Prices
+	quota    Quota
 }
 
 // NewStore returns an empty store.
@@ -152,10 +185,39 @@ func (s *Store) apply(e Event) (prev Status, now Session, changed bool, subs []f
 		cur.Since = s.now()
 	}
 	cur.Message = e.Message
+	if e.Status != "" && e.Status != Error {
+		cur.Exhausted, cur.Until = false, time.Time{}
+	}
+	switch e.Hook {
+	case "StopFailure":
+		cur.Exhausted = e.Error == "rate_limit"
+		cur.Until = time.Time{}
+		if cur.Exhausted {
+			cur.Until = s.quotaUntil()
+		}
+		cur.Compacting = false
+	case "PreCompact":
+		cur.Compacting, cur.compactAt = true, s.now()
+	case "PostCompact":
+		if cur.Compacting {
+			cur.Burps++
+		}
+		cur.Compacting = false
+	case "SubagentStart":
+		if e.AgentID != "" {
+			if cur.agents == nil {
+				cur.agents = map[string]time.Time{}
+			}
+			cur.agents[e.AgentID] = s.now()
+		}
+	case "SubagentStop":
+		delete(cur.agents, e.AgentID)
+	}
 	switch e.Hook {
 	case "UserPromptSubmit":
-		cur.Turn, cur.Glasses = s.now(), false
+		cur.Turn, cur.Glasses, cur.Compacting = s.now(), false, false
 	case "Stop", "StopFailure":
+		cur.Compacting = false
 		if cur.Turn.IsZero() {
 			cur.Turn = cur.Started
 		}
@@ -184,12 +246,56 @@ func (s *Store) apply(e Event) (prev Status, now Session, changed bool, subs []f
 
 var priority = []Status{Need, Error, Working, Done}
 
+// SetQuota records the rate-limit windows the status line reported. A window that is absent keeps its old value
+// only until its own reset time, so a session on another plan or an older Claude Code cannot leave stale numbers.
+func (s *Store) SetQuota(q Quota) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	q.At = s.now()
+	s.quota = q
+}
+
+// quotaUntil is when a rate-limited session can work again, as far as the status line told us: the reset of the
+// window that is used up, else the 5 hour window. Zero when unknown. The caller holds the lock.
+func (s *Store) quotaUntil() time.Time {
+	now := s.now()
+	var best *Window
+	for _, w := range []*Window{s.quota.FiveHour, s.quota.SevenDay} {
+		if w == nil || !w.ResetsAt.After(now) {
+			continue
+		}
+		if best == nil || w.Used > best.Used || (w.Used == best.Used && w.ResetsAt.After(best.ResetsAt)) {
+			best = w
+		}
+	}
+	if best == nil {
+		return time.Time{}
+	}
+	return best.ResetsAt
+}
+
 // Snapshot returns a sorted copy of the sessions and the pet state.
 func (s *Store) Snapshot() Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := s.now()
 	out := make([]Session, 0, len(s.sessions))
 	for _, v := range s.sessions {
+		if v.Exhausted && !v.Until.IsZero() && now.After(v.Until) { // the quota is back: the session is free to work again
+			v.Exhausted, v.Until, v.Status, v.Since = false, time.Time{}, Idle, now
+		}
+		if v.Compacting && now.Sub(v.compactAt) > compactMax {
+			v.Compacting = false
+		}
+		v.Subagents = v.Subagents[:0:0]
+		for id, at := range v.agents {
+			if now.Sub(at) > subagentMax {
+				delete(v.agents, id)
+				continue
+			}
+			v.Subagents = append(v.Subagents, id)
+		}
+		sort.Strings(v.Subagents)
 		out = append(out, *v)
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -198,15 +304,35 @@ func (s *Store) Snapshot() Snapshot {
 		}
 		return out[i].Host+out[i].Name+out[i].ID < out[j].Host+out[j].Name+out[j].ID
 	})
-	top := "sleep"
+	var q *Quota
+	if f, w := s.quota.FiveHour, s.quota.SevenDay; (f != nil && f.ResetsAt.After(now)) || (w != nil && w.ResetsAt.After(now)) {
+		c := Quota{At: s.quota.At}
+		if f != nil && f.ResetsAt.After(now) {
+			c.FiveHour = f
+		}
+		if w != nil && w.ResetsAt.After(now) {
+			c.SevenDay = w
+		}
+		q = &c
+	}
+	snap := Snapshot{Top: "sleep", Sessions: out, LastActive: s.last, Today: s.today, Quota: q}
 	for _, p := range priority {
 		for _, v := range out {
 			if v.Status == p {
-				return Snapshot{Top: string(p), Sessions: out, LastActive: s.last, Today: s.today}
+				snap.Top = string(p)
+				if p == Error { // only rate limits? then Mochi is exhausted rather than hurt
+					snap.Exhausted = true
+					for _, e := range out {
+						if e.Status == Error && !e.Exhausted {
+							snap.Exhausted = false
+						}
+					}
+				}
+				return snap
 			}
 		}
 	}
-	return Snapshot{Top: top, Sessions: out, LastActive: s.last, Today: s.today}
+	return snap
 }
 
 func rank(st Status) int {

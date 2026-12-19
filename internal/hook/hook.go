@@ -7,6 +7,7 @@ import (
 	"io"
 	"path/filepath"
 	"regexp"
+	"time"
 
 	"github.com/three-ball/agentchi/internal/state"
 )
@@ -19,6 +20,8 @@ type payload struct {
 	Message          string          `json:"message"`
 	NotificationType string          `json:"notification_type"`
 	LastMessage      string          `json:"last_assistant_message"`
+	Error            string          `json:"error"`    // StopFailure: rate_limit, server_error, ...
+	AgentID          string          `json:"agent_id"` // SubagentStart and SubagentStop (and every hook that fires inside a subagent)
 	ToolName         string          `json:"tool_name"`
 	ToolResponse     json.RawMessage `json:"tool_response"`
 	ToolInput        struct {
@@ -123,14 +126,50 @@ func Parse(r io.Reader, host, agent string) (state.Event, error) {
 		}
 	case "Notification", "PermissionRequest":
 		e.Status = state.Need
+		if p.NotificationType == "quota_auto_resume_fired" { // the quota is back and Claude carries on by itself
+			e.Status = state.Working
+		}
 	case "Stop":
 		e.Status = state.Done
 	case "StopFailure":
 		e.Status = state.Error
+		e.Error = p.Error
+	case "PreCompact", "PostCompact": // no change of state: the pet only gets full, then burps
+	case "SubagentStart", "SubagentStop": // a tiny Mochi pops up, then waves goodbye
+		e.AgentID = p.AgentID
 	case "SessionEnd":
 		e.End = true
 	default:
 		return state.Event{}, errors.New("unsupported hook_event_name: " + p.HookEventName)
 	}
 	return e, nil
+}
+
+// ParseQuota reads the rate limits out of the JSON Claude Code feeds a status line (rate_limits.five_hour and
+// rate_limits.seven_day: used_percentage 0 to 100 and resets_at in epoch seconds). ok is false when there are none,
+// which is the case for API users and before the first response of a session.
+func ParseQuota(r io.Reader) (q state.Quota, ok bool) {
+	var p struct {
+		RateLimits struct {
+			FiveHour *rateWindow `json:"five_hour"`
+			SevenDay *rateWindow `json:"seven_day"`
+		} `json:"rate_limits"`
+	}
+	if json.NewDecoder(io.LimitReader(r, 1<<20)).Decode(&p) != nil {
+		return q, false
+	}
+	q.FiveHour, q.SevenDay = p.RateLimits.FiveHour.window(), p.RateLimits.SevenDay.window()
+	return q, q.FiveHour != nil || q.SevenDay != nil
+}
+
+type rateWindow struct {
+	Used   *float64 `json:"used_percentage"`
+	Resets *int64   `json:"resets_at"`
+}
+
+func (w *rateWindow) window() *state.Window {
+	if w == nil || w.Used == nil || w.Resets == nil {
+		return nil
+	}
+	return &state.Window{Used: *w.Used, ResetsAt: time.Unix(*w.Resets, 0)}
 }
