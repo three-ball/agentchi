@@ -51,6 +51,7 @@
   let top = null, anim = null, animTimer = null, snap = { top: 'sleep', sessions: [], tunnels: [] }, perms = [];
   // v0.9 care state: a drink is due (water bubble), the quota is low (battery bubble), the work streak and the reminders' clocks.
   const care = { water: false, low: false, streakStart: 0, seenActive: 0, breakFor: 0, breakSnooze: 0, lastWater: Date.now(), waterSnooze: 0, waterSince: 0, lowFor: new Set(), burps: null };
+  let quitTimer = 0, reversing = false, quitSent = false; // shutdown animation (see the quit button)
   let view = 'list', menuSeen = null, scale = 3, theme = 'mochi', sound = 'mid', hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '';
 
   // ---- 8-bit sounds: square-wave beeps made with Web Audio, no sound files ----
@@ -96,6 +97,7 @@
   const setAnim = (name, fromFx) => {
     if (!fromFx) {
       real = name;
+      if (quitTimer || quitSent) return; // the pet is dissolving: the real state shows if the shutdown is cancelled
       if (fxActive) { if (PRIO.has(name)) stopFx(true); else return; }
     }
     if (dragging && name !== 'drag') { resume = name; return; } // a state change mid-drag shows once the drag ends
@@ -1037,30 +1039,34 @@
     setAnim('poke');
     animTimer = setTimeout(() => setAnim(back), len('poke'));
   });
-  // Shutdown: Mochi dissolves, then the app quits (POST /ui/quit, webview only). Clicking the pet meanwhile cancels it.
-  let quitTimer = 0;
-  const cancelQuit = () => { clearTimeout(quitTimer); quitTimer = 0; wrapEl.classList.remove('vanishing'); $('dust').hidden = true; };
+  // Shutdown: Mochi dissolves (pet_vanish, 8 frames of 90 ms), then the app quits (POST /ui/quit, webview only).
+  // Clicking the pet meanwhile cancels it: the frames play backwards to the real state.
+  let vFrame = 0;
+  const vShow = (i) => { vFrame = i; pet.style.backgroundPositionX = 'calc(var(--pet) * ' + -i + ')'; };
+  const vStep = (dir, done) => {
+    quitTimer = setTimeout(() => {
+      const n = vFrame + dir;
+      if (n < 0 || n > 7) { quitTimer = 0; done(); return; }
+      vShow(n); vStep(dir, done);
+    }, 90);
+  };
+  const cancelQuit = () => {
+    clearTimeout(quitTimer);
+    reversing = true;
+    vStep(-1, () => { reversing = false; pet.style.backgroundPositionX = ''; setAnim(real); });
+  };
   $('quit').addEventListener('click', (e) => {
     e.stopPropagation();
-    if (quitTimer) return;
+    if (quitTimer || quitSent) return;
     hover = pinned = false; showPanel();
-    const dust = $('dust');
-    dust.replaceChildren();
-    for (let i = 0; i < 14; i++) {
-      const d = document.createElement('i');
-      d.style.setProperty('--dx', Math.round((Math.random() - 0.5) * 60 * scale) + 'px');
-      d.style.setProperty('--dy', -Math.round((20 + Math.random() * 50) * scale) + 'px');
-      d.style.animationDelay = Math.round(Math.random() * 300) + 'ms';
-      d.style.left = Math.round((Math.random() - 0.5) * 24 * scale) + 'px';
-      dust.append(d);
-    }
-    dust.hidden = false;
+    stopFx(true); clearTimeout(animTimer);
     show('done', TXT.bye, '', '', null, 900, true);
     play('done');
-    wrapEl.classList.add('vanishing');
-    quitTimer = setTimeout(() => fetch('/ui/quit', { method: 'POST' }).catch(() => cancelQuit()), 950);
+    anim = 'vanish'; pet.className = 'sp p-vanish'; showBubble('vanish');
+    vShow(0);
+    vStep(1, () => { quitSent = true; setTimeout(() => fetch('/ui/quit', { method: 'POST' }).catch(() => { quitSent = false; cancelQuit(); }), 90); });
   });
-  pet.addEventListener('click', () => { if (quitTimer) cancelQuit(); }, true);
+  pet.addEventListener('click', (e) => { if (quitTimer && !reversing && !quitSent) { e.stopImmediatePropagation(); cancelQuit(); } }, true);
   $('gear').addEventListener('click', () => { // settings view of the panel and back
     view = view === 'settings' ? 'list' : 'settings';
     pinned = true;

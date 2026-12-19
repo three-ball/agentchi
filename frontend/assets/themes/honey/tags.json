@@ -833,5 +833,34 @@
     ],
     "file": "pet/mini_wave.png",
     "source": "source/mini.aseprite"
+  },
+  {
+    "name": "vanish",
+    "from": 130,
+    "to": 137,
+    "durationMs": 90,
+    "repeat": 1,
+    "frameCount": 8,
+    "frameDurationsMs": [
+      90,
+      90,
+      90,
+      90,
+      90,
+      90,
+      90,
+      90
+    ],
+    "frameSize": [
+      32,
+      32
+    ],
+    "direction": "forward",
+    "anchor": [
+      16,
+      32
+    ],
+    "file": "pet/pet_vanish.png",
+    "source": "source/pixelbit.aseprite"
   }
 ]

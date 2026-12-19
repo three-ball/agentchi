@@ -1017,5 +1017,48 @@
     "file": "ui/bubble_water.png",
     "repeat": 1,
     "static": true
+  },
+  {
+    "name": "vanish",
+    "from": 130,
+    "to": 137,
+    "durationMs": 90,
+    "repeat": 1,
+    "frameCount": 8,
+    "frameDurationsMs": [
+      90,
+      90,
+      90,
+      90,
+      90,
+      90,
+      90,
+      90
+    ],
+    "frameSize": [
+      32,
+      32
+    ],
+    "direction": "forward",
+    "anchor": [
+      16,
+      32
+    ],
+    "file": "pet/pet_vanish.png",
+    "source": "source/pixelbit.aseprite"
+  },
+  {
+    "name": "icon_power",
+    "from": 0,
+    "to": 0,
+    "frameCount": 1,
+    "repeat": 1,
+    "static": true,
+    "frameSize": [
+      14,
+      14
+    ],
+    "file": "ui/icon_power.png",
+    "source": "source/icon_power.aseprite"
   }
 ]
