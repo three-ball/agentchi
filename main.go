@@ -225,9 +225,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	var quitApp func() // set once the app exists
 	mux := http.NewServeMux()
 	mux.Handle("/api/", api)
-	mux.Handle("/ui/", server.UIHandler(broker)) // not on the hook port: remote machines reach that one through the tunnels
+	mux.Handle("/ui/", server.UIHandler(broker, server.WithQuit(func() { quitApp() }))) // not on the hook port: remote machines reach that one through the tunnels
 	mux.Handle("/", http.FileServer(http.FS(sub)))
 
 	app := application.New(application.Options{
@@ -422,6 +423,8 @@ func main() {
 			})
 		}
 	})
+
+	quitApp = app.Quit
 
 	// Ctrl+C, `kill` and a closed terminal quit the app cleanly, so shutdown runs.
 	sigs := make(chan os.Signal, 1)

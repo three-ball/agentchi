@@ -632,3 +632,38 @@ func TestSettingsCareFields(t *testing.T) {
 		t.Fatalf("%+v", st.Moods)
 	}
 }
+
+func TestUIQuit(t *testing.T) {
+	done := make(chan struct{})
+	ui := UIHandler(perm.New(), WithQuit(func() { close(done) }))
+	rec := httptest.NewRecorder()
+	ui.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ui/quit", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("GET = %d", rec.Code)
+	}
+	rec = httptest.NewRecorder()
+	ui.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/ui/quit", nil))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("POST = %d", rec.Code)
+	}
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("quit was not called")
+	}
+}
+
+// The hook listener (reachable from remote machines) and a dock built without WithQuit must not quit.
+func TestQuitNotOnHookPort(t *testing.T) {
+	h := Handler(state.NewStore(), "en", nil, nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/ui/quit", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("hook port answered /ui/quit with %d", rec.Code)
+	}
+	rec = httptest.NewRecorder()
+	UIHandler(perm.New()).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/ui/quit", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("no quit hook but got %d", rec.Code)
+	}
+}

@@ -444,12 +444,35 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 	return mux
 }
 
+type uiOpts struct{ quit func() }
+
+// UIOption customises UIHandler.
+type UIOption func(*uiOpts)
+
+// WithQuit enables POST /ui/quit, which calls quit (the app's shutdown).
+func WithQuit(quit func()) UIOption { return func(o *uiOpts) { o.quit = quit } }
+
 // UIHandler serves the dock's own view of the permission requests: GET /ui/permissions and
 // POST /ui/permissions/decide. Mount it only where the webview can reach it, never on the hook listener,
 // because the hook port can be reached from remote machines through the SSH tunnels and they must not
 // be able to answer requests.
-func UIHandler(b *perm.Broker) http.Handler {
+func UIHandler(b *perm.Broker, opts ...UIOption) http.Handler {
 	mux := http.NewServeMux()
+	var u uiOpts
+	for _, o := range opts {
+		o(&u)
+	}
+	// POST /ui/quit: the shutdown button. Webview only, like the rest of /ui/, so no remote machine can quit the dock.
+	if u.quit != nil {
+		mux.HandleFunc("/ui/quit", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				http.Error(w, "POST only", http.StatusMethodNotAllowed)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			go u.quit() // after the reply, so the page sees it succeed
+		})
+	}
 	mux.HandleFunc("/ui/permissions", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")

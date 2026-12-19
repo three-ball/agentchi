@@ -15,7 +15,7 @@
           up: 'Thông', connecting: 'Đang nối', down: 'Ngắt', ssh: 'ĐƯỜNG SSH', tDown: 'Mất kết nối SSH', tUp: 'Đã nối lại SSH', s: 'giây', m: 'phút', h: 'giờ',
           gear: 'Cài đặt', back: 'Xong', settings: 'CÀI ĐẶT', lang: 'Ngôn ngữ', size: 'Cỡ thú cưng', theme: 'Giao diện', sound: 'Âm thanh 8-bit', off: 'Tắt', low: 'Nhỏ', mid: 'Vừa', high: 'Lớn',
           ask: 'CÂU HỎI', other: 'Hoặc gõ câu trả lời…', send: 'Gửi', skip: 'Trả lời ở terminal', multi: 'Chọn nhiều, rồi bấm Gửi',
-          tHungry: 'Đói quá. Cho xin 1 task', whip: 'Cầm roi (Shift+bấm: quất nhanh)', real: 'Roi thật', chat: 'CHÁT!', tHurry: (n) => 'Claude đã nhận Hurry ' + n,
+          tHungry: 'Đói quá. Cho xin 1 task', whip: 'Cầm roi (Shift+bấm: quất nhanh)', quit: 'Tắt Mochi', bye: 'Tạm biệt!', real: 'Roi thật', chat: 'CHÁT!', tHurry: (n) => 'Claude đã nhận Hurry ' + n,
           strike: ['Đình công!', 'Đình công!', 'Đình công!', 'Đừng bán mạng cho tư bản'], tIdle: (n) => 'Mochi · rảnh ' + n + ' phút', tTest: 'Test xanh. Deal with it.',
           hungry: 'Mochi đói (phút)', doze: 'Ngủ gật (phút)', lunch: 'Nhắc ăn trưa', leave: 'Nhắc giờ về', cost: 'Hiện chi phí ~$', on: 'Bật',
           today: 'Hôm nay', turn: 'Lượt này', whole: 'Cả phiên', io: 'Vào / ra', cache: 'Cache đọc / ghi', est: 'Ước tính', tok: 'tok',
@@ -31,7 +31,7 @@
           up: 'Up', connecting: 'Connecting', down: 'Down', ssh: 'SSH TUNNELS', tDown: 'SSH tunnel is down', tUp: 'SSH tunnel is back', s: 's', m: 'm', h: 'h',
           gear: 'Settings', back: 'Done', settings: 'SETTINGS', lang: 'Language', size: 'Pet size', theme: 'Theme', sound: '8-bit sound', off: 'Off', low: 'Low', mid: 'Mid', high: 'High',
           ask: 'QUESTION', other: 'Or type a reply…', send: 'Send', skip: 'Reply in terminal', multi: 'Pick several, then Send',
-          tHungry: 'Hungry. Feed me a task.', whip: 'Whip (Shift+click: quick hit)', real: 'Real whip', chat: 'WHAP!', tHurry: (n) => 'Claude got Hurry ' + n,
+          tHungry: 'Hungry. Feed me a task.', whip: 'Whip (Shift+click: quick hit)', quit: 'Quit Mochi', bye: 'Bye!', real: 'Real whip', chat: 'WHAP!', tHurry: (n) => 'Claude got Hurry ' + n,
           strike: ['On strike!', 'On strike!', 'On strike!', 'Fair pay for bots!'], tIdle: (n) => 'Mochi · ' + n + ' min idle', tTest: 'Tests green. Deal with it.',
           hungry: 'Hungry after (min)', doze: 'Doze after (min)', lunch: 'Lunch reminder', leave: 'Leave reminder', cost: 'Show cost ~$', on: 'On',
           today: 'Today', turn: 'This turn', whole: 'Whole session', io: 'In / out', cache: 'Cache read / write', est: 'Estimate', tok: 'tok',
@@ -576,6 +576,8 @@
     $('gear').textContent = st ? TXT.back : TXT.gear;
     $('whip').title = TXT.whip;
     $('whip').hidden = st;
+    $('quit').title = TXT.quit;
+    $('quit').hidden = st;
     if (st) { rowsKey = ''; return renderSettings(); }
     settingsKey = '';
     // Rebuild the rows only when something shown changed, so a click is never lost to a re-render and the
@@ -1035,6 +1037,30 @@
     setAnim('poke');
     animTimer = setTimeout(() => setAnim(back), len('poke'));
   });
+  // Shutdown: Mochi dissolves, then the app quits (POST /ui/quit, webview only). Clicking the pet meanwhile cancels it.
+  let quitTimer = 0;
+  const cancelQuit = () => { clearTimeout(quitTimer); quitTimer = 0; wrapEl.classList.remove('vanishing'); $('dust').hidden = true; };
+  $('quit').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (quitTimer) return;
+    hover = pinned = false; showPanel();
+    const dust = $('dust');
+    dust.replaceChildren();
+    for (let i = 0; i < 14; i++) {
+      const d = document.createElement('i');
+      d.style.setProperty('--dx', Math.round((Math.random() - 0.5) * 60 * scale) + 'px');
+      d.style.setProperty('--dy', -Math.round((20 + Math.random() * 50) * scale) + 'px');
+      d.style.animationDelay = Math.round(Math.random() * 300) + 'ms';
+      d.style.left = Math.round((Math.random() - 0.5) * 24 * scale) + 'px';
+      dust.append(d);
+    }
+    dust.hidden = false;
+    show('done', TXT.bye, '', '', null, 900, true);
+    play('done');
+    wrapEl.classList.add('vanishing');
+    quitTimer = setTimeout(() => fetch('/ui/quit', { method: 'POST' }).catch(() => cancelQuit()), 950);
+  });
+  pet.addEventListener('click', () => { if (quitTimer) cancelQuit(); }, true);
   $('gear').addEventListener('click', () => { // settings view of the panel and back
     view = view === 'settings' ? 'list' : 'settings';
     pinned = true;
