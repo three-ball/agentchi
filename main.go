@@ -99,7 +99,7 @@ func main() {
 
 	if os.Getenv("AGENTCHI_NOTIFY") != "0" {
 		store.OnChange(func(prev state.Status, s state.Session) {
-			notify.Subscriber(notify.NotifySend, curLang())(prev, s)
+			notify.Subscriber(sendNotify, curLang())(prev, s)
 		})
 	}
 
@@ -111,7 +111,7 @@ func main() {
 	if os.Getenv("AGENTCHI_NOTIFY") != "0" {
 		tm.OnAlert = func(host string, up bool, lastErr string) {
 			title, body := notify.TunnelMessage(curLang(), host, up, lastErr)
-			_ = notify.NotifySend(title, body)
+			_ = sendNotify(title, body)
 		}
 	}
 	// Pending Allow/Deny requests from the PermissionRequest hook; answered from the dock (server.UIHandler).
@@ -137,7 +137,7 @@ func main() {
 			}
 			remind.Store(&server.Reminder{Seq: remind.Load().Seq + 1, Kind: f.Kind, Title: f.Title, Sub: f.Sub})
 			if os.Getenv("AGENTCHI_NOTIFY") != "0" {
-				_ = notify.NotifySend(f.Title, f.Sub)
+				_ = sendNotify(f.Title, f.Sub)
 			}
 		}
 	}()
@@ -235,6 +235,7 @@ func main() {
 		Name:        "Agentchi",
 		Description: "A tiny pet that shows what your AI agents are doing",
 		Assets:      application.AssetOptions{Handler: mux},
+		Services:    platformServices(),
 	})
 
 	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
