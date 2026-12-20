@@ -20,7 +20,8 @@ type payload struct {
 	Message          string          `json:"message"`
 	NotificationType string          `json:"notification_type"`
 	LastMessage      string          `json:"last_assistant_message"`
-	Error            string          `json:"error"`    // StopFailure: rate_limit, server_error, ...
+	Error            string          `json:"error"` // StopFailure: rate_limit, server_error, ...
+	TranscriptPath   string          `json:"transcript_path"`
 	AgentID          string          `json:"agent_id"` // SubagentStart and SubagentStop (and every hook that fires inside a subagent)
 	ToolName         string          `json:"tool_name"`
 	ToolResponse     json.RawMessage `json:"tool_response"`
@@ -105,6 +106,10 @@ func Parse(r io.Reader, host, agent string) (state.Event, error) {
 		for model, v := range p.Usage.ByModel {
 			e.Usage[model] = state.Usage{In: v[0], Out: v[1], CacheRead: v[2], CacheWrite: v[3]}
 		}
+	}
+	// A hook that cannot run python (Windows) posts the plain payload: read the transcript here when it is on this machine.
+	if p.Usage == nil && p.HookEventName == "Stop" && p.TranscriptPath != "" && host == "local" {
+		e.Usage = TranscriptUsage(p.TranscriptPath, agent)
 	}
 	switch p.HookEventName {
 	case "SessionStart":

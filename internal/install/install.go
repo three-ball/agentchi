@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -125,8 +126,55 @@ func StopCommand(addr, agent string) string {
 	return fmt.Sprintf(`D=$(cat); U=$(printf '%%s' "$D" | python3 -c '%s' 2>/dev/null); printf '%%s' "${U:-$D}" | curl -s -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- >/dev/null 2>&1 || true %s`, script, addr, agentQuery(agent), Marker)
 }
 
+// Windows selects the hooks of the Windows port: no shell, curl, python3 or $(hostname) there. Claude gets
+// type:"http" hooks (the server reads the transcript for tokens itself), Codex runs HookExe, a small relay. Tests flip it.
+var Windows = runtime.GOOS == "windows"
+
+// HookExe is the path of agentchi-hook.exe, the relay Codex hooks run on Windows. main sets it (next to agentchi.exe).
+var HookExe = "agentchi-hook.exe"
+
+// httpMarker is in the URL of every http hook Agentchi owns, hookMarker in every command that runs the relay.
+const (
+	httpMarker = "via=agentchi"
+	hookMarker = "agentchi-hook"
+)
+
+// windowsEntry is hookEntry for Windows. The http hook answers like a command hook would: the permission reply and the
+// whip's additionalContext travel in the response body.
+func windowsEntry(ev, addr, agent string) map[string]any {
+	blocking := ev == "PermissionRequest" || (agent != "codex" && ev == "PreToolUse")
+	var h map[string]any
+	if agent == "codex" {
+		kind := "event"
+		if blocking {
+			kind = "permission"
+		}
+		cmd := fmt.Sprintf(`"%s" %s --agent codex --addr %s`, HookExe, kind, addr)
+		h = map[string]any{"type": "command", "command": cmd, "commandWindows": cmd}
+	} else {
+		path := "/event"
+		if blocking {
+			path = "/permission"
+		}
+		h = map[string]any{"type": "http", "url": fmt.Sprintf("http://%s%s?%s", addr, path, httpMarker)}
+	}
+	if blocking {
+		h["timeout"] = PermissionTimeout
+	}
+	e := map[string]any{"hooks": []any{h}}
+	if agent == "codex" {
+		e["matcher"] = ""
+	} else if ev == "PreToolUse" {
+		e["matcher"] = "AskUserQuestion"
+	}
+	return e
+}
+
 // hookEntry is the hooks entry Agentchi adds for event ev.
 func hookEntry(ev, addr, agent string) map[string]any {
+	if Windows {
+		return windowsEntry(ev, addr, agent)
+	}
 	h := map[string]any{"type": "command", "command": Command(addr, agent)}
 	e := map[string]any{"hooks": []any{h}}
 	if agent == "codex" { // Codex has no AskUserQuestion; only PermissionRequest blocks for an answer
@@ -218,7 +266,10 @@ func isOurs(entry any) bool {
 	hs, _ := e["hooks"].([]any)
 	for _, h := range hs {
 		if hm, ok := h.(map[string]any); ok {
-			if c, _ := hm["command"].(string); strings.HasSuffix(strings.TrimSpace(c), Marker) {
+			if c, _ := hm["command"].(string); strings.HasSuffix(strings.TrimSpace(c), Marker) || strings.Contains(c, hookMarker) {
+				return true
+			}
+			if u, _ := hm["url"].(string); strings.Contains(u, httpMarker) {
 				return true
 			}
 		}

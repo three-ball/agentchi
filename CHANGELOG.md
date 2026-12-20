@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Windows port (target v0.10.0): GUI exe with icon, click-through by window region, Windows toasts, `type:"http"` hooks for Claude, `agentchi-hook.exe` relay for Codex, token totals read from the transcript by the dock, NSIS installer and zip. See docs/windows.md.
+
 ## 0.9.0 (2026-12-20)
 
 Care, a quit button, Codex sunglasses and tokens. README rewritten with a short feature list on top.

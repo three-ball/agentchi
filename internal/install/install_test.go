@@ -347,3 +347,38 @@ func TestStatuslineKeepsUsersOutput(t *testing.T) {
 		t.Fatalf("%q %v", out, err)
 	}
 }
+
+func TestWindowsHooks(t *testing.T) {
+	Windows, HookExe = true, `C:\Apps\agentchi-hook.exe`
+	defer func() { Windows, HookExe = false, "agentchi-hook.exe" }()
+	dir := t.TempDir()
+	cl, cx := filepath.Join(dir, "settings.json"), filepath.Join(dir, "hooks.json")
+	if _, err := Install("claude", cl, "127.0.0.1:47821"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Install("codex", cx, "127.0.0.1:47821"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(cl)
+	for _, want := range []string{`"type": "http"`, `http://127.0.0.1:47821/event?via=agentchi`, `http://127.0.0.1:47821/permission?via=agentchi`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("claude settings lack %q:\n%s", want, b)
+		}
+	}
+	if strings.Contains(string(b), "curl") {
+		t.Error("no curl on Windows")
+	}
+	b, _ = os.ReadFile(cx)
+	if !strings.Contains(string(b), `agentchi-hook.exe\" permission --agent codex`) || !strings.Contains(string(b), "commandWindows") {
+		t.Errorf("codex hooks wrong:\n%s", b)
+	}
+	if on, _ := Status("claude", cl); len(on) != len(Events) {
+		t.Errorf("status sees %v", on)
+	}
+	if added, _ := Install("claude", cl, "127.0.0.1:47821"); len(added) != 0 {
+		t.Errorf("a second install must change nothing, added %v", added)
+	}
+	if rm, _ := Uninstall(cx); len(rm) != len(CodexEvents) {
+		t.Errorf("uninstall removed %v", rm)
+	}
+}

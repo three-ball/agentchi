@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/three-ball/agentchi/internal/proc"
 	"os/exec"
 	"strings"
 	"time"
@@ -62,7 +63,9 @@ func Identity(sshBin, host string) (string, error) {
 	if sshBin == "" {
 		sshBin = "ssh"
 	}
-	out, err := exec.Command(sshBin, "-G", host).Output()
+	cmd := exec.Command(sshBin, "-G", host)
+	proc.NoWindow(cmd)
+	out, err := cmd.Output()
 	if err != nil {
 		return "", err
 	}

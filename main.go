@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -54,6 +55,9 @@ var version = "dev"
 func petBox(scale int) (w, h int) { return 32*scale + 32, 32*scale + 48 }
 
 func main() {
+	if exe, err := os.Executable(); err == nil && runtime.GOOS == "windows" {
+		install.HookExe = filepath.Join(filepath.Dir(exe), "agentchi-hook.exe")
+	}
 	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "--version") {
 		fmt.Println("agentchi", version)
 		return

@@ -2,6 +2,8 @@ package hook
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -163,5 +165,31 @@ func TestParseQuota(t *testing.T) {
 	}
 	if _, ok := ParseQuota(strings.NewReader(`nonsense`)); ok {
 		t.Fatal("garbage is not ok")
+	}
+}
+
+func TestTranscriptUsage(t *testing.T) {
+	dir := t.TempDir()
+	cl := filepath.Join(dir, "c.jsonl")
+	os.WriteFile(cl, []byte(`{"type":"assistant","message":{"id":"m1","model":"opus","usage":{"input_tokens":1,"output_tokens":2}}}
+{"type":"assistant","message":{"id":"m1","model":"opus","usage":{"input_tokens":10,"output_tokens":20,"cache_read_input_tokens":5}}}
+{"type":"assistant","isSidechain":true,"message":{"id":"m2","model":"opus","usage":{"input_tokens":99}}}
+{"type":"user"}
+not json
+{"type":"assistant","message":{"id":"m3","model":"opus","usage":{"input_tokens":1,"output_tokens":1,"cache_creation_input_tokens":7}}}
+`), 0o644)
+	got := TranscriptUsage(cl, "claude")["opus"]
+	if want := (state.Usage{In: 11, Out: 21, CacheRead: 5, CacheWrite: 7}); got != want {
+		t.Errorf("claude usage = %+v, want %+v", got, want)
+	}
+	cx := filepath.Join(dir, "x.jsonl")
+	os.WriteFile(cx, []byte(`{"type":"turn_context","payload":{"model":"gpt-5"}}
+{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":40,"output_tokens":9}}}}
+`), 0o644)
+	if got := TranscriptUsage(cx, "codex")["gpt-5"]; got != (state.Usage{In: 60, Out: 9, CacheRead: 40}) {
+		t.Errorf("codex usage = %+v", got)
+	}
+	if TranscriptUsage(filepath.Join(dir, "none"), "claude") != nil {
+		t.Error("a missing file must give nil")
 	}
 }
