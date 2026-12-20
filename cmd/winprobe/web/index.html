@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8">
+<style>
+html,body{margin:0;width:200px;height:200px;background:transparent;overflow:hidden;font:11px monospace}
+#btn{position:absolute;left:52px;top:64px;width:96px;height:28px;background:#ffd6e0;border:2px solid #333;border-radius:6px;text-align:center;line-height:28px;cursor:pointer;user-select:none;box-sizing:border-box}
+#pet{position:absolute;left:52px;top:96px;width:96px;height:96px;image-rendering:pixelated;--wails-draggable:drag;user-select:none}
+#info{position:absolute;left:0;top:0;width:200px;color:#000;background:rgba(255,255,255,.85);white-space:pre;display:none}
+</style>
+<div id="info"></div>
+<div id="btn">click me</div>
+<img id="pet" src="pet.png" draggable="false">
+<script>
+const info=document.getElementById('info');
+document.getElementById('btn').onclick=()=>fetch('/api/click',{method:'POST'});
+setInterval(async()=>{try{const s=await (await fetch('/api/state')).json();
+info.style.display='block';
+info.textContent=`mode ${s.mode}\n${s.interactive?'INTERACTIVE':'PASS-THROUGH'}  clicks ${s.clicks}\nevents ${s.events} last ${s.last||'-'}`}catch(e){}},300);
+</script>
