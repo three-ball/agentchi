@@ -108,9 +108,9 @@ func TestPermissionHookBlocksWithLongTimeout(t *testing.T) {
 	if h["timeout"] != float64(PermissionTimeout) {
 		t.Fatalf("timeout %v", h["timeout"])
 	}
-	// Stop waits for a reply tap too; the other hooks stay fire-and-forget with no custom timeout.
+	// Stop and the other hooks stay fire-and-forget with no custom timeout.
 	s := read(t, p)["hooks"].(map[string]any)["Stop"].([]any)[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)
-	if s["timeout"] != float64(PermissionTimeout) || !strings.Contains(s["command"].(string), "/event?host=") {
+	if _, has := s["timeout"]; has {
 		t.Fatalf("Stop hook %v", s)
 	}
 	u := read(t, p)["hooks"].(map[string]any)["UserPromptSubmit"].([]any)[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)
@@ -210,7 +210,7 @@ func TestStopCommandSumsTranscript(t *testing.T) {
 	}
 	os.WriteFile(tr, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
 	// Replace curl by cat so the command prints what it would post.
-	cmd := strings.Replace(StopCommand("127.0.0.1:1", "claude"), `curl -sf -m 125 -X POST "http://127.0.0.1:1/event?host=$(hostname)" --data-binary @- 2>/dev/null`, "cat", 1)
+	cmd := strings.Replace(StopCommand("127.0.0.1:1", "claude"), `curl -s -m 2 -X POST "http://127.0.0.1:1/event?host=$(hostname)" --data-binary @- >/dev/null 2>&1`, "cat", 1)
 	c := exec.Command("sh", "-c", cmd)
 	c.Stdin = strings.NewReader(`{"session_id":"s","hook_event_name":"Stop","transcript_path":"` + tr + `"}`)
 	out, err := c.Output()
@@ -271,7 +271,7 @@ func TestCodexStopCommandReadsRollout(t *testing.T) {
 		`{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":300,"cached_input_tokens":200,"output_tokens":20,"total_tokens":320}}}}`,
 	}
 	os.WriteFile(tr, []byte(strings.Join(lines, "\n")+"\n"), 0o644)
-	cmd := strings.Replace(StopCommand("127.0.0.1:1", "codex"), `curl -sf -m 125 -X POST "http://127.0.0.1:1/event?host=$(hostname)&agent=codex" --data-binary @- 2>/dev/null`, "cat", 1)
+	cmd := strings.Replace(StopCommand("127.0.0.1:1", "codex"), `curl -s -m 2 -X POST "http://127.0.0.1:1/event?host=$(hostname)&agent=codex" --data-binary @- >/dev/null 2>&1`, "cat", 1)
 	if !strings.Contains(cmd, "cat ") && !strings.Contains(cmd, "| cat") {
 		t.Fatalf("curl not replaced: %s", cmd)
 	}
@@ -299,17 +299,6 @@ func TestCodexStopCommandReadsRollout(t *testing.T) {
 	out, _ = c.Output()
 	if strings.Contains(string(out), "agentchi_usage") {
 		t.Fatalf("usage invented: %s", out)
-	}
-}
-
-// Both Stop hooks wait for a reply tap, so they carry the long timeout.
-func TestStopHookHasReplyTimeout(t *testing.T) {
-	for _, agent := range []string{"claude", "codex"} {
-		e := hookEntry("Stop", "127.0.0.1:47821", agent)
-		h := e["hooks"].([]any)[0].(map[string]any)
-		if h["timeout"] != PermissionTimeout || !strings.Contains(h["command"].(string), "curl -sf -m 125") {
-			t.Fatalf("%s: %v", agent, h)
-		}
 	}
 }
 

@@ -217,7 +217,7 @@ func (s *Store) apply(e Event) (prev Status, now Session, changed bool, subs []f
 	case "UserPromptSubmit":
 		cur.Turn, cur.Glasses, cur.Compacting = s.now(), false, false
 	case "Stop", "StopFailure":
-		cur.Compacting = false
+		cur.Compacting, cur.agents = false, nil // the turn is over: no subagent is still running, even if its SubagentStop never came
 		if cur.Turn.IsZero() {
 			cur.Turn = cur.Started
 		}

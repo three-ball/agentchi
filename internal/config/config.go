@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -217,11 +216,6 @@ type Settings struct {
 
 	RealWhip bool `json:"real_whip,omitempty"` // the whip also hurries Claude (off by default: the whip is only an effect)
 
-	// Reply cards (v0.9): when an agent stops, the dock offers these replies for a while; a tap makes the Stop hook
-	// answer decision:block with the text, so the agent carries on without typing.
-	ReplyWait      int      `json:"reply_wait,omitempty"`      // seconds the Stop hook waits for a tap (default 30), -1 = off
-	ReplyTemplates []string `json:"reply_templates,omitempty"` // lines "Label | text" or just "text"; empty = DefaultReplies
-
 	// Care (v0.9). 0 means the default, -1 off.
 	LowQuota int `json:"low_quota,omitempty"` // remind when this percent of the quota (or less) is left (default 25)
 	Break    int `json:"break,omitempty"`     // minutes of continuous work before the stretch reminder (default 90)
@@ -260,86 +254,6 @@ func (s Settings) BreakMin() int { return orDefault(s.Break, DefaultBreak) }
 
 // WaterMin is the minutes between the drink-water reminders, 0 when off.
 func (s Settings) WaterMin() int { return orDefault(s.Water, DefaultWater) }
-
-// Template is one reply the dock offers when an agent stops.
-type Template struct {
-	Label string `json:"label"`
-	Text  string `json:"-"` // sent to the agent; never leaves the app except through the Stop hook
-}
-
-// Limits of the reply cards.
-const (
-	DefaultReplyWait = 30
-	MaxTemplates     = 6
-	MaxLabelRunes    = 24
-	MaxTextRunes     = 500
-)
-
-// ReplyWaitChoices are the seconds Settings offers (-1 is off).
-var ReplyWaitChoices = []int{-1, 15, 30, 60, 120}
-
-// DefaultReplies are the templates until the user writes their own.
-var DefaultReplies = []string{
-	"LGTM | LGTM. Looks good to me, carry on with whatever is left.",
-	"Commit & Push | Commit and push these changes with a clear commit message.",
-	"Review | Review your own changes once more: bugs, edge cases, missing tests. Report what you find.",
-}
-
-// ReplySeconds returns how long the Stop hook waits for a tap, or 0 when reply cards are off.
-func (s Settings) ReplySeconds() int {
-	switch {
-	case s.ReplyWait < 0:
-		return 0
-	case s.ReplyWait == 0:
-		return DefaultReplyWait
-	}
-	return s.ReplyWait
-}
-
-// ParseTemplate splits "Label | text" (or just "text", whose label is its first words). ok is false for a blank line.
-func ParseTemplate(line string) (t Template, ok bool) {
-	line = strings.TrimSpace(line)
-	if line == "" {
-		return t, false
-	}
-	t.Label, t.Text = line, line
-	if i := strings.Index(line, "|"); i >= 0 {
-		t.Label, t.Text = strings.TrimSpace(line[:i]), strings.TrimSpace(line[i+1:])
-		if t.Text == "" {
-			t.Text = t.Label
-		}
-		if t.Label == "" {
-			t.Label = t.Text
-		}
-	}
-	t.Label, t.Text = clipRunes(t.Label, MaxLabelRunes), clipRunes(t.Text, MaxTextRunes)
-	return t, true
-}
-
-func clipRunes(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return strings.TrimSpace(string(r[:n]))
-	}
-	return s
-}
-
-// Templates returns the reply templates in use: the user's lines, or DefaultReplies when there are none.
-func (s Settings) Templates() []Template {
-	lines := s.ReplyTemplates
-	if len(lines) == 0 {
-		lines = DefaultReplies
-	}
-	var out []Template
-	for _, l := range lines {
-		if t, ok := ParseTemplate(l); ok {
-			out = append(out, t)
-			if len(out) == MaxTemplates {
-				break
-			}
-		}
-	}
-	return out
-}
 
 // Defaults of the moods.
 const (
@@ -452,9 +366,6 @@ func (s Settings) Normalize() Settings {
 	if s.Leave != "off" && !ClockOK(s.Leave) {
 		s.Leave = ""
 	}
-	if s.ReplyWait != 0 && !slices.Contains(ReplyWaitChoices, s.ReplyWait) {
-		s.ReplyWait = 0
-	}
 	for _, c := range []struct {
 		v       *int
 		choices []int
@@ -463,16 +374,6 @@ func (s Settings) Normalize() Settings {
 			*c.v = 0
 		}
 	}
-	var lines []string
-	for _, l := range s.ReplyTemplates {
-		if _, ok := ParseTemplate(l); ok {
-			lines = append(lines, strings.TrimSpace(l))
-		}
-	}
-	if len(lines) > MaxTemplates {
-		lines = lines[:MaxTemplates]
-	}
-	s.ReplyTemplates = lines
 	return s
 }
 

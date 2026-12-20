@@ -230,3 +230,18 @@ func TestCompactAndSubagents(t *testing.T) {
 		t.Fatalf("%+v", x)
 	}
 }
+
+// A Stop ends the turn, so no subagent can still be running even if its SubagentStop never arrived.
+func TestStopClearsSubagents(t *testing.T) {
+	s := NewStore()
+	s.Apply(Event{SessionID: "a", Status: Working, Hook: "UserPromptSubmit"})
+	s.Apply(Event{SessionID: "a", Hook: "SubagentStart", AgentID: "x1"})
+	s.Apply(Event{SessionID: "a", Hook: "SubagentStart", AgentID: "x2"})
+	if n := len(s.Snapshot().Sessions[0].Subagents); n != 2 {
+		t.Fatalf("subagents = %d", n)
+	}
+	s.Apply(Event{SessionID: "a", Status: Done, Hook: "Stop"})
+	if n := len(s.Snapshot().Sessions[0].Subagents); n != 0 {
+		t.Fatalf("after Stop: %d subagents", n)
+	}
+}

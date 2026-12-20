@@ -295,18 +295,6 @@ html.whip.snap, html.whip.snap * { cursor: url(assets/themes/mochi/ui/cursor_whi
 .grp .tm.off { color: #8A93A6; }
 .grp .ctl.step { flex: .8; font-size: 18px; }
 
-/* Reply template editor (Settings) and the reply card shown when an agent stops. */
-.rt-ed { margin: 0 10px 10px; display: flex; flex-direction: column; gap: 6px; }
-#settings.editing > .rw.st { display: none; }
-#rtpl-text { width: 100%; height: 190px; padding: 6px 8px; font: inherit; font-size: 13px; line-height: 18px; color: #fff; background: var(--deep); border: 2px solid var(--line); resize: none; user-select: text; }
-#rtpl-text:focus { outline: none; border-color: var(--acc); }
-.rt-ed .grp .ctl { height: 36px; }
-.rt-ed .ctl.ok { border-color: #43D18B; }
-#reply .hd { color: #43D18B; }
-.rp-sum { margin: 2px 0 0; color: #8A93A6; font-size: 13px; line-height: 18px; max-height: 36px; overflow: hidden; word-break: break-word; }
-#reply .pm-sug { margin-top: 8px; max-height: 190px; overflow-y: auto; }
-#rp-left { color: #8A93A6; }
-
 /* v0.9 care: exhausted, full, burp, stretch, drink (pet strips), the water and battery bubbles, tiny Mochis, chips. */
 .p-exhausted { background-image: url(assets/themes/mochi/pet/pet_exhausted.png); --n: 4; --ms: 400ms; }
 .p-full      { background-image: url(assets/themes/mochi/pet/pet_full.png);      --n: 4; --ms: 250ms; }

@@ -12,7 +12,6 @@ import (
 	"github.com/three-ball/agentchi/internal/hook"
 	"github.com/three-ball/agentchi/internal/perm"
 	"github.com/three-ball/agentchi/internal/state"
-	"github.com/three-ball/agentchi/internal/summary"
 	"github.com/three-ball/agentchi/internal/tunnel"
 	"github.com/three-ball/agentchi/internal/whip"
 )
@@ -62,8 +61,6 @@ type Moods struct {
 	Break    int `json:"break"`    // minutes of continuous work before the stretch reminder, 0 = off
 	Water    int `json:"water"`    // minutes between drink-water reminders, 0 = off
 
-	ReplyWait      int      `json:"replyWait"`      // seconds the dock offers reply cards after a stop, 0 = off
-	ReplyTemplates []string `json:"replyTemplates"` // the lines in use ("Label | text"), for the editor in Settings
 }
 
 // WhipInfo is the whip part of GET /api/state: whether the real whip is on, and the last Hurry the agent received
@@ -150,24 +147,6 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 					w.Header().Set("Content-Type", "application/json")
 					_ = json.NewEncoder(w).Encode(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PostToolUse", "additionalContext": text}})
 					return
-				}
-			}
-		}
-		// Reply cards: the agent just stopped. Offer the user's templates for a while; a tap answers the Stop hook with
-		// decision "block", so the agent carries on with that text. No tap (or the card is dismissed): a normal stop.
-		if o.broker != nil && e.Hook == "Stop" && win.Settings != nil {
-			if _, st := win.Settings(); st.ReplySeconds() > 0 {
-				if tpls := st.Templates(); len(tpls) > 0 {
-					req := perm.Request{Kind: "reply", Agent: agent, Host: e.Host, SessionID: e.SessionID, Name: e.Name, Summary: summary.First(e.Last, 200)}
-					for _, t := range tpls {
-						req.Replies, req.ReplyTexts = append(req.Replies, t.Label), append(req.ReplyTexts, t.Text)
-					}
-					if d, out := o.broker.Wait(req, time.Duration(st.ReplySeconds())*time.Second, r.Context().Done()); out == perm.Decided && !d.Skip && d.Text != "" {
-						store.Apply(state.Event{SessionID: e.SessionID, Host: e.Host, Status: state.Working, Hook: "UserPromptSubmit"}) // the reply starts a new turn
-						w.Header().Set("Content-Type", "application/json")
-						_, _ = w.Write(perm.StopReply(d.Text))
-						return
-					}
 				}
 			}
 		}
@@ -264,7 +243,7 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		}
 		moods := Moods{Hungry: st.HungryMin(), Doze: st.DozeMin(), Lunch: st.LunchAt() != "", Leave: st.LeaveAt() != "",
 			Cost: !st.HideCost, TestToast: st.TestToast, LunchAt: st.LunchAt(), LeaveAt: st.LeaveAt(),
-			ReplyWait: st.ReplySeconds(), ReplyTemplates: replyLines(st), LowQuota: st.LowQuotaPct(), Break: st.BreakMin(), Water: st.WaterMin()}
+			LowQuota: st.LowQuotaPct(), Break: st.BreakMin(), Water: st.WaterMin()}
 		wi := WhipInfo{Real: st.RealWhip}
 		if o.whip != nil {
 			wi.Notice = o.whip.LastNotice()
@@ -320,12 +299,10 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			Lunch, Leave        *string
 			HideCost, TestToast *bool
 			RealWhip            *bool
-			ReplyWait           *int
-			ReplyTemplates      *[]string
 			LowQuota, Break     *int
 			Water               *int
 		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&req); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -398,20 +375,6 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 				return
 			}
 			*c.out = *c.in
-		}
-		if req.ReplyWait != nil {
-			if !slices.Contains(config.ReplyWaitChoices, *req.ReplyWait) {
-				http.Error(w, "unknown reply wait", http.StatusBadRequest)
-				return
-			}
-			cur.ReplyWait = *req.ReplyWait
-		}
-		if req.ReplyTemplates != nil {
-			if len(*req.ReplyTemplates) > config.MaxTemplates {
-				http.Error(w, "too many templates", http.StatusBadRequest)
-				return
-			}
-			cur.ReplyTemplates = *req.ReplyTemplates // Normalize drops blank lines
 		}
 		if req.HideCost != nil {
 			cur.HideCost = *req.HideCost
@@ -534,12 +497,4 @@ func reply(w http.ResponseWriter, err error) {
 	default:
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	}
-}
-
-// replyLines is what the template editor shows: the user's lines, or the defaults.
-func replyLines(st config.Settings) []string {
-	if len(st.ReplyTemplates) > 0 {
-		return st.ReplyTemplates
-	}
-	return config.DefaultReplies
 }

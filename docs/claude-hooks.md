@@ -36,7 +36,7 @@ The `|| true` keeps Claude Code working when Agentchi is not running.
 | UserPromptSubmit, PostToolUse, PostToolUseFailure | working (PostToolUse flips back after you approve a prompt). The PostToolUse command lets the server answer: with the real whip on it replies `{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"... Hurry N/3."}}`, otherwise nothing. A Bash test command that passes (PostToolUse) puts sunglasses on Mochi; one that fails (PostToolUseFailure) takes them off |
 | Notification | need |
 | PermissionRequest | need, and the dock can answer it (see below) |
-| Stop | done. `hooks install` writes a Stop command that first runs a small `python3 -c` over `transcript_path` and posts the token totals (`agentchi_usage`) with the payload; without python3 it posts the plain payload. The hook then **waits for a reply card** (timeout 130 s, see below) |
+| Stop | done. `hooks install` writes a Stop command that first runs a small `python3 -c` over `transcript_path` and posts the token totals (`agentchi_usage`) with the payload; without python3 it posts the plain payload. |
 | StopFailure | error. With `error: rate_limit` Mochi shows the exhausted pose (and the time the quota is back, if the status line reported it) |
 | PreCompact, PostCompact | no state change: Mochi gets a full belly while Claude compacts, then burps |
 | SubagentStart, SubagentStop | no state change: a tiny Mochi per running subagent (`agent_id`) |
@@ -78,10 +78,6 @@ Picking a suggestion allows the request and sends that suggestion back unchanged
 No answer is an empty stdout (HTTP 204): Claude Code then asks in the terminal. That happens when Agentchi is not running,
 nobody answers within 110 seconds (the hook timeout is 130), the SSH tunnel is down, or the session moves on
 (`Stop`, `UserPromptSubmit`, `SessionEnd`, `SessionStart`) while the card waits.
-
-### Reply cards (the Stop hook)
-
-When a session stops, the dock shows a card with your reply templates (Settings: Reply card, 30 s by default; the templates are edited there too). The `Stop` hook stays open while the card is up. If you tap a template the hook prints `{"decision":"block","reason":"The user replied from Agentchi: <text>"}`, so Claude Code carries on with that text; if you tap Dismiss, type in the terminal, or the time runs out, it prints nothing and the turn ends as usual. Only the dock window can tap a card, never a remote machine, even over an SSH tunnel. Claude Code limits how many times in a row a Stop hook may continue a turn; each tap is one.
 
 The last message of a session (the panel's peek) comes from `last_assistant_message` in the `Stop` payload.
 

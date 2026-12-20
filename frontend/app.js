@@ -23,8 +23,7 @@
           tLow: (p) => 'Quota còn ' + p + '%', tLowSub: (t) => (t ? 'Hồi lúc ' + t : 'Sắp hết rồi'), tExh: 'Hết quota rồi, nghỉ chút', resets: (t) => 'Hồi lúc ' + t,
           tBurp: 'Claude vừa quên bớt', tBurpSub: 'Nhắc lại ý chính nhé', tBreak: 'Đứng dậy vươn vai đi!', tWater: 'Uống ngụm nước nào', chipDone: 'Xong', chipLater: 'Để sau', chipDrank: 'Đã uống',
           lowQuota: 'Quota thấp (%)', breakMin: 'Giải lao (phút)', waterMin: 'Uống nước (phút)',
-          replyTitle: 'TRẢ LỜI NHANH', replySkip: 'Bỏ qua', replyWait: 'Thẻ trả lời (giây)', replyTpl: 'Mẫu trả lời', edit: 'Sửa', save: 'Lưu', defaults: 'Mặc định',
-          replyHelp: 'Mỗi dòng một mẫu: Nhãn | nội dung (tối đa 6)', replySent: (l) => 'Đã gửi: ' + l, step: 'Chỉnh giờ (15 phút)',
+          step: 'Chỉnh giờ (15 phút)',
           hooksMissing: 'Thiếu hook', hooksRun: 'Chạy lại', hooksOn: 'trên', perm: 'XIN QUYỀN', allow: 'Cho phép', deny: 'Từ chối', always: 'Luôn cho phép', mode: 'Chuyển chế độ', dirs: 'Thêm thư mục', last: 'Tin nhắn cuối' },
     en: { need: 'Needs you', working: 'Working', done: 'Done', error: 'Error', idle: 'Idle', count: (n) => n + (n === 1 ? ' session' : ' sessions'), none: 'No sessions yet',
           tNeed: 'Needs your attention', tDone: 'Finished', tError: 'Hit an error',
@@ -39,8 +38,7 @@
           tLow: (p) => p + '% quota left', tLowSub: (t) => (t ? 'Resets ' + t : 'Running low'), tExh: 'Out of quota, resting', resets: (t) => 'Resets ' + t,
           tBurp: 'Claude just forgot a bit', tBurpSub: 'Repeat the key points', tBreak: 'Time to stretch!', tWater: 'Sip some water', chipDone: 'Done', chipLater: 'Later', chipDrank: 'Drank',
           lowQuota: 'Low quota (%)', breakMin: 'Stretch (min)', waterMin: 'Water (min)',
-          replyTitle: 'QUICK REPLY', replySkip: 'Dismiss', replyWait: 'Reply card (s)', replyTpl: 'Reply templates', edit: 'Edit', save: 'Save', defaults: 'Defaults',
-          replyHelp: 'One per line: Label | text (max 6)', replySent: (l) => 'Sent: ' + l, step: 'Change time (15 min)',
+          step: 'Change time (15 min)',
           hooksMissing: 'Missing hooks', hooksRun: 'Run again', hooksOn: 'on', perm: 'PERMISSION', allow: 'Allow', deny: 'Deny', always: 'Always allow', mode: 'Switch mode to', dirs: 'Add directory', last: 'Last message' },
   };
   let TXT = STR.en; // switched to the app language (AGENTCHI_LANG / LANG) after the first poll
@@ -348,7 +346,7 @@
   const sendShape = () => {
     const pad = 8; // also covers the gap between pet and panel, so the pointer can cross it
     const rects = [];
-    for (const id of ['wrap', 'badge', 'panel', 'perm', 'ask', 'reply', 'chips', 'toast', 'minis']) {
+    for (const id of ['wrap', 'badge', 'panel', 'perm', 'ask', 'chips', 'toast', 'minis']) {
       const e = $(id);
       if (e.hidden) continue;
       const r = e.getBoundingClientRect();
@@ -390,7 +388,7 @@
     }
   };
   const save = (body) => fetch('/api/settings', { method: 'POST', body: JSON.stringify(body) }).then(poll).catch(() => {});
-  let settingsKey = '', rtplOpen = false;
+  let settingsKey = '';
   const lastClock = { Lunch: '', Leave: '' }; // the time a reminder had before it was switched off
   const pad2 = (n) => String(n).padStart(2, '0');
   const stepClock = (hhmm, d) => { const [h, m] = hhmm.split(':').map(Number), t = (((h * 60 + m + d) % 1440) + 1440) % 1440; return pad2(Math.floor(t / 60)) + ':' + pad2(t % 60); };
@@ -419,25 +417,9 @@
     on.addEventListener('click', (e) => { e.stopPropagation(); set(at ? 'off' : ''); });
     g.append(step(-1, '-'), tm, step(1, '+'), on);
   };
-  const toggleTplEditor = () => {
-    rtplOpen = !rtplOpen;
-    $('rtpl-ed').hidden = !rtplOpen;
-    $('settings').classList.toggle('editing', rtplOpen); // the editor takes the place of the other settings, so the panel stays short
-    $('title').textContent = rtplOpen ? TXT.replyTpl.toUpperCase() : TXT.settings;
-    if (rtplOpen) $('rtpl-text').value = (moods().replyTemplates || []).join('\n');
-    settingsKey = ''; renderSettings();
-    requestAnimationFrame(fitWindow);
-  };
-  $('rtpl-ed').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const lines = $('rtpl-text').value.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 6);
-    save({ ReplyTemplates: lines });
-    toggleTplEditor();
-  });
-  $('rtpl-reset').addEventListener('click', () => { save({ ReplyTemplates: [] }); toggleTplEditor(); });
   const renderSettings = () => {
     const mo = moods();
-    const key = [snap.lang, scale, theme, sound, mo.hungry, mo.doze, mo.lunch, mo.leave, mo.lunchAt, mo.leaveAt, mo.cost, (snap.whip || {}).real, mo.replyWait, mo.lowQuota, mo.break, mo.water, rtplOpen].join();
+    const key = [snap.lang, scale, theme, sound, mo.hungry, mo.doze, mo.lunch, mo.leave, mo.lunchAt, mo.leaveAt, mo.cost, (snap.whip || {}).real, mo.lowQuota, mo.break, mo.water].join();
     if (key === settingsKey && $('g-lang').childElementCount) return; // keep the buttons while the pointer is on them
     settingsKey = key;
     $('l-lang').textContent = TXT.lang;
@@ -451,12 +433,7 @@
     $('l-quota').textContent = TXT.lowQuota;
     $('l-break').textContent = TXT.breakMin;
     $('l-water').textContent = TXT.waterMin;
-    $('l-rwait').textContent = TXT.replyWait;
-    $('l-rtpl').textContent = TXT.replyTpl;
     $('l-cost').textContent = TXT.cost;
-    $('rtpl-help').textContent = TXT.replyHelp;
-    $('rtpl-save').textContent = TXT.save;
-    $('rtpl-reset').textContent = TXT.defaults;
     $('l-real').textContent = TXT.real;
     const mins = (list, cur, key) => choice($('g-' + key), list.map((v) => [v, v < 0 ? TXT.off : String(v)]), cur === 0 ? -1 : cur, (v) => save({ [key === 'hungry' ? 'Hungry' : 'Doze']: v }));
     mins([-1, 30, 45, 60], mo.hungry, 'hungry');
@@ -468,8 +445,6 @@
     careChoice('g-quota', [-1, 10, 25, 50], mo.lowQuota, 'LowQuota');
     careChoice('g-break', [-1, 45, 60, 90, 120], mo.break, 'Break');
     careChoice('g-water', [-1, 30, 45, 60, 90], mo.water, 'Water');
-    choice($('g-rwait'), [-1, 15, 30, 60, 120].map((v) => [v, v < 0 ? TXT.off : String(v)]), mo.replyWait || -1, (v) => save({ ReplyWait: v }));
-    choice($('g-rtpl'), [[true, TXT.edit]], rtplOpen, () => toggleTplEditor());
     onoff('g-cost', mo.cost, (v) => save({ HideCost: !v }));
     onoff('g-real', (snap.whip || {}).real, (v) => save({ RealWhip: v }));
     choice($('g-lang'), LANGS, snap.lang, (v) => save({ Lang: v }));
@@ -572,8 +547,7 @@
     $('rows').hidden = st;
     if (st) $('foot').hidden = true;
     $('settings').hidden = !st;
-    if (!st && rtplOpen) toggleTplEditor(); // leaving Settings closes the editor
-    $('title').textContent = st ? (rtplOpen ? TXT.replyTpl.toUpperCase() : TXT.settings) : 'AGENTCHI';
+    $('title').textContent = st ? TXT.settings : 'AGENTCHI';
     $('count').textContent = st ? '' : TXT.count(snap.sessions.length);
     $('gear').textContent = st ? TXT.back : TXT.gear;
     $('whip').title = TXT.whip;
@@ -610,45 +584,8 @@
     renderPerm();
     fetch('/ui/permissions/decide', { method: 'POST', body: JSON.stringify({ ID: p.id, Choice: choice }) }).then(poll).catch(() => {});
   };
-  // ---- reply card: shown when an agent stops; a tap makes the Stop hook answer with that text, so the agent carries on ----
-  const replyEl = $('reply');
-  let replyKey = '';
-  const renderReply = (p) => {
-    if (!p) {
-      if (!replyEl.hidden) { replyEl.hidden = true; replyKey = ''; requestAnimationFrame(fitWindow); }
-      return;
-    }
-    $('rp-left').textContent = Math.max(0, Math.ceil((Date.parse(p.until) - Date.now()) / 1000)) + ' ' + TXT.s;
-    const key = JSON.stringify([snap.lang, p.id]);
-    if (key === replyKey && !replyEl.hidden) return; // keep the buttons while the pointer is on them
-    replyKey = key;
-    $('rp-title').textContent = TXT.replyTitle;
-    $('rp-name').replaceChildren(agTag(p.agent), p.name || p.session.slice(0, 8));
-    $('rp-host').textContent = p.host;
-    $('rp-sum').textContent = p.summary || '';
-    $('rp-sum').hidden = !p.summary;
-    const btns = $('rp-btns');
-    btns.replaceChildren();
-    (p.replies || []).forEach((label, i) => {
-      const b = el('button', 'ctl', label);
-      b.type = 'button';
-      b.addEventListener('click', (e) => { e.stopPropagation(); answerReply(p, 'r' + i, label); });
-      btns.append(b);
-    });
-    $('rp-skip').textContent = TXT.replySkip;
-    $('rp-skip').onclick = (e) => { e.stopPropagation(); answerReply(p, 'skip'); };
-    replyEl.hidden = false;
-    requestAnimationFrame(fitWindow);
-  };
-  const answerReply = (p, choice, label) => {
-    perms = perms.filter((x) => x.id !== p.id); // optimistic: the next poll confirms
-    renderPerm();
-    if (label) show('done', TXT.replySent(label), '', '', null, 2500, true);
-    fetch('/ui/permissions/decide', { method: 'POST', body: JSON.stringify({ ID: p.id, Choice: choice }) }).then(poll).catch(() => {});
-  };
   const renderPerm = () => {
-    const pend = perms.filter((x) => x.kind !== 'reply'), p = pend[0];
-    renderReply(!p ? perms.find((x) => x.kind === 'reply') : null);
+    const pend = perms, p = pend[0];
     renderAsk(p && p.kind === 'question' ? p : null);
     if (p && p.kind === 'question') { perm.hidden = true; permKey = ''; return; }
     if (!p) {
