@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased (planned v0.9.0)
+## 0.9.0 (2026-12-20)
+
+Care, a quit button, Codex sunglasses and tokens. README rewritten with a short feature list on top.
 
 - **Codex sunglasses**: a passing test run (`go test`, `pytest`, ...) in a Codex session drops the sunglasses, a failing one takes them off. Codex tells hooks the command's output but not its exit code, so Agentchi reads the output (`ok`, `PASS`, `N passed` against `FAIL`, `N failed`, `panic:`, `Traceback`, ...); when it is unclear the glasses stay as they are
 - **Codex tokens and cost**: the Codex Stop hook reads the session's rollout (last `token_count`, model of the last turn) with `python3`, locally and over SSH. Cached input is counted as cache read; GPT-5 and Codex models get reference prices (`gpt-5`, `codex`: $1.25 / $10 per million, override in `prices.json`)

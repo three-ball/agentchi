@@ -1,28 +1,21 @@
 # Agentchi
 
-A tiny pixel pet that floats on your desktop and shows what your AI coding agents are doing.
-Working, waiting for you, done, or failed: glance at the pet instead of watching windows. Mochi also has moods: it gets hungry when nothing runs for a while, dozes off on a long turn, wears sunglasses when your tests pass, and reminds you to eat lunch and go home.
+Too lazy to alt+tab every minute just to check whether Claude has finished? Agentchi puts a tiny pixel pet on your desktop that does the checking for you. Mochi sleeps while nothing runs, works while Claude works, jumps when it needs you and cheers when it is done. Glance at it, or let it ping you, and get back to what you were doing.
 
 <p align="center"><img src="docs/images/demo.gif" alt="Mochi goes from sleeping to working, asks for you, then celebrates; the session list opens on hover" width="480"></p>
 
-- Always-on-top, transparent, frameless, drag it anywhere on screen (it stays inside your monitors and remembers the spot)
-- Tray icon that follows the state (Needs you / Error / Working / Done / Idle): left click shows or hides the pet, the menu has a summary, the SSH tunnel status and Quit
-- Near a screen edge the session list and toasts open the other way, so they stay on the pet's monitor; the empty part of the window lets clicks through
-- Hover or click the pet for the session list; toast + desktop notification when a session needs you, finishes or fails
-- **Allow / Deny from the dock**: when Claude Code asks for permission, the dock shows the tool and command with Allow, Deny and the options Claude suggests (such as "Always allow ..."). Answer in the terminal instead and the card disappears
-- **Reply summary**: when a session finishes, the toast and the desktop notification show the first sentence of Claude's answer (markdown stripped, no API key, no model) instead of just "Finished"
-- **Quick replies**: when Claude asks a question (AskUserQuestion), the dock shows its options; pick one, several, or type free text
-- The dock tells you to run `agentchi hooks install` again when a hook is missing, here or on an SSH server
-- Click a session to peek at the agent's last message
-- **Themes and sounds**: three pets (Mochi, Honey Giraffe, Jelly Cat), each with its own panel, badges, toasts and colours; optional 8-bit sounds; pet size from 2x to 6x
-- **Moods (v0.7)**: hungry after 45 idle minutes in working hours, dozing on a turn longer than 10 minutes, sunglasses when a test command passes, lunch (12:00) and leave (17:30) reminders on weekdays with random meme lines in Vietnamese or English
-- **The whip (v0.8)**: a whip button (or Shift + click) lets you hit Mochi: long lash, sparks, "WHAP!" ("CHÁT!" in Vietnamese), a running Mochi, a strike after 16 hits, and an optional real whip that tells Claude to hurry
-- **Time and cost**: turn clock on the working row, tokens per session, an estimated cost (~$) and a total for today
-- Reads Claude Code and Codex CLI hooks; each session carries a CC / CX tag ([docs/codex-hooks.md](docs/codex-hooks.md))
-- Linux first (Linux Mint / Ubuntu on X11, and GNOME on Wayland through XWayland). Go + [Wails v3](https://v3.wails.io)
+## What it does
 
-> Status: early (v0.8.1). Pet window, session panel, toasts, desktop notifications and hook intake work for Claude Code and Codex.
-> Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)). Allow/Deny from the dock works for local and remote sessions (see [Allow / Deny](#allow--deny-from-the-dock)).
+- **Shows the state of your agents**: idle, working, needs you, done, error, for Claude Code and Codex CLI, local and over SSH. Hover the pet for the session list; a toast and a desktop notification tell you when a session needs you or finishes, with the first sentence of the answer.
+- **Allow / Deny and answers from the dock**: permission requests and `AskUserQuestion` cards are answered with one click, no terminal needed.
+- **Moods**: hungry when nothing runs for a while, dozing on a long turn, sunglasses when your tests pass, lunch and leave reminders.
+- **Care (v0.9)**: Mochi lies down when you are out of quota, shows a battery when it is low, holds her belly while Claude compacts and burps after, pops a tiny Mochi for every subagent, and reminds you to stretch and drink water.
+- **The whip**: click the whip button to hurry Mochi up (and, optionally, Claude).
+- **Time and cost**: turn clock, tokens per session, an estimated cost and a total for today.
+- **Themes and sounds**: Mochi, Honey Giraffe, Jelly Cat; optional 8-bit sounds; pet size 2x to 6x; a power button to quit with a goodbye animation.
+- Always on top, transparent, draggable, with a tray icon. Linux first (Linux Mint / Ubuntu on X11, GNOME on Wayland through XWayland). Go + [Wails v3](https://v3.wails.io).
+
+> Status: early (v0.9.0). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
 
 ## Contents
 
@@ -31,6 +24,7 @@ Working, waiting for you, done, or failed: glance at the pet instead of watching
 - [Run from source](#run-from-source)
 - [Local Claude Code](#local-claude-code)
 - [Moods, reminders and cost](#moods-reminders-and-cost)
+- [Care](#care)
 - [The whip](#the-whip)
 - [Codex CLI](#codex-cli)
 - [Allow / Deny from the dock](#allow--deny-from-the-dock)
@@ -76,6 +70,10 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 <p align="center"><img src="docs/images/moods.png" alt="Mochi hungry, fed, dozing and wearing sunglasses" width="100%"></p>
 
+**Care (v0.9).** Left to right, top to bottom: full belly while Claude compacts, the burp after it, tiny Mochis for running subagents (three show, then "+N"), out of quota (flat, with the time it comes back) and the low-quota battery with its toast.
+
+<p align="center"><img src="docs/images/care.png" alt="Mochi full, burping, with tiny subagent Mochis, out of quota and with a low battery" width="100%"></p>
+
 **Reminders and hunger toast.** At 12:00 and 17:30 on weekdays a toast with a meme line pops up for 15 seconds (click to dismiss), with a beep and a desktop notification; one line is drawn at random per day, never the previous one. Clicking a hungry Mochi shows a short note for 3 seconds.
 
 <p align="center"><img src="docs/images/reminders.png" alt="Lunch reminder, leave reminder and the hungry note" width="40%"></p>
@@ -86,7 +84,7 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 <p align="center"><img src="docs/images/themes.png" alt="The same session panel in the Mochi, Honey Giraffe and Jelly Cat themes" width="100%"></p>
 
-**Settings** (button on the panel, left click on the tray icon, or the tray menu): language VI / EN, pet size 2x to 6x, theme (Mochi, Honey Giraffe, Jelly Cat), 8-bit sound volume (Off / Low / Mid / High), how long Mochi waits before getting hungry (Off / 30 / 45 / 60 minutes) or dozing (Off / 5 / 10 / 15 / 30), the lunch and leave reminders (on / off) and whether the estimated cost is shown, and the real whip (off by default). Reminder times (`lunch`, `leave`) and the rest are also in `~/.config/agentchi/settings.json`.
+**Settings** (button on the panel, left click on the tray icon, or the tray menu; it scrolls inside the panel): language VI / EN, pet size 2x to 6x, theme, 8-bit sound volume, hungry and doze delays, lunch and leave reminders (with `-` / `+` to change the time and on / off), whether the cost is shown, the low-quota level, the stretch and water reminders, and the real whip (off by default). The power button next to Settings in the panel header quits: Mochi waves, dissolves, and the app exits: Mochi waves, dissolves, and the app quits (click Mochi during the animation to cancel). Everything is also in `~/.config/agentchi/settings.json`.
 
 <p align="center"><img src="docs/images/settings.png" alt="Settings in English and Vietnamese" width="100%"></p>
 
@@ -98,11 +96,11 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 ## Install
 
-Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.8.1**:
+Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.9.0**:
 
 ```bash
-wget https://github.com/three-ball/agentchi/releases/download/v0.8.1/agentchi_0.8.1_amd64.deb
-sudo apt install ./agentchi_0.8.1_amd64.deb
+wget https://github.com/three-ball/agentchi/releases/download/v0.9.0/agentchi_0.9.0_amd64.deb
+sudo apt install ./agentchi_0.9.0_amd64.deb
 agentchi                                                   # or find Agentchi in the app menu
 cp /usr/share/applications/agentchi.desktop ~/.config/autostart/   # optional: start on login
 ```
@@ -130,12 +128,13 @@ To connect real Claude Code sessions see [docs/claude-hooks.md](docs/claude-hook
 ## Local Claude Code
 
 ```bash
-agentchi hooks install      # adds 9 hooks to ~/.claude/settings.json (backup kept, safe to repeat; an older Agentchi hook is updated in place)
+agentchi hooks install      # adds 14 hooks to ~/.claude/settings.json (backup kept, safe to repeat; an older Agentchi hook is updated in place)
 agentchi hooks status
 agentchi hooks uninstall
+agentchi hooks install --statusline   # optional: also reports your quota (see Care)
 ```
 
-Restart Claude sessions that were already open: hooks load when a session starts. **After updating to v0.7.0 or later (v0.8.0 changed the `PostToolUse` hook for the real whip) run `hooks install` again** (and with `--ssh HOST`): it adds `PostToolUseFailure` for the sunglasses and replaces the `Stop` hook with one that also reports token usage (it needs `python3` on the machine where Claude runs; without it the hook still works, you just get no tokens). Hungry, dozing and the reminders need no hooks.
+Restart Claude sessions that were already open: hooks load when a session starts. **After updating run `hooks install` again** (and with `--ssh HOST`). v0.9 adds `StopFailure`, `PreCompact`, `PostCompact`, `SubagentStart` and `SubagentStop`; earlier versions added `PostToolUseFailure` for the sunglasses, changed `PostToolUse` for the real whip and replaced the `Stop` hook with one that also reports token usage (it needs `python3` on the machine where Claude runs; without it the hook still works, you just get no tokens). Hungry, dozing and the reminders need no hooks.
 
 ## Moods, reminders and cost
 
@@ -144,6 +143,16 @@ Restart Claude sessions that were already open: hooks load when a session starts
 - **Dozing**: the oldest working session has been working for 10 minutes (Settings: 5 / 10 / 15 / 30 / off). A permission request or an error interrupts and the count starts again.
 - **Reminders**: lunch 12:00 and leave 17:30, Monday to Friday, once a day each; set `"lunch": "12:30"`, `"leave": "off"` and so on in `settings.json`. A reminder missed by the computer sleeping is shown if it wakes within 30 minutes, otherwise dropped. The last line used is kept in `~/.config/agentchi/reminders.json`.
 - **Cost**: the Stop hook sums `message.usage` of the transcript (one count per message id, subagent sidechains skipped). The dollar figure is a reference estimate from API list prices (cache reads at 0.1x, cache writes at 1.25x input); put your own in `~/.config/agentchi/prices.json`, for example `{"opus": [5, 25]}` (input and output dollars per million tokens, matched by model-name fragment). "Today" counts what sessions spend while Agentchi runs.
+
+## Care
+
+New in v0.9, with art for all three themes. These need the v0.9 hooks (`agentchi hooks install`, again with `--ssh HOST` for servers).
+
+- **Out of quota**: a turn that ends on a rate limit (`StopFailure` with `error: rate_limit`) lays Mochi flat, shows the error badge and a toast "Out of quota, resting". When the quota data is known, the time it comes back is drawn over the pet and Mochi gets up by herself then.
+- **Low quota**: below 25% left (Settings: off / 10 / 25 / 50) a battery bubble shows and one toast per window warns "25% quota left, Resets 16:30". The numbers only reach hooks through Claude Code's status line, so run `agentchi hooks install --statusline` (it wraps your current status line command and keeps it working; `hooks uninstall` restores it). Claude.ai Pro / Max only, CLI only.
+- **Full belly**: between `PreCompact` and `PostCompact` Mochi holds her belly, then burps once with a toast "Claude just forgot a bit / Repeat the key points".
+- **Tiny Mochis**: every running subagent pops up as a half-size Mochi beside the pet, works, waves and pops away when done (or when the turn ends). Three show, then "+N".
+- **Stretch and water**: after 90 minutes of continuous work (Settings: off / 45 / 60 / 90 / 120) Mochi stretches and a toast says "Time to stretch!"; a drink-water reminder comes every 60 minutes (Settings: off / 30 / 45 / 60 / 90). "Continuous" means no gap of 10 minutes without hook events.
 
 ## The whip
 
@@ -164,7 +173,7 @@ agentchi hooks uninstall --agent codex
 agentchi hooks install --agent codex --ssh HOST # same on a server
 ```
 
-Codex runs new hooks only after you trust them: open Codex and run `/hooks` once (again after an Agentchi update). Codex sessions show working / needs you / done with the reply summary, and Allow / Deny works too; they carry a **CX** tag next to Claude Code's **CC**. Hungry, dozing, the reminders and the turn clock work for Codex too; sunglasses and token usage need Claude Code's hooks. Codex has no `SessionEnd`, `Notification` or `StopFailure` hook, so a finished session stays Done until you quit Agentchi and there is no Error state. Details: [docs/codex-hooks.md](docs/codex-hooks.md).
+Codex runs new hooks only after you trust them: open Codex and run `/hooks` once (again after an Agentchi update). Codex sessions show working / needs you / done with the reply summary, and Allow / Deny works too; they carry a **CX** tag next to Claude Code's **CC**. Hungry, dozing, the reminders and the turn clock work for Codex too; sunglasses (read from the command output) and token usage (read from the session's rollout) work as well. Codex has no `SessionEnd`, `Notification` or `StopFailure` hook, so a finished session stays Done until you quit Agentchi and there is no Error state. Details: [docs/codex-hooks.md](docs/codex-hooks.md).
 
 ## Allow / Deny from the dock
 
@@ -283,4 +292,4 @@ PostToolUse hook --POST /event--> reply {"hookSpecificOutput":{"additionalContex
 
 ## Licence
 
-Code: MIT. Pet art and UI kit of all three themes (v0.7 moods art and v0.8 whip art included) (Mochi, Honey Giraffe, Jelly Cat; `frontend/assets/themes/*`): CC0. Font Mochi Grid: SIL OFL 1.1. See [LICENSE](LICENSE).
+Code: MIT. Pet art and UI kit of all three themes, including the moods, whip and care art (Mochi, Honey Giraffe, Jelly Cat; `frontend/assets/themes/*`): CC0. Font Mochi Grid: SIL OFL 1.1. See [LICENSE](LICENSE).
