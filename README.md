@@ -30,6 +30,7 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - [Allow / Deny from the dock](#allow--deny-from-the-dock)
 - [Quick replies and the reply summary](#quick-replies-and-the-reply-summary)
 - [GNOME on Wayland](#gnome-on-wayland)
+- [Arch Linux, Hyprland and Sway](#arch-linux-hyprland-and-sway)
 - [Remote servers over SSH](#remote-servers-over-ssh)
 - [Configuration](#configuration)
 - [How it works](#how-it-works)
@@ -105,7 +106,7 @@ agentchi                                                   # or find Agentchi in
 cp /usr/share/applications/agentchi.desktop ~/.config/autostart/   # optional: start on login
 ```
 
-Build the package yourself with `make deb`. `agentchi version` prints the installed version. Every command below assumes `agentchi` is on your PATH, as it is after installing the .deb; when running from source, use `make build` and put `./bin` on your PATH (or call `./bin/agentchi`).
+On **Arch Linux** and derivatives install from the AUR instead (see [Arch Linux, Hyprland and Sway](#arch-linux-hyprland-and-sway)). Build the .deb yourself with `make deb`. `agentchi version` prints the installed version. Every command below assumes `agentchi` is on your PATH, as it is after installing the .deb; when running from source, use `make build` and put `./bin` on your PATH (or call `./bin/agentchi`).
 
 ## Run from source
 
@@ -208,6 +209,47 @@ GNOME on Wayland (the Ubuntu default) does not let an ordinary app keep its wind
 - The tray icon needs the AppIndicator extension. Ubuntu enables it by default; on stock GNOME install "AppIndicator and KStatusNotifierItem Support".
 - Checked on mutter 46 (Ubuntu 24.04's compositor), headless, with `E2E_WAYLAND=1 scripts/e2e-x11.sh`: stays above a raised window, flips, click-through, Allow/Deny. Not checked on a real GNOME session: dragging with a real mouse, the tray icon, several monitors with different scales, and NVIDIA drivers.
 
+## Arch Linux, Hyprland and Sway
+
+**Install.** Two AUR packages, both in `packaging/arch/`: `agentchi-bin` unpacks the binary from the release `.deb` (nothing to compile), `agentchi` builds the release tag from source (needs `go`). Both depend on `gtk3` and `webkit2gtk-4.1`.
+
+```bash
+yay -S agentchi-bin            # or any AUR helper; by hand: git clone the AUR repo, then makepkg -si
+```
+
+Optional: `libnotify` (desktop notifications), `python` (token totals in the Stop hook), `openssh` (remote servers), `xorg-xwayland` (see below). Autostart: `exec-once = agentchi` in `hyprland.conf`, or `exec agentchi` in the Sway config. Start it from the compositor, not from a systemd user unit, so that `DISPLAY` is set; without it Agentchi falls back to native Wayland and cannot stay on top or remember its position.
+
+**Why XWayland.** Hyprland, Sway and the other wlroots compositors have no "always on top" or "place my window here" for ordinary Wayland apps, so Agentchi runs through XWayland there, as it does on GNOME ([details](#gnome-on-wayland)). Install `xorg-xwayland` (Hyprland depends on it; on Sway it is optional). A tiling compositor would put the window in a tile, so tell it that the pet floats:
+
+```ini
+# Hyprland, hyprland.conf (0.53 and later)
+windowrule = match:class ^[Aa]gentchi$, float on, pin on, no_initial_focus on, border_size 0, no_shadow on, no_blur on, no_anim on
+```
+
+```lua
+-- Hyprland with the Lua config
+hl.window_rule({
+  name  = "agentchi",
+  match = { class = "^[Aa]gentchi$" },
+  float = true, pin = true, no_initial_focus = true,
+  border_size = 0, no_shadow = true, no_blur = true, no_anim = true,
+})
+```
+
+```
+# Sway, ~/.config/sway/config
+for_window [class="^Agentchi$"] floating enable, sticky enable, border none
+no_focus [class="^Agentchi$"]
+```
+
+`pin` / `sticky` show the pet on every workspace; leave them out to keep it on one. A fullscreen window covers the pet, as it covers everything else.
+
+**Sway.** Sway ignores a floating X11 window's own request to move, so Agentchi asks Sway directly (`swaymsg '[class="Agentchi"] move absolute position X Y'`, used whenever `SWAYSOCK` is set). `swaymsg` ships with Sway.
+
+**Tray.** The tray icon is a StatusNotifierItem. Waybar (`tray` module), KDE, and any bar with an SNI host show it; bars without one (a bare `i3bar`, `eww` without a tray widget) do not, and then `AGENTCHI_TRAY=0` hides the attempt.
+
+**What was checked.** On Ubuntu 24.04's Sway 1.9 and Xwayland 23.2, headless: the pet floats above a tiled terminal, opens at the saved position, grows the panel around the pet, and registers in Waybar's tray. Not checked on real hardware: Hyprland (the rule syntax is from its wiki; XWayland windows can move themselves there), dragging with a real mouse on Sway, mixed-DPI monitors, and the AUR packages installed on a real Arch system.
+
 ## Remote servers over SSH
 
 Run Claude Code on a server and still see it in the pet. Agentchi owns an SSH reverse tunnel, so the server's hooks reach the app on your desktop.
@@ -283,6 +325,7 @@ PostToolUse hook --POST /event--> reply {"hookSpecificOutput":{"additionalContex
 | `internal/whip` | whip bursts, combo, strike and the real whip's Hurry level |
 | `internal/perm` | pending Allow/Deny requests and questions, and the hook's answer |
 | `internal/summary` | first sentence of Claude's last message, for the toast and notification |
+| `internal/wm` | moves the window through `swaymsg` on Sway |
 | `internal/notify` | desktop notifications via `notify-send` |
 | `internal/config` | saved window position, remote host list |
 | `internal/tunnel` | supervised SSH reverse tunnels |

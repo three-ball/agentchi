@@ -1,0 +1,42 @@
+# Maintainer: three-ball <noreply@users.noreply.github.com>
+pkgname=agentchi-bin
+_pkgname=agentchi
+pkgver=0.9.0
+pkgrel=1
+pkgdesc='Floating pixel pet that shows what your AI coding agents (Claude Code, Codex) are doing'
+arch=('x86_64')
+url='https://github.com/three-ball/agentchi'
+license=('MIT')
+depends=('gtk3' 'webkit2gtk-4.1')
+optdepends=('libnotify: desktop notifications'
+            'python: token totals in the Claude Code and Codex Stop hooks'
+            'openssh: remote servers over an SSH reverse tunnel'
+            'xorg-xwayland: needed on Wayland (Hyprland, Sway, GNOME) so the pet can stay on top')
+provides=("$_pkgname=$pkgver")
+conflicts=("$_pkgname")
+options=('!strip')
+# The release workflow publishes a .deb built on Ubuntu 24.04; the binary inside only needs
+# gtk3 and webkit2gtk-4.1 (same sonames as on Arch).
+source=("$_pkgname-$pkgver.deb::$url/releases/download/v$pkgver/${_pkgname}_${pkgver}_amd64.deb")
+sha256sums=('c8afcc6311d1ee4d3d618578a9cc194bcf306283cd8c8a09a054182fbed3f40d')
+
+prepare() {
+  mkdir -p deb
+  bsdtar -xf "$_pkgname-$pkgver.deb" -C deb
+  mkdir -p root
+  bsdtar -xf deb/data.tar.* -C root
+}
+
+package() {
+  cd root
+  install -Dm755 usr/bin/agentchi "$pkgdir/usr/bin/agentchi"
+  install -Dm644 usr/share/applications/agentchi.desktop "$pkgdir/usr/share/applications/agentchi.desktop"
+  local s
+  for s in 32 48 64 128 256 512; do
+    install -Dm644 "usr/share/icons/hicolor/${s}x${s}/apps/agentchi.png" \
+      "$pkgdir/usr/share/icons/hicolor/${s}x${s}/apps/agentchi.png"
+  done
+  install -Dm644 usr/share/doc/agentchi/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 usr/share/doc/agentchi/LICENSE-ART.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE-ART.txt"
+  install -Dm644 usr/share/doc/agentchi/OFL.txt "$pkgdir/usr/share/licenses/$pkgname/OFL.txt"
+}

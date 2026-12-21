@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Arch Linux**: AUR packages `agentchi-bin` (unpacks the release .deb) and `agentchi` (builds the tag) in `packaging/arch/`, with `.SRCINFO`. README section with window rules for Hyprland and Sway
+- **Sway**: the dock moves itself with `swaymsg` (Sway ignores a floating X11 window's own move), so the pet keeps its saved position and the panel grows around it. The tray icon was checked in Waybar
+
 ## 0.9.0 (2026-12-20)
 
 Care, a quit button, Codex sunglasses and tokens. README rewritten with a short feature list on top.

@@ -33,6 +33,7 @@ import (
 	"github.com/three-ball/agentchi/internal/state"
 	"github.com/three-ball/agentchi/internal/tunnel"
 	"github.com/three-ball/agentchi/internal/whip"
+	"github.com/three-ball/agentchi/internal/wm"
 )
 
 //go:embed all:frontend
@@ -258,6 +259,7 @@ func main() {
 	})
 
 	cfgPath := config.DefaultPath()
+	wmKind := wm.Detect(os.Getenv("SWAYSOCK"))
 	var restoring sync.Mutex // held while we move the window ourselves
 
 	// The pet keeps its screen position (home is the window rectangle when only the pet is shown). The window grows
@@ -281,6 +283,11 @@ func main() {
 		l := config.Place(home, nw, nh, workAreas(app))
 		if x, y := win.Position(); x != l.X || y != l.Y {
 			win.SetPosition(l.X, l.Y)
+			if wmKind != wm.None { // Sway ignores the window's own move request: ask it directly
+				if err := wm.Move(wmKind, l.X, l.Y); err != nil {
+					log.Printf("agentchi: cannot move the window: %v", err)
+				}
+			}
 		}
 		flips = server.Flips{X: l.FlipX, Y: l.FlipY}
 		return flips
