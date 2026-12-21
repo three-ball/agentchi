@@ -13,7 +13,7 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - **The whip**: click the whip button to hurry Mochi up (and, optionally, Claude).
 - **Time and cost**: turn clock, tokens per session, an estimated cost and a total for today.
 - **Themes and sounds**: Mochi, Honey Giraffe, Jelly Cat; optional 8-bit sounds; pet size 2x to 6x; a power button to quit with a goodbye animation.
-- Always on top, transparent, draggable, with a tray icon. Linux first (Linux Mint / Ubuntu on X11, GNOME, Sway and Hyprland on Wayland through XWayland, Arch Linux via the AUR). Go + [Wails v3](https://v3.wails.io).
+- Always on top, transparent, draggable, with a tray icon. Linux first (Linux Mint / Ubuntu on X11, GNOME, Sway and Hyprland on Wayland through XWayland, Arch Linux, not yet on the AUR and untested). Go + [Wails v3](https://v3.wails.io).
 
 > Status: early (v0.9.1). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
 
@@ -213,9 +213,13 @@ GNOME on Wayland (the Ubuntu default) does not let an ordinary app keep its wind
 
 **Install.** Two AUR packages, both in `packaging/arch/`: `agentchi-bin` unpacks the binary from the release `.deb` (nothing to compile), `agentchi` builds the release tag from source (needs `go`). Both depend on `gtk3` and `webkit2gtk-4.1`.
 
+> **Not published yet, and untested on Arch.** The packages are not on the AUR, so `yay -S agentchi-bin` does not work yet. The PKGBUILDs have not been built or run on a real Arch system, and the Sway/Hyprland handling has only been covered by unit tests. Until the AUR upload, build by hand from a clone of this repo (checksums are `SKIP` for now):
+
 ```bash
-yay -S agentchi-bin            # or any AUR helper; by hand: git clone the AUR repo, then makepkg -si
+cd packaging/arch/agentchi-bin && makepkg -si
 ```
+
+Once on the AUR it will be `yay -S agentchi-bin` (or any AUR helper).
 
 Optional: `libnotify` (desktop notifications), `python` (token totals in the Stop hook), `openssh` (remote servers), `xorg-xwayland` (see below). Autostart: `exec-once = agentchi` in `hyprland.conf`, or `exec agentchi` in the Sway config. Start it from the compositor, not from a systemd user unit, so that `DISPLAY` is set; without it Agentchi falls back to native Wayland and cannot stay on top or remember its position.
 
