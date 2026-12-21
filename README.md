@@ -13,9 +13,9 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - **The whip**: click the whip button to hurry Mochi up (and, optionally, Claude).
 - **Time and cost**: turn clock, tokens per session, an estimated cost and a total for today.
 - **Themes and sounds**: Mochi, Honey Giraffe, Jelly Cat; optional 8-bit sounds; pet size 2x to 6x; a power button to quit with a goodbye animation.
-- Always on top, transparent, draggable, with a tray icon. Linux first (Linux Mint / Ubuntu on X11, GNOME on Wayland through XWayland). Go + [Wails v3](https://v3.wails.io).
+- Always on top, transparent, draggable, with a tray icon. Linux first (Linux Mint / Ubuntu on X11, GNOME, Sway and Hyprland on Wayland through XWayland, Arch Linux via the AUR). Go + [Wails v3](https://v3.wails.io).
 
-> Status: early (v0.9.0). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
+> Status: early (v0.9.1). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
 
 ## Contents
 
@@ -97,11 +97,11 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 ## Install
 
-Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.9.0**:
+Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.9.1**:
 
 ```bash
-wget https://github.com/three-ball/agentchi/releases/download/v0.9.0/agentchi_0.9.0_amd64.deb
-sudo apt install ./agentchi_0.9.0_amd64.deb
+wget https://github.com/three-ball/agentchi/releases/download/v0.9.1/agentchi_0.9.1_amd64.deb
+sudo apt install ./agentchi_0.9.1_amd64.deb
 agentchi                                                   # or find Agentchi in the app menu
 cp /usr/share/applications/agentchi.desktop ~/.config/autostart/   # optional: start on login
 ```
