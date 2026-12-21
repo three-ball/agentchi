@@ -13,7 +13,7 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - **The whip**: click the whip button to hurry Mochi up (and, optionally, Claude).
 - **Time and cost**: turn clock, tokens per session, an estimated cost and a total for today.
 - **Themes and sounds**: Mochi, Honey Giraffe, Jelly Cat; optional 8-bit sounds; pet size 2x to 6x; a power button to quit with a goodbye animation.
-- Always on top, transparent, draggable, with a tray icon. Linux first (Linux Mint / Ubuntu on X11, GNOME, Sway and Hyprland on Wayland through XWayland, Arch Linux, not yet on the AUR and untested). Go + [Wails v3](https://v3.wails.io).
+- Always on top, transparent, draggable, with a tray icon. Linux first (Linux Mint / Ubuntu on X11, GNOME, Sway and Hyprland on Wayland through XWayland, Arch Linux from the PKGBUILDs in `packaging/arch`). Go + [Wails v3](https://v3.wails.io).
 
 > Status: early (v0.9.1). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
 
@@ -106,7 +106,7 @@ agentchi                                                   # or find Agentchi in
 cp /usr/share/applications/agentchi.desktop ~/.config/autostart/   # optional: start on login
 ```
 
-On **Arch Linux** and derivatives install from the AUR instead (see [Arch Linux, Hyprland and Sway](#arch-linux-hyprland-and-sway)). Build the .deb yourself with `make deb`. `agentchi version` prints the installed version. Every command below assumes `agentchi` is on your PATH, as it is after installing the .deb; when running from source, use `make build` and put `./bin` on your PATH (or call `./bin/agentchi`).
+On **Arch Linux** and derivatives build the PKGBUILD instead (see [Arch Linux, Hyprland and Sway](#arch-linux-hyprland-and-sway)). Build the .deb yourself with `make deb`. `agentchi version` prints the installed version. Every command below assumes `agentchi` is on your PATH, as it is after installing the .deb; when running from source, use `make build` and put `./bin` on your PATH (or call `./bin/agentchi`).
 
 ## Run from source
 
@@ -211,15 +211,14 @@ GNOME on Wayland (the Ubuntu default) does not let an ordinary app keep its wind
 
 ## Arch Linux, Hyprland and Sway
 
-**Install.** Two AUR packages, both in `packaging/arch/`: `agentchi-bin` unpacks the binary from the release `.deb` (nothing to compile), `agentchi` builds the release tag from source (needs `go`). Both depend on `gtk3` and `webkit2gtk-4.1`.
-
-> **Not published yet, and untested on Arch.** The packages are not on the AUR, so `yay -S agentchi-bin` does not work yet. The PKGBUILDs have not been built or run on a real Arch system, and the Sway/Hyprland handling has only been covered by unit tests. Until the AUR upload, build by hand from a clone of this repo (checksums are `SKIP` for now):
+**Install.** The packages are **not on the AUR yet**, so `yay -S agentchi-bin` does not work for now. Build them from the PKGBUILDs in the repo: `agentchi-bin` unpacks the binary from the release `.deb` (nothing to compile), `agentchi` builds the release tag from source (needs `go`). Both depend on `gtk3` and `webkit2gtk-4.1`.
 
 ```bash
-cd packaging/arch/agentchi-bin && makepkg -si
+git clone https://github.com/three-ball/agentchi && cd agentchi/packaging/arch/agentchi-bin
+makepkg -si                    # installs agentchi from the v0.9.1 .deb
 ```
 
-Once on the AUR it will be `yay -S agentchi-bin` (or any AUR helper).
+The packages are untested on a real Arch system so far (only `makepkg`'s download, checksum and file layout were checked in an Arch container); please report problems as issues. For `agentchi` (source build) run `updpkgsums` first, its checksum is `SKIP`.
 
 Optional: `libnotify` (desktop notifications), `python` (token totals in the Stop hook), `openssh` (remote servers), `xorg-xwayland` (see below). Autostart: `exec-once = agentchi` in `hyprland.conf`, or `exec agentchi` in the Sway config. Start it from the compositor, not from a systemd user unit, so that `DISPLAY` is set; without it Agentchi falls back to native Wayland and cannot stay on top or remember its position.
 
@@ -252,7 +251,7 @@ no_focus [class="^Agentchi$"]
 
 **Tray.** The tray icon is a StatusNotifierItem. Waybar (`tray` module), KDE, and any bar with an SNI host show it; bars without one (a bare `i3bar`, `eww` without a tray widget) do not, and then `AGENTCHI_TRAY=0` hides the attempt.
 
-**What was checked.** On Ubuntu 24.04's Sway 1.9 and Xwayland 23.2, headless: the pet floats above a tiled terminal, opens at the saved position, grows the panel around the pet, and registers in Waybar's tray. Not checked on real hardware: Hyprland (the rule syntax is from its wiki; XWayland windows can move themselves there), dragging with a real mouse on Sway, mixed-DPI monitors, and the AUR packages installed on a real Arch system.
+**What was checked.** On Ubuntu 24.04's Sway 1.9 and Xwayland 23.2, headless: the pet floats above a tiled terminal, opens at the saved position, grows the panel around the pet, and registers in Waybar's tray. Not checked on real hardware: Hyprland (the rule syntax is from its wiki; XWayland windows can move themselves there), dragging with a real mouse on Sway, mixed-DPI monitors, and the packages installed on a real Arch system.
 
 ## Remote servers over SSH
 

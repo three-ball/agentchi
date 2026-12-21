@@ -15,6 +15,6 @@ pkgbase = agentchi-bin
 	conflicts = agentchi
 	options = !strip
 	source = agentchi-0.9.1.deb::https://github.com/three-ball/agentchi/releases/download/v0.9.1/agentchi_0.9.1_amd64.deb
-	sha256sums = SKIP
+	sha256sums = 128ae8432974999b8273cfd5459560fc34bf92e35dade9f6923bd40ba6053b83
 
 pkgname = agentchi-bin
