@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fix**: **Open** did not find Claude Desktop, whose window class on Linux is `com.anthropic.Claude`
+
 ## 0.10.0 (2026-12-22)
 
 For Linux Mint / Ubuntu: jump to the window, update alerts, start on login, and Mochi's new reactions and alerts. Tested on Linux Mint.

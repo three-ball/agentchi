@@ -29,6 +29,9 @@ const (
 	Terminal      // a terminal emulator or an editor with a terminal
 )
 
+// desktops are the WM_CLASS names of Claude Desktop, lower case. The official Linux package uses its app id.
+var desktops = []string{"com.anthropic.claude", "claude-desktop", "claude"}
+
 var terminals = []string{
 	"gnome-terminal", "x-terminal-emulator", "xterm", "uxterm", "konsole", "kitty", "alacritty", "wezterm", "tilix",
 	"terminator", "xfce4-terminal", "mate-terminal", "lxterminal", "qterminal", "ghostty", "foot", "urxvt", "st-256color",
@@ -42,8 +45,10 @@ func Classify(w Window) Kind {
 	if c == "agentchi" {
 		return NotAgent
 	}
-	if c == "claude" || i == "claude" || c == "claude-desktop" || i == "claude-desktop" {
-		return Desktop
+	for _, d := range desktops {
+		if c == d || i == d {
+			return Desktop
+		}
 	}
 	for _, t := range terminals {
 		if strings.Contains(c, t) || strings.Contains(i, t) {

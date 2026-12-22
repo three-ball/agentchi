@@ -26,3 +26,15 @@ func TestPick(t *testing.T) {
 		}
 	}
 }
+
+// The class the official claude-desktop .deb gives its window on Linux Mint.
+func TestOfficialDesktopClass(t *testing.T) {
+	wins := []Window{
+		{ID: 1, Class: "Tilix", Inst: "tilix", Title: "vienct@mint: ~"},
+		{ID: 2, Class: "com.anthropic.Claude", Inst: "com.anthropic.claude", Title: "Agentchi — Claude"},
+	}
+	w, kind, ok := Pick(wins, Target{Agent: "claude", Name: "FloatingDock"})
+	if !ok || kind != Desktop || w.ID != 2 {
+		t.Fatalf("got %d %v %v, want the Claude Desktop window", w.ID, kind, ok)
+	}
+}
