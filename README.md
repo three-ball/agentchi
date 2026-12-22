@@ -10,6 +10,8 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - **Allow / Deny and answers from the dock**: permission requests and `AskUserQuestion` cards are answered with one click, no terminal needed.
 - **Moods**: hungry when nothing runs for a while, dozing on a long turn, sunglasses when your tests pass, lunch and leave reminders.
 - **Care (v0.9)**: Mochi lies down when you are out of quota, shows a battery when it is low, holds her belly while Claude compacts and burps after, pops a tiny Mochi for every subagent, and reminds you to stretch and drink water.
+- **Jump to the window**: the **Open** button on a session row (or a click on its toast) raises Claude Desktop, or the terminal or editor whose title shows the session's folder. X11 and XWayland windows only, see [Jump to a session's window](#jump-to-a-sessions-window).
+- **Update alert and start on login**: a toast when GitHub has a newer release (click to open its page), and a *Start on login* switch in Settings.
 - **The whip**: click the whip button to hurry Mochi up (and, optionally, Claude).
 - **Time and cost**: turn clock, tokens per session, an estimated cost and a total for today.
 - **Themes and sounds**: Mochi, Honey Giraffe, Jelly Cat; optional 8-bit sounds; pet size 2x to 6x; a power button to quit with a goodbye animation.
@@ -25,6 +27,8 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - [Local Claude Code](#local-claude-code)
 - [Moods, reminders and cost](#moods-reminders-and-cost)
 - [Care](#care)
+- [Jump to a session's window](#jump-to-a-sessions-window)
+- [Updates and start on login](#updates-and-start-on-login)
 - [The whip](#the-whip)
 - [Codex CLI](#codex-cli)
 - [Allow / Deny from the dock](#allow--deny-from-the-dock)
@@ -103,8 +107,9 @@ Download the `.deb` of the latest [release](https://github.com/three-ball/agentc
 wget https://github.com/three-ball/agentchi/releases/download/v0.9.1/agentchi_0.9.1_amd64.deb
 sudo apt install ./agentchi_0.9.1_amd64.deb
 agentchi                                                   # or find Agentchi in the app menu
-cp /usr/share/applications/agentchi.desktop ~/.config/autostart/   # optional: start on login
 ```
+
+To start Agentchi when you log in, switch on **Start on login** in Settings (it writes `~/.config/autostart/agentchi.desktop`; switching it off deletes the file).
 
 On **Arch Linux** and derivatives build the PKGBUILD instead (see [Arch Linux, Hyprland and Sway](#arch-linux-hyprland-and-sway)). Build the .deb yourself with `make deb`. `agentchi version` prints the installed version. Every command below assumes `agentchi` is on your PATH, as it is after installing the .deb; when running from source, use `make build` and put `./bin` on your PATH (or call `./bin/agentchi`).
 
@@ -154,6 +159,20 @@ New in v0.9, with art for all three themes. These need the v0.9 hooks (`agentchi
 - **Full belly**: between `PreCompact` and `PostCompact` Mochi holds her belly, then burps once with a toast "Claude just forgot a bit / Repeat the key points".
 - **Tiny Mochis**: every running subagent pops up as a half-size Mochi beside the pet, works, waves and pops away when done (or when the turn ends). Three show, then "+N".
 - **Stretch and water**: after 90 minutes of continuous work (Settings: off / 45 / 60 / 90 / 120) Mochi stretches and a toast says "Time to stretch!"; a drink-water reminder comes every 60 minutes (Settings: off / 30 / 45 / 60 / 90). "Continuous" means no gap of 10 minutes without hook events.
+
+## Jump to a session's window
+
+Every row of the session list has an **Open** button, and a click on a "needs you", "done" or error toast does the same: Agentchi asks the window manager to raise a window and tells you when it finds none.
+
+- A terminal or editor (gnome-terminal, kitty, Alacritty, WezTerm, Konsole, VS Code, JetBrains, ...) whose **title contains the session's folder name** wins, because that is very likely the session itself. Most terminals put the folder in the title; if yours does not, only Claude Desktop is found.
+- Otherwise **Claude Desktop** is raised (Claude sessions only). Agentchi raises the app; it cannot open the exact session in it.
+- It works on **X11** (Linux Mint Cinnamon, Xfce, KDE, GNOME on Xorg) and for XWayland windows on Wayland. A native Wayland window (a terminal or Electron app running without XWayland) cannot be listed or raised by another app, so nothing is found. Sessions on SSH servers are matched by the same folder name in your local terminal's title.
+
+## Updates and start on login
+
+About 20 seconds after it starts, and then twice a day, Agentchi asks the GitHub API for the latest release of this project. When it is newer than the installed version, Mochi shows a toast once per version and the session panel keeps a row "New version X"; a click opens the release page in your browser. Nothing is downloaded or installed for you: download the `.deb` and install it as above. Switch **Update alerts** off in Settings (or set `AGENTCHI_UPDATE_CHECK=0`) and it never connects to GitHub. Development builds (`agentchi version` prints `dev`) never check.
+
+**Start on login** in Settings creates or removes the autostart entry for the current user. It follows the desktop's own switch too: if Cinnamon, GNOME or KDE turned the entry off, Settings shows Off.
 
 ## The whip
 
@@ -284,13 +303,14 @@ Environment variables:
 | `AGENTCHI_LANG=vi\|en` | UI language, defaults to `LANG` |
 | `AGENTCHI_NOTIFY=0` | turn off desktop notifications |
 | `AGENTCHI_TRAY=0` | no tray icon |
+| `AGENTCHI_UPDATE_CHECK=0` | never ask GitHub for a newer release |
 | `AGENTCHI_BACKEND=x11\|wayland\|auto` | see [GNOME on Wayland](#gnome-on-wayland) |
 
 Files in `~/.config/agentchi/`:
 
 | File | What |
 |---|---|
-| `settings.json` | language, pet size, theme, sound and the moods (`hungry`, `doze`, `lunch`, `leave`, `hide_cost`, `test_toast`, `real_whip`). Picked in Settings (button on the session panel, left click on the tray icon, or the tray menu); a saved language wins over `AGENTCHI_LANG` / `LANG` |
+| `settings.json` | language, pet size, theme, sound and the moods (`hungry`, `doze`, `lunch`, `leave`, `hide_cost`, `test_toast`, `real_whip`, `no_update_check`). Picked in Settings (button on the session panel, left click on the tray icon, or the tray menu); a saved language wins over `AGENTCHI_LANG` / `LANG` |
 | `window.json` | where you left the pet |
 | `hosts.json` | SSH servers whose tunnels Agentchi keeps open |
 | `prices.json` | optional price overrides for the cost estimate |
@@ -328,6 +348,9 @@ PostToolUse hook --POST /event--> reply {"hookSpecificOutput":{"additionalContex
 | `internal/whip` | whip bursts, combo, strike and the real whip's Hurry level |
 | `internal/perm` | pending Allow/Deny requests and questions, and the hook's answer |
 | `internal/summary` | first sentence of Claude's last message, for the toast and notification |
+| `internal/focus` | raises a session's window (Claude Desktop or its terminal) through the X11 window manager |
+| `internal/update` | asks GitHub for a newer release |
+| `internal/autostart` | the *Start on login* entry in `~/.config/autostart` |
 | `internal/wm` | moves the window through `swaymsg` on Sway |
 | `internal/notify` | desktop notifications via `notify-send` |
 | `internal/config` | saved window position, remote host list |

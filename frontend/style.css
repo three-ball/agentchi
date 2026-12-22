@@ -74,6 +74,9 @@ html[data-theme=jelly] {
 .hd { height: 36px; padding: 0 10px; color: var(--acc); display: flex; align-items: center; justify-content: space-between; }
 .rw { display: grid; grid-template-columns: 18px 1fr 76px 54px; align-items: center; height: 52px; padding: 0 10px; gap: 7px; }
 .rw:hover { background: var(--row); }
+.rw.jm { grid-template-columns: 18px 1fr 76px 54px 52px; }
+.rw .jb { height: 28px; min-width: 0; padding: 0 4px; }
+.tt-act, .hint.upd { cursor: pointer; }
 .rw .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gy { color: #8A93A6; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub { padding: 0 10px; height: 28px; color: var(--acc); }

@@ -24,6 +24,7 @@
           tBurp: 'Claude vừa quên bớt', tBurpSub: 'Nhắc lại ý chính nhé', tBreak: 'Đứng dậy vươn vai đi!', tWater: 'Uống ngụm nước nào', chipDone: 'Xong', chipLater: 'Để sau', chipDrank: 'Đã uống',
           lowQuota: 'Quota thấp (%)', breakMin: 'Giải lao (phút)', waterMin: 'Uống nước (phút)',
           step: 'Chỉnh giờ (15 phút)',
+          jump: 'Mở', jumpTip: 'Nhảy tới cửa sổ của phiên này', tNoWin: 'Không thấy cửa sổ', tNoWinSub: 'Hãy mở nó bằng tay', autostart: 'Khởi động cùng máy', updates: 'Báo bản mới', tUpdate: (v) => 'Có bản mới ' + v, tUpdateSub: 'Bấm để tải', updRow: (v) => 'Có bản mới ' + v + ' · bấm để tải',
           hooksMissing: 'Thiếu hook', hooksRun: 'Chạy lại', hooksOn: 'trên', perm: 'XIN QUYỀN', allow: 'Cho phép', deny: 'Từ chối', always: 'Luôn cho phép', mode: 'Chuyển chế độ', dirs: 'Thêm thư mục', last: 'Tin nhắn cuối' },
     en: { need: 'Needs you', working: 'Working', done: 'Done', error: 'Error', idle: 'Idle', count: (n) => n + (n === 1 ? ' session' : ' sessions'), none: 'No sessions yet',
           tNeed: 'Needs your attention', tDone: 'Finished', tError: 'Hit an error',
@@ -39,6 +40,7 @@
           tBurp: 'Claude just forgot a bit', tBurpSub: 'Repeat the key points', tBreak: 'Time to stretch!', tWater: 'Sip some water', chipDone: 'Done', chipLater: 'Later', chipDrank: 'Drank',
           lowQuota: 'Low quota (%)', breakMin: 'Stretch (min)', waterMin: 'Water (min)',
           step: 'Change time (15 min)',
+          jump: 'Open', jumpTip: 'Jump to this session\'s window', tNoWin: 'No window found', tNoWinSub: 'Open it by hand', autostart: 'Start on login', updates: 'Update alerts', tUpdate: (v) => 'New version ' + v, tUpdateSub: 'Click to download', updRow: (v) => 'New version ' + v + ' · click to download',
           hooksMissing: 'Missing hooks', hooksRun: 'Run again', hooksOn: 'on', perm: 'PERMISSION', allow: 'Allow', deny: 'Deny', always: 'Always allow', mode: 'Switch mode to', dirs: 'Add directory', last: 'Last message' },
   };
   let TXT = STR.en; // switched to the app language (AGENTCHI_LANG / LANG) after the first poll
@@ -50,7 +52,7 @@
   // v0.9 care state: a drink is due (water bubble), the quota is low (battery bubble), the work streak and the reminders' clocks.
   const care = { water: false, low: false, streakStart: 0, seenActive: 0, breakFor: 0, breakSnooze: 0, lastWater: Date.now(), waterSnooze: 0, waterSince: 0, lowFor: new Set(), burps: null };
   let quitTimer = 0, reversing = false, quitSent = false; // shutdown animation (see the quit button)
-  let view = 'list', menuSeen = null, scale = 3, theme = 'mochi', sound = 'mid', hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '';
+  let view = 'list', menuSeen = null, scale = 3, theme = 'mochi', sound = 'mid', hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '', extras = {}, toastAct = null;
 
   // ---- 8-bit sounds: square-wave beeps made with Web Audio, no sound files ----
   // Each sound is [frequency Hz, length s, wave] notes played one after another.
@@ -419,7 +421,7 @@
   };
   const renderSettings = () => {
     const mo = moods();
-    const key = [snap.lang, scale, theme, sound, mo.hungry, mo.doze, mo.lunch, mo.leave, mo.lunchAt, mo.leaveAt, mo.cost, (snap.whip || {}).real, mo.lowQuota, mo.break, mo.water].join();
+    const key = [snap.lang, scale, theme, sound, mo.hungry, mo.doze, mo.lunch, mo.leave, mo.lunchAt, mo.leaveAt, mo.cost, (snap.whip || {}).real, mo.lowQuota, mo.break, mo.water, mo.updates, extras.autostart].join();
     if (key === settingsKey && $('g-lang').childElementCount) return; // keep the buttons while the pointer is on them
     settingsKey = key;
     $('l-lang').textContent = TXT.lang;
@@ -435,6 +437,8 @@
     $('l-water').textContent = TXT.waterMin;
     $('l-cost').textContent = TXT.cost;
     $('l-real').textContent = TXT.real;
+    $('l-auto').textContent = TXT.autostart;
+    $('l-upd').textContent = TXT.updates;
     const mins = (list, cur, key) => choice($('g-' + key), list.map((v) => [v, v < 0 ? TXT.off : String(v)]), cur === 0 ? -1 : cur, (v) => save({ [key === 'hungry' ? 'Hungry' : 'Doze']: v }));
     mins([-1, 30, 45, 60], mo.hungry, 'hungry');
     mins([-1, 5, 10, 15, 30], mo.doze, 'doze');
@@ -446,6 +450,9 @@
     careChoice('g-break', [-1, 45, 60, 90, 120], mo.break, 'Break');
     careChoice('g-water', [-1, 30, 45, 60, 90], mo.water, 'Water');
     onoff('g-cost', mo.cost, (v) => save({ HideCost: !v }));
+    $('l-auto').parentElement.hidden = extras.autostart === undefined;
+    onoff('g-auto', extras.autostart, (v) => { extras.autostart = v; settingsKey = ''; renderSettings(); fetch('/ui/autostart', { method: 'POST', body: JSON.stringify({ on: v }) }).then(poll).catch(() => {}); });
+    onoff('g-upd', mo.updates, (v) => save({ UpdateCheck: v }));
     onoff('g-real', (snap.whip || {}).real, (v) => save({ RealWhip: v }));
     choice($('g-lang'), LANGS, snap.lang, (v) => save({ Lang: v }));
     choice($('g-size'), SIZES, scale, (v) => save({ Scale: v }));
@@ -471,11 +478,16 @@
   const skey = (s) => s.host + '/' + s.id;
   const buildRows = () => {
     rows.replaceChildren();
+    if (extras.update) {
+      const u = el('div', 'hint upd', TXT.updRow(extras.update.version));
+      u.addEventListener('click', openUpdate);
+      rows.append(u);
+    }
     if (!snap.sessions.length) rows.append(el('div', 'empty', TXT.none));
     for (const s of snap.sessions) {
       const more = !!(s.last || s.usage);
       const open = more && expanded.has(skey(s));
-      const r = el('div', more ? 'rw pk-able' : 'rw');
+      const r = el('div', (more ? 'rw pk-able' : 'rw') + (extras.jump ? ' jm' : ''));
       const k = s.status === 'idle' ? 'sleep' : s.status;
       const b = el('i', 'bd b-' + k + ' c-' + k);
       const nm = el('span', 'nm');
@@ -493,7 +505,13 @@
         ag.dataset.since = s.since;
       }
       r.append(b, nm, st, ag);
-      r.addEventListener('click', (e) => { if (whipOn && s.status === 'working') { e.stopImmediatePropagation(); hitPet(skey(s)); } }, true);
+      if (extras.jump) {
+        const j = el('button', 'ctl sm jb', TXT.jump);
+        j.type = 'button'; j.title = TXT.jumpTip;
+        j.addEventListener('click', (e) => { e.stopPropagation(); jump(s); });
+        r.append(j);
+      }
+      r.addEventListener('click', (e) => { if (whipOn && s.status === 'working' && !e.target.closest('.jb')) { e.stopImmediatePropagation(); hitPet(skey(s)); } }, true);
       if (more) r.addEventListener('click', () => {
         if (expanded.has(skey(s))) expanded.delete(skey(s)); else expanded.add(skey(s));
         rowsKey = ''; renderPanel(); requestAnimationFrame(fitWindow);
@@ -559,7 +577,7 @@
     // Rebuild the rows only when something shown changed, so a click is never lost to a re-render and the
     // peek keeps its scroll position. The "ago" texts are refreshed in place.
     const key = JSON.stringify([snap.lang, snap.sessions.map((s) => [s.host, s.agent, s.id, s.name, s.status, s.since, s.turn, s.started, s.usage ? [s.usage.out, s.usage.in, s.usage.cacheRead, Math.round(s.usage.cost * 100)] : 0, s.last ? (expanded.has(skey(s)) ? s.last : 1) : 0]),
-      snap.tunnels.map((t) => [t.host, t.state, t.lastErr, t.since]), snap.hooks, moods().cost]);
+      snap.tunnels.map((t) => [t.host, t.state, t.lastErr, t.since]), snap.hooks, moods().cost, !!extras.jump, extras.update ? extras.update.version : '']);
     if (key !== rowsKey) { rowsKey = key; buildRows(); }
     for (const e of rows.querySelectorAll('[data-since]')) e.textContent = ago(e.dataset.since);
     for (const e of rows.querySelectorAll('[data-clock]')) e.textContent = clock(e.dataset.clock);
@@ -693,7 +711,26 @@
     // A finished session shows what Claude said, on both lines (the name stays in the tooltip and the notification).
     if (s.status === 'done' && s.summary) show('done', s.summary, '', title + ' · ' + who, s.agent);
     else show(s.status, title, who, '', s.agent);
+    if (extras.jump) onToastClick(() => jump(s));
   };
+  // Raise the window of a session (Claude Desktop, or the terminal that shows its folder).
+  const jump = async (s) => {
+    let r = {};
+    try { r = await (await fetch('/ui/jump', { method: 'POST', body: JSON.stringify({ host: s.host, id: s.id }) })).json(); } catch (e) { r = { error: String(e) }; }
+    if (r.error) show('error', TXT.tNoWin, TXT.tNoWinSub, r.error, null, 5000, true);
+  };
+  // A newer release: one toast per version (remembered), and a row in the panel until the app is updated.
+  const detectUpdate = () => {
+    const u = extras.update;
+    if (!u) return;
+    let seenV = '';
+    try { seenV = localStorage.getItem('agentchi.updateSeen') || ''; } catch (e) { /* storage may be off */ }
+    if (seenV === u.version) return;
+    try { localStorage.setItem('agentchi.updateSeen', u.version); } catch (e) { /* ignore */ }
+    show('remind', TXT.tUpdate(u.version), TXT.tUpdateSub, '', null, 15000);
+    onToastClick(openUpdate);
+  };
+  const openUpdate = () => fetch('/ui/update/open', { method: 'POST' }).catch(() => {});
   const chipsEl = $('chips');
   const show = (kind, title, sub, tip, agent, ms = 6000, silent = false, chips = null) => {
     if (!silent) play(kind === 'need' || kind === 'done' || kind === 'error' ? kind : kind === 'remind' ? 'remind' : 'done');
@@ -712,11 +749,14 @@
     $('tt-sub').textContent = sub;
     toast.hidden = false;
     requestAnimationFrame(fitWindow);
+    toastAct = null; // the caller may set it right after: a click on the toast then does that
+    toast.classList.remove('tt-act');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(hideToast, ms);
   };
+  const onToastClick = (fn) => { toastAct = fn; toast.classList.add('tt-act'); };
   const hideToast = () => { clearTimeout(toastTimer); toast.hidden = true; chipsEl.hidden = true; chipsEl.replaceChildren(); requestAnimationFrame(fitWindow); };
-  toast.addEventListener('click', hideToast);
+  toast.addEventListener('click', () => { const fn = toastAct; hideToast(); if (fn) fn(); });
   const detectToast = (sessions) => {
     const now = new Map(sessions.map((s) => [s.host + '/' + s.id, s.status]));
     if (seen) {
@@ -900,11 +940,13 @@
   // ---- polling ----
   const poll = async () => {
     try {
-      const [res, pres] = await Promise.all([
+      const [res, pres, xres] = await Promise.all([
         fetch('/api/state', { cache: 'no-store' }),
         fetch('/ui/permissions', { cache: 'no-store' }).catch(() => null),
+        fetch('/ui/extras', { cache: 'no-store' }).catch(() => null),
       ]);
       snap = await res.json();
+      extras = xres && xres.ok ? (await xres.json()) || {} : {};
       perms = pres && pres.ok ? (await pres.json()) || [] : [];
       snap.sessions = snap.sessions || [];
       TXT = STR[snap.lang] || STR.en;
@@ -923,6 +965,7 @@
       snap.tunnels = snap.tunnels || [];
       snap.hooks = snap.hooks || [];
       detectToast(snap.sessions);
+      detectUpdate();
       detectQuota();
       detectCompact();
       detectCareTimers();

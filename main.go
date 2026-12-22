@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -23,7 +24,9 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"github.com/three-ball/agentchi/internal/autostart"
 	"github.com/three-ball/agentchi/internal/config"
+	"github.com/three-ball/agentchi/internal/focus"
 	"github.com/three-ball/agentchi/internal/install"
 	"github.com/three-ball/agentchi/internal/mood"
 	"github.com/three-ball/agentchi/internal/notify"
@@ -32,6 +35,7 @@ import (
 	"github.com/three-ball/agentchi/internal/session"
 	"github.com/three-ball/agentchi/internal/state"
 	"github.com/three-ball/agentchi/internal/tunnel"
+	"github.com/three-ball/agentchi/internal/update"
 	"github.com/three-ball/agentchi/internal/whip"
 	"github.com/three-ball/agentchi/internal/wm"
 )
@@ -229,7 +233,23 @@ func main() {
 	var quitApp func() // set once the app exists
 	mux := http.NewServeMux()
 	mux.Handle("/api/", api)
-	mux.Handle("/ui/", server.UIHandler(broker, server.WithQuit(func() { quitApp() }))) // not on the hook port: remote machines reach that one through the tunnels
+	var latest atomic.Pointer[server.Update] // a newer release than this one, once GitHub said so
+	go checkUpdates(getSettings, &latest)
+	mux.Handle("/ui/", server.UIHandler(broker, server.WithQuit(func() { quitApp() }),
+		server.WithAutostart(server.Autostart{
+			Get: func() bool { return autostart.Enabled(autostart.Path()) },
+			Set: func(on bool) error { return autostart.Set(autostart.Path(), autostart.Exe(), on) },
+		}),
+		server.WithJump(func(host, id string) (string, error) {
+			for _, s := range store.Snapshot().Sessions {
+				if s.Host == host && s.ID == id {
+					kind, err := focus.Jump(focus.Target{Agent: s.Agent, Name: s.Name, CWD: s.CWD})
+					return map[focus.Kind]string{focus.Desktop: "desktop", focus.Terminal: "terminal"}[kind], err
+				}
+			}
+			return "", errors.New("unknown session")
+		}),
+		server.WithUpdate(latest.Load, openPage))) // not on the hook port: remote machines reach that one through the tunnels
 	mux.Handle("/", http.FileServer(http.FS(sub)))
 
 	app := application.New(application.Options{
@@ -697,4 +717,42 @@ func sameServer(hosts []config.Host, host string) string {
 		}
 	}
 	return ""
+}
+
+// checkUpdates asks GitHub for the latest release shortly after start and then twice a day, unless the user turned
+// it off in Settings (checked each time) or this is a development build.
+func checkUpdates(settings func() config.Settings, latest *atomic.Pointer[server.Update]) {
+	if version == "dev" || os.Getenv("AGENTCHI_UPDATE_CHECK") == "0" {
+		return
+	}
+	url := envOr("AGENTCHI_UPDATE_URL", update.LatestURL)
+	for wait := 20 * time.Second; ; wait = 12 * time.Hour {
+		time.Sleep(wait)
+		if settings().NoUpdateCheck {
+			latest.Store(nil)
+			continue
+		}
+		rel, newer, err := update.Check(context.Background(), http.DefaultClient, url, version)
+		switch {
+		case err != nil:
+			log.Printf("agentchi: update check: %v", err)
+		case newer:
+			latest.Store(&server.Update{Version: rel.Version, URL: rel.URL, Deb: rel.Deb})
+		default:
+			latest.Store(nil)
+		}
+	}
+}
+
+// openPage opens a release page in the user's browser. Only pages of this project's releases are opened.
+func openPage(url string) error {
+	if !strings.HasPrefix(url, update.PagePrefix) {
+		return fmt.Errorf("not a release page: %s", url)
+	}
+	cmd := exec.Command("xdg-open", url)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
 }

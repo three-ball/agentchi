@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+For Linux Mint / Ubuntu. Screenshots of the panel (Open buttons, update row, two new Settings rows) are to be retaken at release.
+
+- **Jump to the window**: an **Open** button on every session row, and a click on a needs-you / done / error toast, raise the window of the session through the X11 window manager (`_NET_ACTIVE_WINDOW`, pure Go, no `xdotool` needed): a terminal or editor whose title contains the session's folder, otherwise Claude Desktop. Claude Desktop is raised as an app, not opened at the session. Native Wayland windows cannot be reached; a toast says so when nothing is found
+- **Update alert**: asks the GitHub API for the latest release shortly after start and twice a day, shows one toast per new version and a row in the panel, and a click opens the release page (only this project's release pages are ever opened). Settings has an **Update alerts** switch; `AGENTCHI_UPDATE_CHECK=0` also turns it off
+- **Start on login** in Settings, replacing the manual `cp` of the .desktop file
+- The new `/ui/extras`, `/ui/jump`, `/ui/autostart` and `/ui/update/open` calls exist only in the dock window, never on the hook port that SSH tunnels reach
+
 ## 0.9.1 (2026-12-21)
 
 Arch Linux support and a Sway fix. No UI change, so the screenshots stay.

@@ -57,9 +57,10 @@ type Moods struct {
 	LunchAt   string `json:"lunchAt,omitempty"`
 	LeaveAt   string `json:"leaveAt,omitempty"` // "HH:MM": the end of the working day (Mochi is not hungry after it)
 
-	LowQuota int `json:"lowQuota"` // remind at this percent of quota left, 0 = off
-	Break    int `json:"break"`    // minutes of continuous work before the stretch reminder, 0 = off
-	Water    int `json:"water"`    // minutes between drink-water reminders, 0 = off
+	LowQuota int  `json:"lowQuota"` // remind at this percent of quota left, 0 = off
+	Break    int  `json:"break"`    // minutes of continuous work before the stretch reminder, 0 = off
+	Water    int  `json:"water"`    // minutes between drink-water reminders, 0 = off
+	Updates  bool `json:"updates"`  // ask GitHub for newer releases
 
 }
 
@@ -243,7 +244,7 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		}
 		moods := Moods{Hungry: st.HungryMin(), Doze: st.DozeMin(), Lunch: st.LunchAt() != "", Leave: st.LeaveAt() != "",
 			Cost: !st.HideCost, TestToast: st.TestToast, LunchAt: st.LunchAt(), LeaveAt: st.LeaveAt(),
-			LowQuota: st.LowQuotaPct(), Break: st.BreakMin(), Water: st.WaterMin()}
+			LowQuota: st.LowQuotaPct(), Break: st.BreakMin(), Water: st.WaterMin(), Updates: !st.NoUpdateCheck}
 		wi := WhipInfo{Real: st.RealWhip}
 		if o.whip != nil {
 			wi.Notice = o.whip.LastNotice()
@@ -299,6 +300,7 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			Lunch, Leave        *string
 			HideCost, TestToast *bool
 			RealWhip            *bool
+			UpdateCheck         *bool
 			LowQuota, Break     *int
 			Water               *int
 		}
@@ -385,6 +387,9 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		if req.RealWhip != nil {
 			cur.RealWhip = *req.RealWhip
 		}
+		if req.UpdateCheck != nil {
+			cur.NoUpdateCheck = !*req.UpdateCheck
+		}
 		win.SetSettings(cur)
 		w.WriteHeader(http.StatusNoContent)
 	})
@@ -407,13 +412,47 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 	return mux
 }
 
-type uiOpts struct{ quit func() }
+type uiOpts struct {
+	quit      func()
+	autostart *Autostart
+	jump      func(host, id string) (string, error)
+	update    func() *Update
+	openPage  func(url string) error
+}
+
+// Autostart reads and changes "start on login".
+type Autostart struct {
+	Get func() bool
+	Set func(on bool) error
+}
+
+// Update is a release newer than the running version.
+type Update struct {
+	Version string `json:"version"`
+	URL     string `json:"url"`
+	Deb     string `json:"deb,omitempty"`
+}
 
 // UIOption customises UIHandler.
 type UIOption func(*uiOpts)
 
 // WithQuit enables POST /ui/quit, which calls quit (the app's shutdown).
 func WithQuit(quit func()) UIOption { return func(o *uiOpts) { o.quit = quit } }
+
+// WithAutostart enables GET /ui/extras' autostart flag and POST /ui/autostart {on}.
+func WithAutostart(a Autostart) UIOption { return func(o *uiOpts) { o.autostart = &a } }
+
+// WithJump enables POST /ui/jump {host, id}: jump raises the window of that session and says which kind it found
+// ("desktop" or "terminal"), or returns an error (ErrNoWindow-like) when none was found.
+func WithJump(jump func(host, id string) (string, error)) UIOption {
+	return func(o *uiOpts) { o.jump = jump }
+}
+
+// WithUpdate enables GET /ui/extras' update (nil when up to date) and POST /ui/update/open, which hands the release
+// page of that update, never an address from the request, to open.
+func WithUpdate(latest func() *Update, open func(url string) error) UIOption {
+	return func(o *uiOpts) { o.update, o.openPage = latest, open }
+}
 
 // UIHandler serves the dock's own view of the permission requests: GET /ui/permissions and
 // POST /ui/permissions/decide. Mount it only where the webview can reach it, never on the hook listener,
@@ -434,6 +473,71 @@ func UIHandler(b *perm.Broker, opts ...UIOption) http.Handler {
 			}
 			w.WriteHeader(http.StatusNoContent)
 			go u.quit() // after the reply, so the page sees it succeed
+		})
+	}
+	// GET /ui/extras: the things only the dock window may see or change.
+	mux.HandleFunc("/ui/extras", func(w http.ResponseWriter, r *http.Request) {
+		out := struct {
+			Autostart *bool   `json:"autostart,omitempty"`
+			Update    *Update `json:"update,omitempty"`
+			Jump      bool    `json:"jump"`
+		}{Jump: u.jump != nil}
+		if u.autostart != nil {
+			on := u.autostart.Get()
+			out.Autostart = &on
+		}
+		if u.update != nil {
+			out.Update = u.update()
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(out)
+	})
+	if u.autostart != nil {
+		mux.HandleFunc("/ui/autostart", func(w http.ResponseWriter, r *http.Request) {
+			var req struct{ On bool }
+			if r.Method != http.MethodPost || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<8)).Decode(&req) != nil {
+				http.Error(w, "POST {on} only", http.StatusMethodNotAllowed)
+				return
+			}
+			if err := u.autostart.Set(req.On); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+	}
+	if u.jump != nil {
+		mux.HandleFunc("/ui/jump", func(w http.ResponseWriter, r *http.Request) {
+			var req struct{ Host, ID string }
+			if r.Method != http.MethodPost || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req) != nil {
+				http.Error(w, "POST {host, id} only", http.StatusMethodNotAllowed)
+				return
+			}
+			kind, err := u.jump(req.Host, req.ID)
+			out := struct {
+				Kind string `json:"kind,omitempty"`
+				Err  string `json:"error,omitempty"`
+			}{Kind: kind}
+			if err != nil {
+				out.Err = err.Error()
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(out)
+		})
+	}
+	if u.update != nil && u.openPage != nil {
+		mux.HandleFunc("/ui/update/open", func(w http.ResponseWriter, r *http.Request) {
+			up := u.update()
+			if r.Method != http.MethodPost || up == nil {
+				http.Error(w, "no update", http.StatusGone)
+				return
+			}
+			if err := u.openPage(up.URL); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
 		})
 	}
 	mux.HandleFunc("/ui/permissions", func(w http.ResponseWriter, r *http.Request) {

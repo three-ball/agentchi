@@ -214,6 +214,8 @@ type Settings struct {
 	HideCost  bool   `json:"hide_cost,omitempty"`  // do not show tokens and the estimated cost
 	TestToast bool   `json:"test_toast,omitempty"` // show a toast when a test passes (the sunglasses always show)
 
+	NoUpdateCheck bool `json:"no_update_check,omitempty"` // do not ask GitHub for a newer release (on by default)
+
 	RealWhip bool `json:"real_whip,omitempty"` // the whip also hurries Claude (off by default: the whip is only an effect)
 
 	// Care (v0.9). 0 means the default, -1 off.
