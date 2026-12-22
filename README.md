@@ -103,7 +103,18 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 ## Install
 
-Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.10.0**:
+**With apt (recommended)**, Ubuntu 24.04 / Linux Mint 22, amd64. Add the repository once:
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://three-ball.github.io/agentchi/agentchi.gpg | sudo tee /etc/apt/keyrings/agentchi.gpg >/dev/null
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/agentchi.gpg] https://three-ball.github.io/agentchi stable main" | sudo tee /etc/apt/sources.list.d/agentchi.list
+sudo apt update && sudo apt install agentchi
+```
+
+New versions then arrive with `sudo apt update && sudo apt upgrade`, or in Mint's Update Manager.
+
+**Or install a single .deb.** Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.10.0**:
 
 ```bash
 wget https://github.com/three-ball/agentchi/releases/download/v0.10.0/agentchi_0.10.0_amd64.deb
@@ -188,7 +199,7 @@ Every row of the session list has an **Open** button, and a click on a "needs yo
 
 ## Updates and start on login
 
-About 20 seconds after it starts, and then twice a day, Agentchi asks the GitHub API for the latest release of this project. When it is newer than the installed version, Mochi shows a toast once per version and the session panel keeps a row "New version X"; a click opens the release page in your browser. Nothing is downloaded or installed for you: download the `.deb` and install it as above. Switch **Update alerts** off in Settings (or set `AGENTCHI_UPDATE_CHECK=0`) and it never connects to GitHub. Development builds (`agentchi version` prints `dev`) never check.
+About 20 seconds after it starts, and then twice a day, Agentchi asks the GitHub API for the latest release of this project. When it is newer than the installed version, Mochi shows a toast once per version and the session panel keeps a row "New version X"; a click opens the release page in your browser. Nothing is downloaded or installed for you: with the apt repository (see [Install](#install)) run `sudo apt update && sudo apt upgrade`, otherwise download the `.deb` and install it. Switch **Update alerts** off in Settings (or set `AGENTCHI_UPDATE_CHECK=0`) and it never connects to GitHub. Development builds (`agentchi version` prints `dev`) never check.
 
 **Start on login** in Settings creates or removes the autostart entry for the current user. It follows the desktop's own switch too: if Cinnamon, GNOME or KDE turned the entry off, Settings shows Off.
 
