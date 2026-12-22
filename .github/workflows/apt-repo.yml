@@ -1,0 +1,65 @@
+name: apt repo
+
+# Publishes the .deb of a release to the signed apt repo on GitHub Pages
+# (branch gh-pages). Runs when a v* tag is pushed, waiting for release.yml to
+# attach the .deb, or by hand: Actions > apt repo > Run workflow (tag input).
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, e.g. v0.10.0
+        required: true
+
+concurrency: apt-repo
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - name: Wait for the release .deb
+        run: |
+          mkdir -p /tmp/debs
+          for i in $(seq 1 60); do
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*_amd64.deb' -D /tmp/debs --clobber 2>/dev/null && ls /tmp/debs/*.deb >/dev/null 2>&1 && exit 0
+            echo "release $TAG has no .deb yet ($i/60), waiting"; sleep 30
+          done
+          echo "no .deb on release $TAG after 30 min" >&2; exit 1
+      - name: Get current site (gh-pages), if any
+        run: |
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
+            git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/site
+          else
+            mkdir -p /tmp/site
+          fi
+      - name: Import signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+        run: |
+          [ -n "$GPG_PRIVATE_KEY" ] || { echo "secret APT_GPG_PRIVATE_KEY is empty" >&2; exit 1; }
+          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+          echo "GPG_KEY_ID=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')" >> "$GITHUB_ENV"
+      - name: Build and sign repo
+        env:
+          GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+        run: bash scripts/apt-repo.sh /tmp/site /tmp/debs/*.deb
+      - name: Push to gh-pages (single commit, old history dropped)
+        run: |
+          cd /tmp/site
+          rm -rf .git
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "apt repo: $TAG"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
