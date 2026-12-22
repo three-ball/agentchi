@@ -15,6 +15,7 @@ type Window struct {
 
 // Target describes the session to jump to.
 type Target struct {
+	ID    string // the session id the hooks report
 	Agent string // "claude" or "codex"
 	Name  string // the session's folder name
 	CWD   string

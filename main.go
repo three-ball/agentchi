@@ -264,7 +264,7 @@ func main() {
 		server.WithJump(func(host, id string) (string, error) {
 			for _, s := range store.Snapshot().Sessions {
 				if s.Host == host && s.ID == id {
-					kind, err := focus.Jump(focus.Target{Agent: s.Agent, Name: s.Name, CWD: s.CWD})
+					kind, err := focus.Jump(focus.Target{ID: s.ID, Agent: s.Agent, Name: s.Name, CWD: s.CWD})
 					return map[focus.Kind]string{focus.Desktop: "desktop", focus.Terminal: "terminal"}[kind], err
 				}
 			}

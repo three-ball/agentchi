@@ -193,8 +193,9 @@ New in v0.10, with art for all three themes. They use the hooks from v0.9 (nothi
 
 Every row of the session list has an **Open** button, and a click on a "needs you", "done" or error toast does the same: Agentchi asks the window manager to raise a window and tells you when it finds none.
 
-- A terminal or editor (gnome-terminal, kitty, Alacritty, WezTerm, Konsole, VS Code, JetBrains, ...) whose **title contains the session's folder name** wins, because that is very likely the session itself. Most terminals put the folder in the title; if yours does not, only Claude Desktop is found.
-- Otherwise **Claude Desktop** is raised (Claude sessions only). Agentchi raises the app; it cannot open the exact session in it.
+- A session of the **Claude Desktop** Code tab opens in the app (see below).
+- Otherwise a terminal or editor (gnome-terminal, kitty, Alacritty, WezTerm, Konsole, VS Code, JetBrains, ...) whose **title contains the session's folder name** wins, because that is very likely the session itself. Most terminals put the folder in the title; if yours does not, only Claude Desktop is found.
+- Otherwise **Claude Desktop** is raised (Claude sessions only). For a session the app has a record of (`~/.config/Claude/claude-code-sessions`, local and SSH sessions alike) it also opens that very session, through the `claude://code/continue` link; neither is a documented interface, so after a Claude Desktop update Open may fall back to only raising the app.
 - It works on **X11** (Linux Mint Cinnamon, Xfce, KDE, GNOME on Xorg) and for XWayland windows on Wayland. A native Wayland window (a terminal or Electron app running without XWayland) cannot be listed or raised by another app, so nothing is found. Sessions on SSH servers are matched by the same folder name in your local terminal's title.
 
 ## Updates and start on login

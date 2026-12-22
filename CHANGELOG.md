@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Fix**: **Open** did not find Claude Desktop, whose window class on Linux is `com.anthropic.Claude`
+- **Open goes to the session**: for a session Claude Desktop knows (local or SSH), Open shows that very session through `claude://code/continue`, an undocumented link of the app; other sessions still get their window raised
 
 ## 0.10.0 (2026-12-22)
 
