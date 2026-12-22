@@ -256,6 +256,25 @@ func main() {
 	mux.Handle("/api/", api)
 	var latest atomic.Pointer[server.Update] // a newer release than this one, once GitHub said so
 	go checkUpdates(getSettings, &latest)
+	ver := server.Version{Current: version, Apt: aptRepo()}
+	if canCheck() {
+		ver.Check = func(ctx context.Context) (*server.Update, error) { return checkNow(ctx, &latest) }
+	}
+	// The tray's "Check for updates": the answer comes as a desktop notification, and the release page opens.
+	var trayCheck func()
+	if canCheck() {
+		trayCheck = func() {
+			up, err := checkNow(context.Background(), &latest)
+			title, body := notify.UpdateMessage(curLang(), version, up != nil, err != nil)
+			if up != nil {
+				body = up.Version
+				if err := openPage(up.URL); err != nil {
+					log.Printf("agentchi: cannot open the release page: %v", err)
+				}
+			}
+			_ = notify.NotifySend(title, body)
+		}
+	}
 	mux.Handle("/ui/", server.UIHandler(broker, server.WithQuit(func() { quitApp() }), server.WithNotes(store.SetNote),
 		server.WithAutostart(server.Autostart{
 			Get: func() bool { return autostart.Enabled(autostart.Path()) },
@@ -270,7 +289,7 @@ func main() {
 			}
 			return "", errors.New("unknown session")
 		}),
-		server.WithUpdate(latest.Load, openPage))) // not on the hook port: remote machines reach that one through the tunnels
+		server.WithUpdate(latest.Load, openPage), server.WithVersion(ver))) // not on the hook port: remote machines reach that one through the tunnels
 	mux.Handle("/", http.FileServer(http.FS(sub)))
 
 	app := application.New(application.Options{
@@ -456,6 +475,8 @@ func main() {
 					fn(ns)
 				},
 				openSettings: func() { menuSeq.Add(1) },
+				version:      version,
+				checkUpdate:  trayCheck,
 			}, func(show bool) {
 				restoring.Lock()
 				defer restoring.Unlock()
@@ -740,29 +761,49 @@ func sameServer(hosts []config.Host, host string) string {
 	return ""
 }
 
-// checkUpdates asks GitHub for the latest release shortly after start and then twice a day, unless the user turned
-// it off in Settings (checked each time) or this is a development build.
+// canCheck reports whether this build may ask GitHub for releases at all.
+func canCheck() bool { return version != "dev" && os.Getenv("AGENTCHI_UPDATE_CHECK") != "0" }
+
+// checkNow asks GitHub for the latest release, remembers it in latest, and returns it (nil when up to date).
+func checkNow(ctx context.Context, latest *atomic.Pointer[server.Update]) (*server.Update, error) {
+	rel, newer, err := update.Check(ctx, http.DefaultClient, envOr("AGENTCHI_UPDATE_URL", update.LatestURL), version)
+	if err != nil {
+		return nil, err // what an earlier check found still stands
+	}
+	var up *server.Update
+	if newer {
+		up = &server.Update{Version: rel.Version, URL: rel.URL, Deb: rel.Deb}
+	}
+	latest.Store(up)
+	return up, nil
+}
+
+// checkUpdates checks shortly after start and then twice a day, unless the user turned it off in Settings (read
+// each time; the button and the tray item still work then, since the user asks).
 func checkUpdates(settings func() config.Settings, latest *atomic.Pointer[server.Update]) {
-	if version == "dev" || os.Getenv("AGENTCHI_UPDATE_CHECK") == "0" {
+	if !canCheck() {
 		return
 	}
-	url := envOr("AGENTCHI_UPDATE_URL", update.LatestURL)
 	for wait := 20 * time.Second; ; wait = 12 * time.Hour {
 		time.Sleep(wait)
 		if settings().NoUpdateCheck {
 			latest.Store(nil)
 			continue
 		}
-		rel, newer, err := update.Check(context.Background(), http.DefaultClient, url, version)
-		switch {
-		case err != nil:
+		if _, err := checkNow(context.Background(), latest); err != nil {
 			log.Printf("agentchi: update check: %v", err)
-		case newer:
-			latest.Store(&server.Update{Version: rel.Version, URL: rel.URL, Deb: rel.Deb})
-		default:
-			latest.Store(nil)
 		}
 	}
+}
+
+// aptRepo reports whether the project's apt repository is set up on this machine.
+func aptRepo() bool {
+	for _, p := range []string{"/etc/apt/sources.list.d/agentchi.list", "/etc/apt/sources.list.d/agentchi.sources"} {
+		if _, err := os.Stat(p); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 // openPage opens a release page in the user's browser. Only pages of this project's releases are opened.

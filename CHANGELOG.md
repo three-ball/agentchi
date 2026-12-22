@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Version on screen**: the running version is the first row of Settings and a line of the tray menu
+- **Check for updates** button (Settings and tray): asks GitHub now and says up to date, or offers the newer version
+- The new-version row in the panel shows which version you run, and the `apt` upgrade command when the apt repository is set up
+
 ## 0.10.1 (2026-12-22)
 
 Fix for the **Open** button with Claude Desktop, tested on Linux Mint.

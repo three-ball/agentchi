@@ -128,3 +128,21 @@ func LoadMessage(lang string, st sysload.Status) (title, body string) {
 	}
 	return title, body
 }
+
+// UpdateMessage is the notification that answers "Check for updates": newer, failed, or up to date.
+func UpdateMessage(lang, current string, newer, failed bool) (title, body string) {
+	vi := lang == "vi"
+	switch {
+	case failed && vi:
+		return "Agentchi", "Không kiểm tra được bản mới. Thử lại sau."
+	case failed:
+		return "Agentchi", "Could not check for a new version. Try again later."
+	case newer && vi:
+		return "Agentchi có bản mới", ""
+	case newer:
+		return "New Agentchi version", ""
+	case vi:
+		return "Agentchi", "Bạn đang dùng bản mới nhất: " + current
+	}
+	return "Agentchi", "You are on the latest version: " + current
+}

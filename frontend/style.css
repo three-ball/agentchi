@@ -77,6 +77,7 @@ html[data-theme=jelly] {
 .rw.jm { grid-template-columns: 18px 1fr 76px 54px 52px; }
 .rw .jb { height: 28px; min-width: 0; padding: 0 4px; }
 .tt-act, .hint.upd { cursor: pointer; }
+.hint.upd code { display: block; user-select: text; }
 .rw .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gy { color: #8A93A6; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub { padding: 0 10px; height: 28px; color: var(--acc); }

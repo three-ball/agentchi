@@ -3,6 +3,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -430,6 +431,7 @@ type uiOpts struct {
 	jump      func(host, id string) (string, error)
 	update    func() *Update
 	openPage  func(url string) error
+	version   *Version
 	note      func(host, id, text string) bool
 }
 
@@ -438,6 +440,17 @@ type Autostart struct {
 	Get func() bool
 	Set func(on bool) error
 }
+
+// Version is what the dock says about the running build.
+type Version struct {
+	Current string // "0.10.1", or "dev"
+	Apt     bool   // the project's apt repository is set up, so apt can do the upgrade
+	// Check asks GitHub now: the newer release, or nil when up to date. It is nil when this build never checks.
+	Check func(ctx context.Context) (*Update, error)
+}
+
+// WithVersion adds the version to GET /ui/extras and enables POST /ui/update/check.
+func WithVersion(v Version) UIOption { return func(o *uiOpts) { o.version = &v } }
 
 // Update is a release newer than the running version.
 type Update struct {
@@ -500,7 +513,13 @@ func UIHandler(b *perm.Broker, opts ...UIOption) http.Handler {
 			Autostart *bool   `json:"autostart,omitempty"`
 			Update    *Update `json:"update,omitempty"`
 			Jump      bool    `json:"jump"`
+			Version   string  `json:"version,omitempty"`
+			CanCheck  bool    `json:"canCheck"`
+			Apt       bool    `json:"apt"`
 		}{Jump: u.jump != nil}
+		if v := u.version; v != nil {
+			out.Version, out.CanCheck, out.Apt = v.Current, v.Check != nil, v.Apt
+		}
 		if u.autostart != nil {
 			on := u.autostart.Get()
 			out.Autostart = &on
@@ -557,6 +576,25 @@ func UIHandler(b *perm.Broker, opts ...UIOption) http.Handler {
 				return
 			}
 			w.WriteHeader(http.StatusNoContent)
+		})
+	}
+	// POST /ui/update/check: the "check now" button. 200 with {update} (absent: up to date) or {error}.
+	if u.version != nil && u.version.Check != nil {
+		mux.HandleFunc("/ui/update/check", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				http.Error(w, "POST only", http.StatusMethodNotAllowed)
+				return
+			}
+			var out struct {
+				Update *Update `json:"update,omitempty"`
+				Err    string  `json:"error,omitempty"`
+			}
+			up, err := u.version.Check(r.Context())
+			if out.Update = up; err != nil {
+				out.Err = err.Error()
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(out)
 		})
 	}
 	if u.update != nil && u.openPage != nil {

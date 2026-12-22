@@ -30,7 +30,7 @@
           step: 'Chỉnh giờ (15 phút)',
           night: 'Cú đêm từ (giờ)', overload: 'Báo quá tải (%)', tNight: 'Khuya rồi, ngủ thôi', tNightSub: 'Code mai vẫn còn đó', note: 'Ghi chú', notePh: 'Nhắc khi phiên này xong…', noteTip: 'Có ghi chú cho phiên này',
           tPush: 'Đã push, ăn mừng!', tCommit: 'Đã commit, ăn mừng!', tRam: (p) => 'RAM đầy ' + p + '%', tCpu: (p) => 'CPU chạy ' + p + '%', noteBy: 'Mày dặn tao nhắc',
-          jump: 'Mở', jumpTip: 'Nhảy tới cửa sổ của phiên này', tNoWin: 'Không thấy cửa sổ', tNoWinSub: 'Hãy mở nó bằng tay', autostart: 'Khởi động cùng máy', updates: 'Báo bản mới', tUpdate: (v) => 'Có bản mới ' + v, tUpdateSub: 'Bấm để tải', updRow: (v) => 'Có bản mới ' + v + ' · bấm để tải',
+          jump: 'Mở', jumpTip: 'Nhảy tới cửa sổ của phiên này', tNoWin: 'Không thấy cửa sổ', tNoWinSub: 'Hãy mở nó bằng tay', autostart: 'Khởi động cùng máy', updates: 'Báo bản mới', tUpdate: (v) => 'Có bản mới ' + v, tUpdateSub: 'Bấm để tải', updRow: (v) => 'Có bản mới ' + v + ' · bấm để tải', version: (v) => 'Phiên bản ' + v, check: 'Kiểm tra bản mới', checking: 'Đang kiểm tra…', latest: 'Đang là bản mới nhất', get: (v) => 'Tải bản ' + v, checkFail: 'Lỗi, bấm thử lại', using: (v) => 'bạn đang dùng ' + v,
           hooksMissing: 'Thiếu hook', hooksRun: 'Chạy lại', hooksOn: 'trên', perm: 'XIN QUYỀN', allow: 'Cho phép', deny: 'Từ chối', always: 'Luôn cho phép', mode: 'Chuyển chế độ', dirs: 'Thêm thư mục', last: 'Tin nhắn cuối' },
     en: { need: 'Needs you', working: 'Working', done: 'Done', error: 'Error', idle: 'Idle', count: (n) => n + (n === 1 ? ' session' : ' sessions'), none: 'No sessions yet',
           tNeed: 'Needs your attention', tDone: 'Finished', tError: 'Hit an error',
@@ -48,7 +48,7 @@
           step: 'Change time (15 min)',
           night: 'Night owl from (h)', overload: 'Overload alert (%)', tNight: "It's late, go to bed", tNightSub: 'The code can wait', note: 'Note', notePh: 'Remind me when this one is done…', noteTip: 'This session has a note',
           tPush: 'Pushed, party time!', tCommit: 'Committed, party time!', tRam: (p) => 'RAM at ' + p + '%', tCpu: (p) => 'CPU at ' + p + '%', noteBy: 'You asked me to remind',
-          jump: 'Open', jumpTip: 'Jump to this session\'s window', tNoWin: 'No window found', tNoWinSub: 'Open it by hand', autostart: 'Start on login', updates: 'Update alerts', tUpdate: (v) => 'New version ' + v, tUpdateSub: 'Click to download', updRow: (v) => 'New version ' + v + ' · click to download',
+          jump: 'Open', jumpTip: 'Jump to this session\'s window', tNoWin: 'No window found', tNoWinSub: 'Open it by hand', autostart: 'Start on login', updates: 'Update alerts', tUpdate: (v) => 'New version ' + v, tUpdateSub: 'Click to download', updRow: (v) => 'New version ' + v + ' · click to download', version: (v) => 'Version ' + v, check: 'Check for updates', checking: 'Checking…', latest: 'Up to date', get: (v) => 'Get version ' + v, checkFail: 'Failed, try again', using: (v) => 'you run ' + v,
           hooksMissing: 'Missing hooks', hooksRun: 'Run again', hooksOn: 'on', perm: 'PERMISSION', allow: 'Allow', deny: 'Deny', always: 'Always allow', mode: 'Switch mode to', dirs: 'Add directory', last: 'Last message' },
   };
   let TXT = STR.en; // switched to the app language (AGENTCHI_LANG / LANG) after the first poll
@@ -60,7 +60,7 @@
   // v0.9 care state: a drink is due (water bubble), the quota is low (battery bubble), the work streak and the reminders' clocks.
   const care = { heat: false, water: false, low: false, streakStart: 0, seenActive: 0, breakFor: 0, breakSnooze: 0, lastWater: Date.now(), waterSnooze: 0, waterSince: 0, lowFor: new Set(), burps: null };
   let quitTimer = 0, reversing = false, quitSent = false; // shutdown animation (see the quit button)
-  let view = 'list', menuSeen = null, scale = 3, theme = 'mochi', sound = 'mid', hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '', extras = {}, toastAct = null;
+  let view = 'list', menuSeen = null, scale = 3, theme = 'mochi', sound = 'mid', hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '', extras = {}, toastAct = null, checked = ''; // checked: '', 'busy', 'latest' or 'failed' (the Check button)
 
   // ---- 8-bit sounds: square-wave beeps made with Web Audio, no sound files ----
   // Each sound is [frequency Hz, length s, wave] notes played one after another.
@@ -458,7 +458,7 @@
   };
   const renderSettings = () => {
     const mo = moods();
-    const key = [snap.lang, scale, theme, sound, mo.hungry, mo.doze, mo.lunch, mo.leave, mo.lunchAt, mo.leaveAt, mo.cost, (snap.whip || {}).real, mo.lowQuota, mo.break, mo.water, mo.updates, mo.night, mo.overload, extras.autostart].join();
+    const key = [snap.lang, scale, theme, sound, mo.hungry, mo.doze, mo.lunch, mo.leave, mo.lunchAt, mo.leaveAt, mo.cost, (snap.whip || {}).real, mo.lowQuota, mo.break, mo.water, mo.updates, mo.night, mo.overload, extras.autostart, extras.version, extras.update && extras.update.version, checked].join();
     if (key === settingsKey && $('g-lang').childElementCount) return; // keep the buttons while the pointer is on them
     settingsKey = key;
     $('l-lang').textContent = TXT.lang;
@@ -491,6 +491,7 @@
     choice($('g-night'), [[-1, TXT.off], [22, '22'], [23, '23'], [0, '0']], mo.night === 0 ? 0 : (mo.night === undefined ? 23 : mo.night), (v) => save({ Night: v === 0 ? 24 : v })); // 0 is midnight; the app stores 24
     careChoice('g-load', [-1, 80, 90, 95], mo.overload, 'Overload');
     onoff('g-cost', mo.cost, (v) => save({ HideCost: !v }));
+    versionRow();
     $('l-auto').parentElement.hidden = extras.autostart === undefined;
     onoff('g-auto', extras.autostart, (v) => { extras.autostart = v; settingsKey = ''; renderSettings(); fetch('/ui/autostart', { method: 'POST', body: JSON.stringify({ on: v }) }).then(poll).catch(() => {}); });
     onoff('g-upd', mo.updates, (v) => save({ UpdateCheck: v }));
@@ -541,6 +542,8 @@
     if (extras.update) {
       const u = el('div', 'hint upd', TXT.updRow(extras.update.version));
       u.addEventListener('click', openUpdate);
+      if (extras.version) u.append(el('small', 'gy', TXT.using(extras.version)));
+      if (extras.apt) u.append(el('code', null, 'sudo apt update && sudo apt install --only-upgrade agentchi'));
       rows.append(u);
     }
     if (!snap.sessions.length) rows.append(el('div', 'empty', TXT.none));
@@ -793,6 +796,29 @@
     try { localStorage.setItem('agentchi.updateSeen', u.version); } catch (e) { /* ignore */ }
     show('remind', TXT.tUpdate(u.version), TXT.tUpdateSub, '', null, 15000);
     onToastClick(openUpdate);
+  };
+  const checkUpdate = async () => {
+    checked = 'busy'; settingsKey = ''; renderSettings();
+    let r = {};
+    try { r = await (await fetch('/ui/update/check', { method: 'POST' })).json(); } catch (e) { r = { error: String(e) }; }
+    checked = r.error ? 'failed' : r.update ? '' : 'latest';
+    if (!r.error) extras.update = r.update;
+    settingsKey = ''; renderSettings();
+  };
+  // [Check for updates] in Settings: the button says how the check went, and downloads when there is a newer one.
+  const versionRow = () => {
+    $('l-ver').parentElement.hidden = !extras.version;
+    $('l-ver').textContent = TXT.version(extras.version);
+    const g = $('g-ver');
+    g.replaceChildren();
+    if (!extras.canCheck) return;
+    const u = extras.update;
+    const b = el('button', 'ctl', checked === 'busy' ? TXT.checking : u ? TXT.get(u.version) : checked === 'latest' ? TXT.latest : checked === 'failed' ? TXT.checkFail : TXT.check);
+    b.type = 'button';
+    b.disabled = checked === 'busy';
+    if (u) b.setAttribute('aria-pressed', 'true');
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (u) openUpdate(); else checkUpdate(); });
+    g.append(b);
   };
   const openUpdate = () => fetch('/ui/update/open', { method: 'POST' }).catch(() => {});
   const chipsEl = $('chips');
@@ -1184,6 +1210,7 @@
   pet.addEventListener('click', (e) => { if (quitTimer && !reversing && !quitSent) { e.stopImmediatePropagation(); cancelQuit(); } }, true);
   $('gear').addEventListener('click', () => { // settings view of the panel and back
     view = view === 'settings' ? 'list' : 'settings';
+    checked = checked === 'busy' ? checked : '';
     pinned = true;
     showPanel();
     requestAnimationFrame(fitWindow);

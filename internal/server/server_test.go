@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -595,5 +596,26 @@ func TestNightOverloadSettingsLoadAndNotes(t *testing.T) {
 	}
 	if got := store.Snapshot().Sessions[0].Note; got != "remind me" {
 		t.Fatalf("note = %q", got)
+	}
+}
+
+func TestUpdateCheckButton(t *testing.T) {
+	var found *Update
+	h := UIHandler(perm.New(), WithVersion(Version{Current: "0.10.1", Apt: true,
+		Check: func(context.Context) (*Update, error) { return found, nil }}))
+	get := func(method, path string) string {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(method, path, nil))
+		return strings.TrimSpace(w.Body.String())
+	}
+	if got := get("GET", "/ui/extras"); got != `{"jump":false,"version":"0.10.1","canCheck":true,"apt":true}` {
+		t.Errorf("extras %s", got)
+	}
+	if got := get("POST", "/ui/update/check"); got != `{}` {
+		t.Errorf("up to date: %s", got)
+	}
+	found = &Update{Version: "0.11.0", URL: "u"}
+	if got := get("POST", "/ui/update/check"); got != `{"update":{"version":"0.11.0","url":"u"}}` {
+		t.Errorf("newer: %s", got)
 	}
 }

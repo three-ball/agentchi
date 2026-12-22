@@ -202,6 +202,8 @@ Every row of the session list has an **Open** button, and a click on a "needs yo
 
 About 20 seconds after it starts, and then twice a day, Agentchi asks the GitHub API for the latest release of this project. When it is newer than the installed version, Mochi shows a toast once per version and the session panel keeps a row "New version X"; a click opens the release page in your browser. Nothing is downloaded or installed for you: with the apt repository (see [Install](#install)) run `sudo apt update && sudo apt upgrade`, otherwise download the `.deb` and install it. Switch **Update alerts** off in Settings (or set `AGENTCHI_UPDATE_CHECK=0`) and it never connects to GitHub. Development builds (`agentchi version` prints `dev`) never check.
 
+**Which version am I on?** The first row of Settings (and the tray menu) shows it, with **Check for updates**: it asks GitHub right away and says *Up to date* or offers the newer version. The button works even with Update alerts off; `AGENTCHI_UPDATE_CHECK=0` removes it. When the apt repository is set up, the panel row for a new version also shows the `apt` command to upgrade.
+
 **Start on login** in Settings creates or removes the autostart entry for the current user. It follows the desktop's own switch too: if Cinnamon, GNOME or KDE turned the entry off, Settings shows Off.
 
 ## The whip
