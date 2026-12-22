@@ -222,6 +222,10 @@ type Settings struct {
 	LowQuota int `json:"low_quota,omitempty"` // remind when this percent of the quota (or less) is left (default 25)
 	Break    int `json:"break,omitempty"`     // minutes of continuous work before the stretch reminder (default 90)
 	Water    int `json:"water,omitempty"`     // minutes between drink-water reminders (default 60)
+
+	// v0.10. 0 means the default, -1 off.
+	Overload int `json:"overload,omitempty"` // percent of RAM or CPU that counts as full (default 90)
+	Night    int `json:"night,omitempty"`    // hour the night owl starts, 24 is midnight (default 23); it ends at 05:00
 }
 
 // Defaults and choices of the care reminders.
@@ -236,7 +240,30 @@ var (
 	LowQuotaChoices = []int{-1, 10, 25, 50}
 	BreakChoices    = []int{-1, 45, 60, 90, 120}
 	WaterChoices    = []int{-1, 30, 45, 60, 90}
+	OverloadChoices = []int{-1, 80, 90, 95}
+	NightChoices    = []int{-1, 22, 23, 24}
 )
+
+// Defaults of the v0.10 reactions.
+const (
+	DefaultOverload = 90
+	DefaultNight    = 23
+	NightEnds       = 5 // the night owl goes to bed at 05:00
+)
+
+// OverloadPct is the percent of RAM or CPU at which the dock warns, 0 when off.
+func (s Settings) OverloadPct() int { return orDefault(s.Overload, DefaultOverload) }
+
+// NightFrom is the hour the night owl starts (0 to 23), or -1 when it is off.
+func (s Settings) NightFrom() int {
+	switch {
+	case s.Night < 0:
+		return -1
+	case s.Night == 0:
+		return DefaultNight
+	}
+	return s.Night % 24
+}
 
 func orDefault(v, def int) int {
 	switch {
@@ -371,7 +398,7 @@ func (s Settings) Normalize() Settings {
 	for _, c := range []struct {
 		v       *int
 		choices []int
-	}{{&s.LowQuota, LowQuotaChoices}, {&s.Break, BreakChoices}, {&s.Water, WaterChoices}} {
+	}{{&s.LowQuota, LowQuotaChoices}, {&s.Break, BreakChoices}, {&s.Water, WaterChoices}, {&s.Overload, OverloadChoices}, {&s.Night, NightChoices}} {
 		if *c.v != 0 && !slices.Contains(c.choices, *c.v) {
 			*c.v = 0
 		}

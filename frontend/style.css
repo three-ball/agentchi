@@ -339,3 +339,45 @@ html[data-theme=jelly] .p-drink { background-image: url(assets/themes/jelly/pet/
 .p-vanish { animation: none; background-image: url(assets/themes/mochi/pet/pet_vanish.png); }
 html[data-theme=honey] .p-vanish { background-image: url(assets/themes/honey/pet/pet_vanish.png); }
 html[data-theme=jelly] .p-vanish { background-image: url(assets/themes/jelly/pet/pet_vanish.png); }
+
+/* v0.10: tool props, confetti, night owl, sweat (pet strips), the heat bubble, the note icon. Placeholder art until the design team's agentchi_v010.zip. */
+.p-work_read { background-image: url(assets/themes/mochi/pet/pet_work_read.png); --n: 6; --ms: 200ms; }
+.p-work_edit { background-image: url(assets/themes/mochi/pet/pet_work_edit.png); --n: 6; --ms: 100ms; }
+.p-work_bash { background-image: url(assets/themes/mochi/pet/pet_work_bash.png); --n: 6; --ms: 120ms; }
+.p-work_web { background-image: url(assets/themes/mochi/pet/pet_work_web.png); --n: 6; --ms: 150ms; }
+.p-confetti { background-image: url(assets/themes/mochi/pet/pet_confetti.png); --n: 8; --ms: 100ms; }
+.p-night_work { background-image: url(assets/themes/mochi/pet/pet_night_work.png); --n: 6; --ms: 200ms; }
+.p-night_sleep { background-image: url(assets/themes/mochi/pet/pet_night_sleep.png); --n: 4; --ms: 400ms; }
+.p-night_yawn { background-image: url(assets/themes/mochi/pet/pet_night_yawn.png); --n: 6; --ms: 150ms; }
+.p-sweat { background-image: url(assets/themes/mochi/pet/pet_sweat.png); --n: 4; --ms: 150ms; }
+html[data-theme=honey] .p-work_read { background-image: url(assets/themes/honey/pet/pet_work_read.png); }
+html[data-theme=honey] .p-work_edit { background-image: url(assets/themes/honey/pet/pet_work_edit.png); }
+html[data-theme=honey] .p-work_bash { background-image: url(assets/themes/honey/pet/pet_work_bash.png); }
+html[data-theme=honey] .p-work_web { background-image: url(assets/themes/honey/pet/pet_work_web.png); }
+html[data-theme=honey] .p-confetti { background-image: url(assets/themes/honey/pet/pet_confetti.png); }
+html[data-theme=honey] .p-night_work { background-image: url(assets/themes/honey/pet/pet_night_work.png); }
+html[data-theme=honey] .p-night_sleep { background-image: url(assets/themes/honey/pet/pet_night_sleep.png); }
+html[data-theme=honey] .p-night_yawn { background-image: url(assets/themes/honey/pet/pet_night_yawn.png); }
+html[data-theme=honey] .p-sweat { background-image: url(assets/themes/honey/pet/pet_sweat.png); }
+html[data-theme=jelly] .p-work_read { background-image: url(assets/themes/jelly/pet/pet_work_read.png); }
+html[data-theme=jelly] .p-work_edit { background-image: url(assets/themes/jelly/pet/pet_work_edit.png); }
+html[data-theme=jelly] .p-work_bash { background-image: url(assets/themes/jelly/pet/pet_work_bash.png); }
+html[data-theme=jelly] .p-work_web { background-image: url(assets/themes/jelly/pet/pet_work_web.png); }
+html[data-theme=jelly] .p-confetti { background-image: url(assets/themes/jelly/pet/pet_confetti.png); }
+html[data-theme=jelly] .p-night_work { background-image: url(assets/themes/jelly/pet/pet_night_work.png); }
+html[data-theme=jelly] .p-night_sleep { background-image: url(assets/themes/jelly/pet/pet_night_sleep.png); }
+html[data-theme=jelly] .p-night_yawn { background-image: url(assets/themes/jelly/pet/pet_night_yawn.png); }
+html[data-theme=jelly] .p-sweat { background-image: url(assets/themes/jelly/pet/pet_sweat.png); }
+.bub-heat { background-image: url(assets/themes/mochi/ui/bubble_heat.png); }
+/* The paper layer over the pet: 8 frames of 32x40 at (0, -8), scaled like the pet, played once together with the confetti pose. */
+#conf { position: absolute; left: 0; top: calc(var(--s) * -8px); width: var(--pet); height: calc(var(--s) * 40px); pointer-events: none; z-index: 2;
+  background: url(assets/themes/mochi/ui/fx_confetti.png) 0 0 / auto 100% no-repeat; image-rendering: pixelated; }
+#conf.go { animation: conf .8s steps(8, end) forwards; }
+@keyframes conf { to { background-position-x: calc(var(--pet) * -8); } }
+/* The note: a small paper icon in the session row (white mask, tinted like the other icons) and the box in the open row. */
+.nt { display: inline-block; width: 14px; height: 14px; margin-left: 6px; vertical-align: -2px; background: var(--acc);
+  -webkit-mask: url(assets/themes/mochi/ui/icon_note.png) 0 0 / 14px 14px no-repeat; mask: url(assets/themes/mochi/ui/icon_note.png) 0 0 / 14px 14px no-repeat; image-rendering: pixelated; }
+.nb { margin-top: 8px; }
+.nb input { width: 100%; height: 32px; padding: 0 8px; font: inherit; color: #fff; background: var(--deep); border: 2px solid var(--line); outline: none; }
+.nb input:focus { border-color: var(--edge); }
+.nb input::placeholder { color: #8A93A6; }

@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -34,6 +35,7 @@ import (
 	"github.com/three-ball/agentchi/internal/server"
 	"github.com/three-ball/agentchi/internal/session"
 	"github.com/three-ball/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/sysload"
 	"github.com/three-ball/agentchi/internal/tunnel"
 	"github.com/three-ball/agentchi/internal/update"
 	"github.com/three-ball/agentchi/internal/whip"
@@ -129,6 +131,24 @@ func main() {
 	if dir, err := os.UserConfigDir(); err == nil {
 		store.SetPrices(state.LoadPrices(filepath.Join(dir, "agentchi", "prices.json")))
 	}
+	// Notes the user wrote for sessions: kept in notes.json so they survive a restart, handed back when the session finishes.
+	notesPath := ""
+	if dir, err := os.UserConfigDir(); err == nil {
+		notesPath = filepath.Join(dir, "agentchi", "notes.json")
+	}
+	store.LoadNotes(loadNotes(notesPath), func(m map[string]string) { saveNotes(notesPath, m) })
+	// The machine's RAM and CPU, every 5 seconds: the dock sweats when either is nearly full.
+	load := &sysload.Monitor{Root: os.Getenv("AGENTCHI_PROC_ROOT"), Threshold: func() int { return getSettings().OverloadPct() }}
+	go func() {
+		for ; ; time.Sleep(5 * time.Second) {
+			prev := load.Status()
+			load.Tick()
+			if st := load.Status(); st.Seq != prev.Seq && st.Active && os.Getenv("AGENTCHI_NOTIFY") != "0" {
+				title, body := notify.LoadMessage(curLang(), st)
+				_ = notify.NotifySend(title, body)
+			}
+		}
+	}()
 	var remind atomic.Pointer[server.Reminder]
 	remind.Store(&server.Reminder{})
 	go func() {
@@ -149,6 +169,7 @@ func main() {
 	// The window does not exist yet; the API calls the real window operations once they are set.
 	api := server.Handler(store, curLang(), &server.WindowOps{
 		Remind:   func() server.Reminder { return *remind.Load() },
+		Load:     load.Status,
 		Settings: func() (string, config.Settings) { return curLang(), getSettings() },
 		SetSettings: func(ns config.Settings) {
 			mu.Lock()
@@ -235,7 +256,7 @@ func main() {
 	mux.Handle("/api/", api)
 	var latest atomic.Pointer[server.Update] // a newer release than this one, once GitHub said so
 	go checkUpdates(getSettings, &latest)
-	mux.Handle("/ui/", server.UIHandler(broker, server.WithQuit(func() { quitApp() }),
+	mux.Handle("/ui/", server.UIHandler(broker, server.WithQuit(func() { quitApp() }), server.WithNotes(store.SetNote),
 		server.WithAutostart(server.Autostart{
 			Get: func() bool { return autostart.Enabled(autostart.Path()) },
 			Set: func(on bool) error { return autostart.Set(autostart.Path(), autostart.Exe(), on) },
@@ -755,4 +776,28 @@ func openPage(url string) error {
 	}
 	go cmd.Wait()
 	return nil
+}
+
+// loadNotes reads the saved session notes (host/id -> text); a missing or broken file gives none.
+func loadNotes(path string) map[string]string {
+	var m map[string]string
+	if path != "" {
+		if b, err := os.ReadFile(path); err == nil {
+			_ = json.Unmarshal(b, &m)
+		}
+	}
+	return m
+}
+
+func saveNotes(path string, m map[string]string) {
+	if path == "" {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return
+	}
+	b, _ := json.MarshalIndent(m, "", "  ")
+	if err := os.WriteFile(path, append(b, '\n'), 0o600); err != nil {
+		log.Printf("agentchi: cannot save notes: %v", err)
+	}
 }

@@ -2,11 +2,13 @@
 package notify
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
 
 	"github.com/three-ball/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/sysload"
 )
 
 // Sender delivers one notification.
@@ -56,6 +58,18 @@ func Message(lang string, s state.Session) (title, body string, ok bool) {
 		if vi {
 			title = "Đã hoàn tất"
 		}
+		if s.Reminded != "" && s.RemindSeq > 0 { // the user asked to be reminded of something when it finishes
+			note := s.Reminded
+			if vi {
+				note = "Ghi chú: " + note
+			} else {
+				note = "Note: " + note
+			}
+			if s.Summary != "" {
+				note = s.Summary + "\n" + note
+			}
+			return title + " · " + name, note, true
+		}
 		if s.Summary != "" { // what Claude said, with the session name moved to the title
 			return title + " · " + name, s.Summary, true
 		}
@@ -90,4 +104,27 @@ func TunnelMessage(lang, host string, up bool, lastErr string) (title, body stri
 		return "Mất kết nối SSH", strings.TrimSpace(host + " · " + lastErr)
 	}
 	return "SSH tunnel is down", strings.TrimSpace(host + " · " + lastErr)
+}
+
+// LoadMessage builds the text for an overloaded machine ("ram" or "cpu") and the program that uses the most.
+func LoadMessage(lang string, st sysload.Status) (title, body string) {
+	vi := lang == "vi"
+	what := "RAM"
+	use := fmt.Sprintf("%.1f GB", st.Value/1024)
+	if st.Value < 1024 {
+		use = fmt.Sprintf("%.0f MB", st.Value)
+	}
+	if st.Kind == "cpu" {
+		what, use = "CPU", fmt.Sprintf("%.0f%%", st.Value)
+	}
+	switch {
+	case vi:
+		title = fmt.Sprintf("%s đầy %d%%", what, st.Pct)
+	default:
+		title = fmt.Sprintf("%s at %d%%", what, st.Pct)
+	}
+	if st.Proc != "" {
+		body = st.Proc + " · " + use
+	}
+	return title, body
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/three-ball/agentchi/internal/config"
 	"github.com/three-ball/agentchi/internal/perm"
 	"github.com/three-ball/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/sysload"
 	"github.com/three-ball/agentchi/internal/whip"
 )
 
@@ -542,5 +543,57 @@ func TestQuitNotOnHookPort(t *testing.T) {
 	UIHandler(perm.New()).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/ui/quit", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("no quit hook but got %d", rec.Code)
+	}
+}
+
+func TestNightOverloadSettingsLoadAndNotes(t *testing.T) {
+	var saved config.Settings
+	store := state.NewStore()
+	store.Apply(state.Event{SessionID: "a", Host: "h", Status: state.Working})
+	win := &WindowOps{Settings: func() (string, config.Settings) { return "en", saved }, SetSettings: func(s config.Settings) { saved = s },
+		Load: func() sysload.Status {
+			return sysload.Status{Active: true, Seq: 2, Kind: "ram", Pct: 93, Proc: "chrome", Value: 5000}
+		}}
+	h := Handler(store, "en", win, nil)
+	post := func(body string) int {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(body)))
+		return rec.Code
+	}
+	if c := post(`{"Night":24,"Overload":80}`); c != http.StatusNoContent || saved.NightFrom() != 0 || saved.OverloadPct() != 80 {
+		t.Fatalf("%d %+v", c, saved)
+	}
+	if post(`{"Night":21}`) != http.StatusBadRequest || post(`{"Overload":50}`) != http.StatusBadRequest {
+		t.Fatal("bad choice accepted")
+	}
+	post(`{"Night":-1,"Overload":-1}`)
+	if saved.NightFrom() != -1 || saved.OverloadPct() != 0 {
+		t.Fatalf("off: %+v", saved)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/state", nil))
+	var st struct {
+		Moods Moods
+		Load  sysload.Status
+	}
+	json.Unmarshal(rec.Body.Bytes(), &st)
+	if st.Moods.Night != -1 || st.Moods.Overload != 0 || !st.Load.Active || st.Load.Proc != "chrome" {
+		t.Fatalf("%+v", st)
+	}
+	// notes: the dock window only, and only for a known session
+	ui := UIHandler(perm.New(), WithNotes(store.SetNote))
+	note := func(hh http.Handler, body string) int {
+		rec := httptest.NewRecorder()
+		hh.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/ui/note", strings.NewReader(body)))
+		return rec.Code
+	}
+	if note(h, `{"host":"h","id":"a","text":"x"}`) != http.StatusNotFound {
+		t.Fatal("the hook port must not take notes")
+	}
+	if note(ui, `{"host":"h","id":"a","text":"remind me"}`) != http.StatusNoContent || note(ui, `{"host":"h","id":"zz","text":"x"}`) != http.StatusGone {
+		t.Fatal("note endpoint")
+	}
+	if got := store.Snapshot().Sessions[0].Note; got != "remind me" {
+		t.Fatalf("note = %q", got)
 	}
 }

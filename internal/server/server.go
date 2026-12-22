@@ -12,6 +12,7 @@ import (
 	"github.com/three-ball/agentchi/internal/hook"
 	"github.com/three-ball/agentchi/internal/perm"
 	"github.com/three-ball/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/sysload"
 	"github.com/three-ball/agentchi/internal/tunnel"
 	"github.com/three-ball/agentchi/internal/whip"
 )
@@ -36,6 +37,7 @@ type WindowOps struct {
 	SetSettings func(config.Settings)                   // POST /api/settings
 	MenuSeq     func() int                              // changes whenever the tray asks the pet to open its settings
 	Remind      func() Reminder                         // the latest meal / leave reminder, reported by GET /api/state
+	Load        func() sysload.Status                   // whether the machine is overloaded, reported by GET /api/state
 }
 
 // Reminder is a lunch or leave reminder the dock shows as a toast. Seq grows with every new one.
@@ -61,6 +63,9 @@ type Moods struct {
 	Break    int  `json:"break"`    // minutes of continuous work before the stretch reminder, 0 = off
 	Water    int  `json:"water"`    // minutes between drink-water reminders, 0 = off
 	Updates  bool `json:"updates"`  // ask GitHub for newer releases
+
+	Overload int `json:"overload"` // alert at this percent of RAM or CPU used, 0 = off
+	Night    int `json:"night"`    // hour the night owl starts (0 to 23), -1 = off
 
 }
 
@@ -244,7 +249,12 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		}
 		moods := Moods{Hungry: st.HungryMin(), Doze: st.DozeMin(), Lunch: st.LunchAt() != "", Leave: st.LeaveAt() != "",
 			Cost: !st.HideCost, TestToast: st.TestToast, LunchAt: st.LunchAt(), LeaveAt: st.LeaveAt(),
-			LowQuota: st.LowQuotaPct(), Break: st.BreakMin(), Water: st.WaterMin(), Updates: !st.NoUpdateCheck}
+			LowQuota: st.LowQuotaPct(), Break: st.BreakMin(), Water: st.WaterMin(), Updates: !st.NoUpdateCheck,
+			Overload: st.OverloadPct(), Night: st.NightFrom()}
+		var load sysload.Status
+		if win.Load != nil {
+			load = win.Load()
+		}
 		wi := WhipInfo{Real: st.RealWhip}
 		if o.whip != nil {
 			wi.Notice = o.whip.LastNotice()
@@ -266,7 +276,8 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			Moods   Moods           `json:"moods"`
 			Remind  Reminder        `json:"remind"`
 			Whip    WhipInfo        `json:"whip"`
-		}{store.Snapshot(), cur, scale, theme, sound, ts, fl, menu, gaps, moods, rem, wi})
+			Load    sysload.Status  `json:"load"`
+		}{store.Snapshot(), cur, scale, theme, sound, ts, fl, menu, gaps, moods, rem, wi, load})
 	})
 	mux.HandleFunc("/api/window", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || win.Resize == nil {
@@ -303,6 +314,7 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			UpdateCheck         *bool
 			LowQuota, Break     *int
 			Water               *int
+			Overload, Night     *int
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -368,7 +380,7 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			in      *int
 			out     *int
 			choices []int
-		}{{req.LowQuota, &cur.LowQuota, config.LowQuotaChoices}, {req.Break, &cur.Break, config.BreakChoices}, {req.Water, &cur.Water, config.WaterChoices}} {
+		}{{req.LowQuota, &cur.LowQuota, config.LowQuotaChoices}, {req.Break, &cur.Break, config.BreakChoices}, {req.Water, &cur.Water, config.WaterChoices}, {req.Overload, &cur.Overload, config.OverloadChoices}, {req.Night, &cur.Night, config.NightChoices}} {
 			if c.in == nil {
 				continue
 			}
@@ -418,6 +430,7 @@ type uiOpts struct {
 	jump      func(host, id string) (string, error)
 	update    func() *Update
 	openPage  func(url string) error
+	note      func(host, id, text string) bool
 }
 
 // Autostart reads and changes "start on login".
@@ -431,6 +444,12 @@ type Update struct {
 	Version string `json:"version"`
 	URL     string `json:"url"`
 	Deb     string `json:"deb,omitempty"`
+}
+
+// WithNotes enables POST /ui/note {host, id, text}: the note of a session, handed back when it finishes. It reports
+// false for a session it does not know. Webview only: a remote machine must not write notes.
+func WithNotes(set func(host, id, text string) bool) UIOption {
+	return func(o *uiOpts) { o.note = set }
 }
 
 // UIOption customises UIHandler.
@@ -524,6 +543,20 @@ func UIHandler(b *perm.Broker, opts ...UIOption) http.Handler {
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(out)
+		})
+	}
+	if u.note != nil {
+		mux.HandleFunc("/ui/note", func(w http.ResponseWriter, r *http.Request) {
+			var req struct{ Host, ID, Text string }
+			if r.Method != http.MethodPost || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req) != nil {
+				http.Error(w, "POST {host, id, text} only", http.StatusMethodNotAllowed)
+				return
+			}
+			if !u.note(req.Host, req.ID, req.Text) {
+				http.Error(w, "unknown session", http.StatusGone)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
 		})
 	}
 	if u.update != nil && u.openPage != nil {

@@ -862,5 +862,321 @@
     ],
     "file": "pet/pet_vanish.png",
     "source": "source/pixelbit.aseprite"
+  },
+  {
+    "name": "work_read",
+    "from": 0,
+    "to": 5,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 6,
+    "durationMs": 200,
+    "glassesOffsets": [
+      [
+        0,
+        2
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "placeholder": true
+  },
+  {
+    "name": "work_edit",
+    "from": 0,
+    "to": 5,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 6,
+    "durationMs": 100,
+    "glassesOffsets": [
+      [
+        0,
+        2
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "placeholder": true
+  },
+  {
+    "name": "work_bash",
+    "from": 0,
+    "to": 5,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 6,
+    "durationMs": 120,
+    "glassesOffsets": [
+      [
+        0,
+        2
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "placeholder": true
+  },
+  {
+    "name": "work_web",
+    "from": 0,
+    "to": 5,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 6,
+    "durationMs": 150,
+    "glassesOffsets": [
+      [
+        0,
+        2
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "placeholder": true
+  },
+  {
+    "name": "confetti",
+    "from": 0,
+    "to": 7,
+    "direction": "forward",
+    "repeat": 1,
+    "frameCount": 8,
+    "durationMs": 100,
+    "glassesOffsets": [
+      [
+        0,
+        -1
+      ],
+      [
+        0,
+        -3
+      ],
+      [
+        0,
+        -4
+      ],
+      [
+        0,
+        -2
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        -3
+      ],
+      [
+        0,
+        -2
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "placeholder": true
+  },
+  {
+    "name": "night_work",
+    "from": 0,
+    "to": 5,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 6,
+    "durationMs": 200,
+    "glassesOffsets": [
+      [
+        0,
+        2
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "placeholder": true
+  },
+  {
+    "name": "night_sleep",
+    "from": 0,
+    "to": 3,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 4,
+    "durationMs": 400,
+    "glassesOffsets": [
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        2
+      ]
+    ],
+    "placeholder": true
+  },
+  {
+    "name": "night_yawn",
+    "from": 0,
+    "to": 5,
+    "direction": "forward",
+    "repeat": 1,
+    "frameCount": 6,
+    "durationMs": 150,
+    "glassesOffsets": [
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        -2
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "placeholder": true
+  },
+  {
+    "name": "sweat",
+    "from": 0,
+    "to": 3,
+    "direction": "forward",
+    "repeat": 0,
+    "frameCount": 4,
+    "durationMs": 150,
+    "glassesOffsets": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        -1
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        -1,
+        -1
+      ]
+    ],
+    "placeholder": true
   }
 ]

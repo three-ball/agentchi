@@ -2,6 +2,7 @@ package state
 
 import (
 	"os"
+	"sync"
 	"testing"
 	"time"
 )
@@ -243,5 +244,43 @@ func TestStopClearsSubagents(t *testing.T) {
 	s.Apply(Event{SessionID: "a", Status: Done, Hook: "Stop"})
 	if n := len(s.Snapshot().Sessions[0].Subagents); n != 0 {
 		t.Fatalf("after Stop: %d subagents", n)
+	}
+}
+
+func TestToolCheersAndNote(t *testing.T) {
+	s := NewStore()
+	now := time.Now()
+	s.now = func() time.Time { return now }
+	var saved map[string]string
+	var mu sync.Mutex
+	s.LoadNotes(nil, func(m map[string]string) { mu.Lock(); saved = m; mu.Unlock() })
+	s.Apply(Event{SessionID: "a", Host: "h", Status: Working, Hook: "UserPromptSubmit"})
+	if !s.SetNote("h", "a", "  test on Mint ") || s.SetNote("h", "nope", "x") {
+		t.Fatal("a note needs a known session")
+	}
+	s.Apply(Event{SessionID: "a", Host: "h", Status: Working, Hook: "PostToolUse", Tool: "edit"})
+	s.Apply(Event{SessionID: "a", Host: "h", Status: Working, Hook: "PostToolUse", Tool: "run", Git: "push"})
+	got := s.Snapshot().Sessions[0]
+	if got.Tool != "run" || got.Cheers != 1 || got.CheerKind != "push" || got.Note != "test on Mint" {
+		t.Fatalf("got %+v", got)
+	}
+	now = now.Add(31 * time.Second)
+	if s.Snapshot().Sessions[0].Tool != "" {
+		t.Fatal("the prop must expire")
+	}
+	s.Apply(Event{SessionID: "a", Host: "h", Status: Done, Hook: "Stop"})
+	got = s.Snapshot().Sessions[0]
+	if got.Reminded != "test on Mint" || got.RemindSeq != 1 || got.Note != "" || got.Tool != "" {
+		t.Fatalf("after stop: %+v", got)
+	}
+	s.Apply(Event{SessionID: "a", Host: "h", Status: Done, Hook: "Stop"})
+	if s.Snapshot().Sessions[0].RemindSeq != 1 {
+		t.Fatal("a note is handed back once")
+	}
+	time.Sleep(20 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(saved) != 0 {
+		t.Fatalf("saved notes should be empty: %v", saved)
 	}
 }

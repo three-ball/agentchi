@@ -9,6 +9,16 @@ For Linux Mint / Ubuntu. Screenshots of the panel (Open buttons, update row, two
 - **Start on login** in Settings, replacing the manual `cp` of the .desktop file
 - The new `/ui/extras`, `/ui/jump`, `/ui/autostart` and `/ui/update/open` calls exist only in the dock window, never on the hook port that SSH tunnels reach
 
+### Reactions and alerts (planned for the same release)
+
+Art is **placeholder** (existing Mochi poses with a colour mark, a procedural confetti strip) under the final file names from the art requirement (`pet_work_*`, `pet_confetti`, `pet_night_*`, `pet_sweat`, `fx_confetti`, `bubble_heat`, `icon_note`); the design team's strips replace the files, no code change. `tags.json` entries marked `placeholder` carry the eye offsets of the pose they stand in for.
+
+- **Props by task**: the pet changes pose with the last tool Claude finished: reading or searching code (`Read`, `Grep`, `Glob`) the book, editing (`Edit`, `Write`) the keyboard, shell commands (`Bash`) the hammer, the web (`WebSearch`, `WebFetch`) the magnifier. Only `PostToolUse` and `PostToolUseFailure` carry the tool, so the pose is the tool that just ended and goes back to `working` after 30 s without one. A pose is held 1.5 s so quick changes do not flicker. A known tool beats dozing. Needs-you and error always win. Codex tools map the same way (`apply_patch`, shell). No new hooks to install
+- **Confetti on commit or push**: a `git commit` or `git push` in a Bash command that went through (Claude: `PostToolUse`, a failed one is `PostToolUseFailure`; Codex: the output must not show `error:`, `fatal:` or `[rejected]`) plays the confetti pose and paper layer once, a cheer and a toast. `--dry-run` does not count
+- **Night owl**: from 23:00 (Settings: off, 22, 23, 0) to 05:00 Mochi wears pyjamas instead of the props and sleeps hugging a pillow when idle. While you are still working she yawns once and shows "It's late, go to bed", again every hour
+- **Session notes**: open a session row and type a note (52 characters, Enter saves, a paper icon marks the row). When that session finishes, the note comes back as a toast and in the desktop notification, once. Kept in `~/.config/agentchi/notes.json`; written only from the dock window (`POST /ui/note`), never on the hook port
+- **Overload alert**: every 5 s Agentchi reads `/proc` of the machine it runs on. RAM used above the threshold for 15 s, or CPU for 30 s (Settings: off, 80, 90, 95 percent, default 90), makes Mochi sweat for 4 s with a toast and a desktop notification naming the program that uses the most (all its processes added up), then the heat bubble stays until the load is 5 points under the threshold. A new alert is announced at most every 10 minutes. It watches only this machine, not the SSH hosts. `AGENTCHI_PROC_ROOT` points it at a fake `/proc` for tests
+
 ## 0.9.1 (2026-12-21)
 
 Arch Linux support and a Sway fix. No UI change, so the screenshots stay.

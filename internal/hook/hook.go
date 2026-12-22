@@ -7,6 +7,7 @@ import (
 	"io"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/three-ball/agentchi/internal/state"
@@ -49,18 +50,58 @@ var (
 	passOut = regexp.MustCompile(`(?m)^ok\s|\bPASS\b|\bpassed\b|test result: ok|\b0 failed\b|All tests passed`)
 )
 
-// OutputOutcome reads what a test command printed (the tool_response of a hook): "fail" when it shows a failure,
-// "pass" when it shows a pass and no failure, "" when it is not clear (the sunglasses then stay as they are).
-func OutputOutcome(resp json.RawMessage) string {
+func outputText(resp json.RawMessage) string {
 	var text string
 	if json.Unmarshal(resp, &text) != nil {
 		text = string(resp)
 	}
+	return text
+}
+
+// OutputOutcome reads what a test command printed (the tool_response of a hook): "fail" when it shows a failure,
+// "pass" when it shows a pass and no failure, "" when it is not clear (the sunglasses then stay as they are).
+func OutputOutcome(resp json.RawMessage) string {
+	text := outputText(resp)
 	switch {
 	case failOut.MatchString(text):
 		return "fail"
 	case passOut.MatchString(text):
 		return "pass"
+	}
+	return ""
+}
+
+var gitCmd = regexp.MustCompile(`(^|[\s;&|(])git\s+(?:(?:-[Cc]|--git-dir|--work-tree)\s+\S+\s+|-\S+\s+)*(commit|push)(\s|$)`)
+
+// GitAction reports "push" or "commit" when a shell command commits or pushes with git ("push" wins when it does
+// both), and "" for anything else, a dry run included.
+func GitAction(cmd string) string {
+	if strings.Contains(cmd, "--dry-run") {
+		return ""
+	}
+	act := ""
+	for _, m := range gitCmd.FindAllStringSubmatch(cmd, -1) {
+		if act != "push" {
+			act = m[2]
+		}
+	}
+	return act
+}
+
+var gitFailOut = regexp.MustCompile(`(?m)^(error|fatal):|\[rejected\]|nothing to commit|Everything up-to-date`)
+
+// ToolKind sorts a tool by what the agent is doing with it, for the prop Mochi holds: "read" (reading files and
+// searching code), "edit" (changing files), "run" (shell commands) or "search" (the web). Other tools give "".
+func ToolKind(name string) string {
+	switch name {
+	case "Read", "Grep", "Glob", "NotebookRead", "LS", "read_file", "list_dir", "grep_files":
+		return "read"
+	case "Edit", "Write", "MultiEdit", "NotebookEdit", "apply_patch", "ApplyPatch":
+		return "edit"
+	case "Bash", "BashOutput", "KillShell", "shell", "exec_command", "local_shell":
+		return "run"
+	case "WebSearch", "WebFetch", "web_search":
+		return "search"
 	}
 	return ""
 }
@@ -113,6 +154,19 @@ func Parse(r io.Reader, host, agent string) (state.Event, error) {
 		e.Status = state.Working
 	case "PostToolUse", "PostToolUseFailure":
 		e.Status = state.Working
+		e.Tool = ToolKind(p.ToolName)
+		// PostToolUse only fires for a tool that went through (Codex also tells the output, so judge by it).
+		if p.HookEventName == "PostToolUse" && p.ToolName == "Bash" || agent == "codex" && e.Tool == "run" {
+			if g := GitAction(p.ToolInput.Command); g != "" {
+				var out string
+				if agent == "codex" {
+					out = outputText(p.ToolResponse)
+				}
+				if !gitFailOut.MatchString(out) {
+					e.Git = g
+				}
+			}
+		}
 		// PostToolUse only fires for a tool that succeeded, PostToolUseFailure for one that failed.
 		if p.ToolName == "Bash" && IsTestCommand(p.ToolInput.Command) {
 			if agent == "codex" { // no PostToolUseFailure and no exit code: judge by the output

@@ -3,6 +3,7 @@ package state
 
 import (
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -44,14 +45,23 @@ type Session struct {
 	Compacting bool      `json:"compacting,omitempty"` // Claude is compacting its context (between PreCompact and PostCompact)
 	Burps      int       `json:"burps,omitempty"`      // compactions finished, counted: a change means "burp now"
 	Subagents  []string  `json:"subagents,omitempty"`  // ids of the subagents that are running
-	compactAt  time.Time
-	agents     map[string]time.Time // running subagents and when they started
+
+	Tool      string `json:"tool,omitempty"`      // what the agent is busy with: "read", "edit", "run" or "search" (the last tool that finished, while it is recent)
+	Cheers    int    `json:"cheers,omitempty"`    // commits and pushes the agent made, counted: a change means "confetti now"
+	CheerKind string `json:"cheerKind,omitempty"` // "commit" or "push": the last one
+	Note      string `json:"note,omitempty"`      // the user's note for this session: shown again when the session finishes
+	Reminded  string `json:"reminded,omitempty"`  // the note that was just handed back (the session finished)
+	RemindSeq int    `json:"remindSeq,omitempty"` // grows with every note handed back
+	toolAt    time.Time
+	compactAt time.Time
+	agents    map[string]time.Time // running subagents and when they started
 }
 
 // Staleness limits: a missing PostCompact or SubagentStop must not leave the pet full or crowded for ever.
 const (
 	compactMax  = 10 * time.Minute
 	subagentMax = 3 * time.Hour
+	toolMax     = 30 * time.Second // a prop stays this long after the last tool finished
 )
 
 // Window is one rate-limit window of the account (Claude Code's status line reports the 5 hour and the 7 day one).
@@ -81,6 +91,8 @@ type Event struct {
 	Error     string           // StopFailure: the error type ("rate_limit", "server_error", ...)
 	AgentID   string           // SubagentStart and SubagentStop: the subagent
 	Test      string           // "pass" or "fail" when the event is the result of a test command
+	Tool      string           // what the tool of this event does: "read", "edit", "run" or "search" ("" for any other tool)
+	Git       string           // "commit" or "push" when the event is a git commit or push that went through
 	Usage     map[string]Usage // per model, from the Stop hook: the session's total so far
 	End       bool             // the session is gone, remove it
 }
@@ -109,6 +121,10 @@ type Store struct {
 	today    Total
 	prices   Prices
 	quota    Quota
+	notes    map[string]string // per-session notes by host/id
+	onNotes  func(map[string]string)
+
+	notesChanged bool
 }
 
 // NewStore returns an empty store.
@@ -163,6 +179,11 @@ func (s *Store) apply(e Event) (prev Status, now Session, changed bool, subs []f
 	s.last = s.now()
 	if e.End {
 		delete(s.sessions, key)
+		if _, ok := s.notes[key]; ok { // the session is gone: nobody is left to remind
+			delete(s.notes, key)
+			s.notesChanged = true
+			s.flushNotes()
+		}
 		return
 	}
 	cur, ok := s.sessions[key]
@@ -215,11 +236,30 @@ func (s *Store) apply(e Event) (prev Status, now Session, changed bool, subs []f
 	}
 	switch e.Hook {
 	case "UserPromptSubmit":
-		cur.Turn, cur.Glasses, cur.Compacting = s.now(), false, false
+		cur.Turn, cur.Glasses, cur.Compacting, cur.Reminded = s.now(), false, false, ""
 	case "Stop", "StopFailure":
 		cur.Compacting, cur.agents = false, nil // the turn is over: no subagent is still running, even if its SubagentStop never came
 		if cur.Turn.IsZero() {
 			cur.Turn = cur.Started
+		}
+	}
+	if e.Tool != "" {
+		cur.Tool, cur.toolAt = e.Tool, s.now()
+	}
+	if e.Git != "" {
+		cur.Cheers++
+		cur.CheerKind = e.Git
+	}
+	switch e.Hook {
+	case "UserPromptSubmit", "Stop", "StopFailure":
+		cur.Tool = ""
+	}
+	if e.Hook == "Stop" { // the session finished: hand its note back, once
+		if n := s.notes[key]; n != "" {
+			cur.Reminded, cur.Note = n, ""
+			cur.RemindSeq++
+			delete(s.notes, key)
+			s.notesChanged = true
 		}
 	}
 	switch e.Test {
@@ -241,7 +281,66 @@ func (s *Store) apply(e Event) (prev Status, now Session, changed bool, subs []f
 		cur.Status = Idle
 		cur.Since = s.now()
 	}
+	s.flushNotes()
+	cur.Note = s.notes[key]
 	return prev, *cur, cur.Status != prev, append([]func(Status, Session){}, s.subs...)
+}
+
+// flushNotes tells the persistence hook the notes changed. The caller holds the lock.
+func (s *Store) flushNotes() {
+	if !s.notesChanged {
+		return
+	}
+	s.notesChanged = false
+	if s.onNotes != nil {
+		cp := make(map[string]string, len(s.notes))
+		for k, v := range s.notes {
+			cp[k] = v
+		}
+		s.onNotes(cp) // under the lock, so saves stay in order (it only writes a small file)
+	}
+}
+
+// MaxNote is the longest note, in runes: it has to fit the two lines of a toast.
+const MaxNote = 52
+
+// SetNote sets (or, with empty text, clears) the note of a session that is known. The note comes back as a toast
+// when the session finishes.
+func (s *Store) SetNote(host, id, text string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := host + "/" + id
+	if _, ok := s.sessions[key]; !ok {
+		return false
+	}
+	if r := []rune(strings.TrimSpace(text)); len(r) > MaxNote {
+		text = string(r[:MaxNote])
+	}
+	text = strings.TrimSpace(text)
+	if s.notes == nil {
+		s.notes = map[string]string{}
+	}
+	if text == "" {
+		delete(s.notes, key)
+	} else {
+		s.notes[key] = text
+	}
+	s.notesChanged = true
+	s.flushNotes()
+	return true
+}
+
+// LoadNotes restores saved notes (before any session is seen) and registers fn, called with a copy of every change.
+func (s *Store) LoadNotes(saved map[string]string, fn func(map[string]string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.notes = map[string]string{}
+	for k, v := range saved {
+		if v != "" {
+			s.notes[k] = v
+		}
+	}
+	s.onNotes = fn
 }
 
 var priority = []Status{Need, Error, Working, Done}
@@ -287,6 +386,10 @@ func (s *Store) Snapshot() Snapshot {
 		if v.Compacting && now.Sub(v.compactAt) > compactMax {
 			v.Compacting = false
 		}
+		if v.Tool != "" && now.Sub(v.toolAt) > toolMax {
+			v.Tool = ""
+		}
+		v.Note = s.notes[v.Host+"/"+v.ID]
 		v.Subagents = v.Subagents[:0:0]
 		for id, at := range v.agents {
 			if now.Sub(at) > subagentMax {
