@@ -1,15 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 (2026-12-22)
 
-For Linux Mint / Ubuntu. Screenshots of the panel (Open buttons, update row, two new Settings rows) are to be retaken at release.
+For Linux Mint / Ubuntu: jump to the window, update alerts, start on login, and Mochi's new reactions and alerts. Tested on Linux Mint.
 
 - **Jump to the window**: an **Open** button on every session row, and a click on a needs-you / done / error toast, raise the window of the session through the X11 window manager (`_NET_ACTIVE_WINDOW`, pure Go, no `xdotool` needed): a terminal or editor whose title contains the session's folder, otherwise Claude Desktop. Claude Desktop is raised as an app, not opened at the session. Native Wayland windows cannot be reached; a toast says so when nothing is found
 - **Update alert**: asks the GitHub API for the latest release shortly after start and twice a day, shows one toast per new version and a row in the panel, and a click opens the release page (only this project's release pages are ever opened). Settings has an **Update alerts** switch; `AGENTCHI_UPDATE_CHECK=0` also turns it off
 - **Start on login** in Settings, replacing the manual `cp` of the .desktop file
 - The new `/ui/extras`, `/ui/jump`, `/ui/autostart` and `/ui/update/open` calls exist only in the dock window, never on the hook port that SSH tunnels reach
 
-### Reactions and alerts (planned for the same release)
+### Reactions and alerts
 
 Art from the design team's `agentchi_v010.zip` for Mochi, Honey and Jelly (CC0): nine pet strips each (`pet_work_read/edit/bash/web`, `pet_confetti`, `pet_night_work/sleep/yawn`, `pet_sweat`) and three shared UI files in `themes/mochi/ui` (`fx_confetti`, `bubble_heat`, `icon_note`), with the updated `tags.json` of each theme. The Aseprite sources are not committed. The Taro theme that came in the same zip is on hold for copyright reasons and is not part of this branch.
 

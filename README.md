@@ -9,6 +9,7 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - **Shows the state of your agents**: idle, working, needs you, done, error, for Claude Code and Codex CLI, local and over SSH. Hover the pet for the session list; a toast and a desktop notification tell you when a session needs you or finishes, with the first sentence of the answer.
 - **Allow / Deny and answers from the dock**: permission requests and `AskUserQuestion` cards are answered with one click, no terminal needed.
 - **Moods**: hungry when nothing runs for a while, dozing on a long turn, sunglasses when your tests pass, lunch and leave reminders.
+- **Reactions (v0.10)**: Mochi holds the prop of what Claude is doing (book, keyboard, hammer, magnifier), shoots confetti when Claude commits or pushes, puts on pyjamas after 23:00, sweats when your RAM or CPU is nearly full and names the program, and repeats a note you left on a session when it finishes. See [Reactions and alerts](#reactions-and-alerts).
 - **Care (v0.9)**: Mochi lies down when you are out of quota, shows a battery when it is low, holds her belly while Claude compacts and burps after, pops a tiny Mochi for every subagent, and reminds you to stretch and drink water.
 - **Jump to the window**: the **Open** button on a session row (or a click on its toast) raises Claude Desktop, or the terminal or editor whose title shows the session's folder. X11 and XWayland windows only, see [Jump to a session's window](#jump-to-a-sessions-window).
 - **Update alert and start on login**: a toast when GitHub has a newer release (click to open its page), and a *Start on login* switch in Settings.
@@ -17,7 +18,7 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - **Themes and sounds**: Mochi, Honey Giraffe, Jelly Cat; optional 8-bit sounds; pet size 2x to 6x; a power button to quit with a goodbye animation.
 - Always on top, transparent, draggable, with a tray icon. Linux first (Linux Mint / Ubuntu on X11, GNOME, Sway and Hyprland on Wayland through XWayland, Arch Linux from the PKGBUILDs in `packaging/arch`). Go + [Wails v3](https://v3.wails.io).
 
-> Status: early (v0.9.1). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
+> Status: early (v0.10.0). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
 
 ## Contents
 
@@ -27,6 +28,7 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - [Local Claude Code](#local-claude-code)
 - [Moods, reminders and cost](#moods-reminders-and-cost)
 - [Care](#care)
+- [Reactions and alerts](#reactions-and-alerts)
 - [Jump to a session's window](#jump-to-a-sessions-window)
 - [Updates and start on login](#updates-and-start-on-login)
 - [The whip](#the-whip)
@@ -101,11 +103,11 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 ## Install
 
-Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.9.1**:
+Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.10.0**:
 
 ```bash
-wget https://github.com/three-ball/agentchi/releases/download/v0.9.1/agentchi_0.9.1_amd64.deb
-sudo apt install ./agentchi_0.9.1_amd64.deb
+wget https://github.com/three-ball/agentchi/releases/download/v0.10.0/agentchi_0.10.0_amd64.deb
+sudo apt install ./agentchi_0.10.0_amd64.deb
 agentchi                                                   # or find Agentchi in the app menu
 ```
 
@@ -140,13 +142,13 @@ agentchi hooks uninstall
 agentchi hooks install --statusline   # optional: also reports your quota (see Care)
 ```
 
-Restart Claude sessions that were already open: hooks load when a session starts. **After updating run `hooks install` again** (and with `--ssh HOST`). v0.9 adds `StopFailure`, `PreCompact`, `PostCompact`, `SubagentStart` and `SubagentStop`; earlier versions added `PostToolUseFailure` for the sunglasses, changed `PostToolUse` for the real whip and replaced the `Stop` hook with one that also reports token usage (it needs `python3` on the machine where Claude runs; without it the hook still works, you just get no tokens). Hungry, dozing and the reminders need no hooks.
+Restart Claude sessions that were already open: hooks load when a session starts. **After updating run `hooks install` again** (and with `--ssh HOST`). v0.10 adds no hook: the props, confetti and notes use the `PostToolUse` / `PostToolUseFailure` hooks you already have, so after updating from v0.9 nothing needs reinstalling (older hooks than v0.9 do). v0.9 adds `StopFailure`, `PreCompact`, `PostCompact`, `SubagentStart` and `SubagentStop`; earlier versions added `PostToolUseFailure` for the sunglasses, changed `PostToolUse` for the real whip and replaced the `Stop` hook with one that also reports token usage (it needs `python3` on the machine where Claude runs; without it the hook still works, you just get no tokens). Hungry, dozing and the reminders need no hooks.
 
 ## Moods, reminders and cost
 
 - **Hungry**: no hook event for 45 minutes (Settings: 30 / 45 / 60 / off) on a weekday between 09:00 and the leave time. Any hook event feeds Mochi. After hours and at weekends it stays asleep.
 - **Sunglasses**: a `Bash` tool call whose command runs a test suite (go test, pytest, npm / pnpm / yarn / bun test, cargo test, make test, jest, vitest, mvn / gradle test, dotnet test, ...) and succeeds. A failing one (`PostToolUseFailure`) or the next prompt takes them off. The test-command list is `internal/hook`'s `IsTestCommand`.
-- **Dozing**: the oldest working session has been working for 10 minutes (Settings: 5 / 10 / 15 / 30 / off). A permission request or an error interrupts and the count starts again.
+- **Dozing**: the oldest working session has been working for 10 minutes (Settings: 5 / 10 / 15 / 30 / off). A permission request or an error interrupts and the count starts again. A prop (see [Reactions and alerts](#reactions-and-alerts)) or the night pyjamas show instead of the doze pose while a tool is running.
 - **Reminders**: lunch 12:00 and leave 17:30, Monday to Friday, once a day each; set `"lunch": "12:30"`, `"leave": "off"` and so on in `settings.json`. A reminder missed by the computer sleeping is shown if it wakes within 30 minutes, otherwise dropped. The last line used is kept in `~/.config/agentchi/reminders.json`.
 - **Cost**: the Stop hook sums `message.usage` of the transcript (one count per message id, subagent sidechains skipped). The dollar figure is a reference estimate from API list prices (cache reads at 0.1x, cache writes at 1.25x input); put your own in `~/.config/agentchi/prices.json`, for example `{"opus": [5, 25]}` (input and output dollars per million tokens, matched by model-name fragment). "Today" counts what sessions spend while Agentchi runs.
 
@@ -159,6 +161,22 @@ New in v0.9, with art for all three themes. These need the v0.9 hooks (`agentchi
 - **Full belly**: between `PreCompact` and `PostCompact` Mochi holds her belly, then burps once with a toast "Claude just forgot a bit / Repeat the key points".
 - **Tiny Mochis**: every running subagent pops up as a half-size Mochi beside the pet, works, waves and pops away when done (or when the turn ends). Three show, then "+N".
 - **Stretch and water**: after 90 minutes of continuous work (Settings: off / 45 / 60 / 90 / 120) Mochi stretches and a toast says "Time to stretch!"; a drink-water reminder comes every 60 minutes (Settings: off / 30 / 45 / 60 / 90). "Continuous" means no gap of 10 minutes without hook events.
+
+## Reactions and alerts
+
+New in v0.10, with art for all three themes. They use the hooks from v0.9 (nothing new to install) and each one is a Settings choice or has no cost when unused.
+
+<p align="center"><img src="docs/images/reactions.png" alt="Mochi reading, typing, hammering, searching the web, shooting confetti, in pyjamas working and sleeping, and with the heat bubble" width="100%"></p>
+
+- **Props by task**: while a session works, Mochi holds what Claude is doing: reading or searching code (`Read`, `Grep`, `Glob`) a book and round glasses, editing (`Edit`, `Write`) a keyboard, shell commands (`Bash`) a hammer, the web (`WebSearch`, `WebFetch`) a magnifier; any other tool keeps the normal working pose. Claude's hooks only report a tool when it ends, so the pose is the tool that just finished; it goes back to the normal pose after 30 seconds without one, and each pose is held 1.5 seconds so quick changes do not flicker. A prop beats dozing, and a permission request or an error always wins. Codex tools map the same way.
+- **Confetti**: a `git commit` or `git push` in a shell command that went through (a failed one is `PostToolUseFailure`; for Codex the output must not show `error:`, `fatal:` or `[rejected]`; `--dry-run` does not count) makes Mochi fire a party popper, with a cheer and a toast "Pushed, party time!".
+- **Night owl**: from 23:00 to 05:00 (Settings: off / 22 / 23 / 0) Mochi wears pyjamas instead of the props, and sleeps hugging a pillow when nothing runs. While you are still working she yawns once with the toast "It's late, go to bed", and again every hour.
+- **Session notes**: click a session row to open it, type a note (up to 52 characters) in the *Note* box and press Enter; a small paper icon marks the row. When that session finishes, the note comes back once as a toast and in the desktop notification, for example "test on Mint". It is kept in `~/.config/agentchi/notes.json` (a session that ends first drops its note). Notes are written only from the dock window, never through the hook port.
+- **Overload alert**: every 5 seconds Agentchi reads `/proc` of **the machine it runs on**. RAM in use above the threshold for 15 seconds, or CPU for 30 seconds (Settings: off / 80 / 90 / 95 percent, default 90), makes Mochi sweat for a few seconds, with a toast and a desktop notification such as "RAM at 92%, chrome · 6.1 GB" naming the program that uses the most (all its processes added up). Then the heat bubble stays until the load is 5 points under the threshold. A new alert is announced at most every 10 minutes. SSH servers are not watched.
+
+<p align="center"><img src="docs/images/notes.png" alt="A note typed on a session row, and the toast that repeats it when the session finishes" width="100%"></p>
+
+<p align="center"><img src="docs/images/settings-reactions.png" alt="Settings: night owl hour and overload threshold" width="60%"></p>
 
 ## Jump to a session's window
 
@@ -234,7 +252,7 @@ GNOME on Wayland (the Ubuntu default) does not let an ordinary app keep its wind
 
 ```bash
 git clone https://github.com/three-ball/agentchi && cd agentchi/packaging/arch/agentchi-bin
-makepkg -si                    # installs agentchi from the v0.9.1 .deb
+makepkg -si                    # installs agentchi from the v0.10.0 .deb
 ```
 
 The packages are untested on a real Arch system so far (only `makepkg`'s download, checksum and file layout were checked in an Arch container); please report problems as issues. For `agentchi` (source build) run `updpkgsums` first, its checksum is `SKIP`.
@@ -310,11 +328,12 @@ Files in `~/.config/agentchi/`:
 
 | File | What |
 |---|---|
-| `settings.json` | language, pet size, theme, sound and the moods (`hungry`, `doze`, `lunch`, `leave`, `hide_cost`, `test_toast`, `real_whip`, `no_update_check`). Picked in Settings (button on the session panel, left click on the tray icon, or the tray menu); a saved language wins over `AGENTCHI_LANG` / `LANG` |
+| `settings.json` | language, pet size, theme, sound and the moods (`hungry`, `doze`, `lunch`, `leave`, `hide_cost`, `test_toast`, `real_whip`, `no_update_check`, `low_quota`, `break`, `water`, `overload`, `night`). Picked in Settings (button on the session panel, left click on the tray icon, or the tray menu); a saved language wins over `AGENTCHI_LANG` / `LANG` |
 | `window.json` | where you left the pet |
 | `hosts.json` | SSH servers whose tunnels Agentchi keeps open |
 | `prices.json` | optional price overrides for the cost estimate |
 | `reminders.json` | which reminders fired today and the last line used |
+| `notes.json` | the notes you left on sessions, until they finish |
 
 
 ## How it works
@@ -348,6 +367,7 @@ PostToolUse hook --POST /event--> reply {"hookSpecificOutput":{"additionalContex
 | `internal/whip` | whip bursts, combo, strike and the real whip's Hurry level |
 | `internal/perm` | pending Allow/Deny requests and questions, and the hook's answer |
 | `internal/summary` | first sentence of Claude's last message, for the toast and notification |
+| `internal/sysload` | RAM and CPU of this machine from `/proc`, and the program using the most |
 | `internal/focus` | raises a session's window (Claude Desktop or its terminal) through the X11 window manager |
 | `internal/update` | asks GitHub for a newer release |
 | `internal/autostart` | the *Start on login* entry in `~/.config/autostart` |
@@ -361,4 +381,4 @@ PostToolUse hook --POST /event--> reply {"hookSpecificOutput":{"additionalContex
 
 ## Licence
 
-Code: MIT. Pet art and UI kit of all three themes, including the moods, whip and care art (Mochi, Honey Giraffe, Jelly Cat; `frontend/assets/themes/*`): CC0. Font Mochi Grid: SIL OFL 1.1. See [LICENSE](LICENSE).
+Code: MIT. Pet art and UI kit of all three themes, including the moods, whip, care and reaction art (Mochi, Honey Giraffe, Jelly Cat; `frontend/assets/themes/*`): CC0. Font Mochi Grid: SIL OFL 1.1. See [LICENSE](LICENSE).
