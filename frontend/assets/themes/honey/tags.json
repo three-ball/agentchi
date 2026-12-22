@@ -865,64 +865,65 @@
   },
   {
     "name": "work_read",
-    "from": 0,
-    "to": 5,
-    "direction": "forward",
-    "repeat": 0,
+    "from": 138,
+    "to": 143,
     "frameCount": 6,
     "durationMs": 200,
-    "glassesOffsets": [
-      [
-        0,
-        2
-      ],
-      [
-        1,
-        0
-      ],
-      [
-        1,
-        2
-      ],
-      [
-        1,
-        0
-      ],
-      [
-        0,
-        2
-      ],
-      [
-        0,
-        0
-      ]
+    "frameDurationsMs": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
     ],
-    "placeholder": true
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_work_read.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ]
   },
   {
     "name": "work_edit",
-    "from": 0,
-    "to": 5,
-    "direction": "forward",
-    "repeat": 0,
+    "from": 144,
+    "to": 149,
     "frameCount": 6,
     "durationMs": 100,
+    "frameDurationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_work_edit.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
     "glassesOffsets": [
       [
         0,
         2
       ],
       [
-        1,
-        0
-      ],
-      [
-        1,
-        2
-      ],
-      [
-        1,
-        0
+        0,
+        3
       ],
       [
         0,
@@ -930,35 +931,60 @@
       ],
       [
         0,
-        0
+        3
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
       ]
-    ],
-    "placeholder": true
+    ]
   },
   {
     "name": "work_bash",
-    "from": 0,
-    "to": 5,
-    "direction": "forward",
-    "repeat": 0,
+    "from": 150,
+    "to": 155,
     "frameCount": 6,
     "durationMs": 120,
+    "frameDurationsMs": [
+      120,
+      120,
+      120,
+      120,
+      120,
+      120
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_work_bash.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
     "glassesOffsets": [
       [
         0,
         2
       ],
       [
-        1,
-        0
+        0,
+        1
       ],
       [
-        1,
-        2
+        0,
+        1
       ],
       [
-        1,
-        0
+        0,
+        3
       ],
       [
         0,
@@ -966,35 +992,44 @@
       ],
       [
         0,
-        0
+        2
       ]
-    ],
-    "placeholder": true
+    ]
   },
   {
     "name": "work_web",
-    "from": 0,
-    "to": 5,
-    "direction": "forward",
-    "repeat": 0,
+    "from": 156,
+    "to": 161,
     "frameCount": 6,
     "durationMs": 150,
+    "frameDurationsMs": [
+      150,
+      150,
+      150,
+      150,
+      150,
+      150
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_work_web.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
     "glassesOffsets": [
       [
         0,
         2
       ],
       [
-        1,
-        0
-      ],
-      [
-        1,
+        0,
         2
-      ],
-      [
-        1,
-        0
       ],
       [
         0,
@@ -1002,143 +1037,198 @@
       ],
       [
         0,
-        0
+        2
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        2
       ]
-    ],
-    "placeholder": true
+    ]
   },
   {
     "name": "confetti",
-    "from": 0,
-    "to": 7,
-    "direction": "forward",
-    "repeat": 1,
+    "from": 162,
+    "to": 169,
     "frameCount": 8,
     "durationMs": 100,
+    "frameDurationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ],
+    "repeat": 1,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_confetti.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
     "glassesOffsets": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        -2
+      ],
+      [
+        0,
+        -4
+      ],
+      [
+        0,
+        -2
+      ],
       [
         0,
         -1
       ],
       [
         0,
-        -3
-      ],
-      [
-        0,
-        -3
-      ],
-      [
-        0,
-        -2
-      ],
-      [
-        0,
-        1
-      ],
-      [
-        0,
-        -3
-      ],
-      [
-        0,
-        -2
-      ],
-      [
-        0,
-        1
+        0
       ]
     ],
-    "placeholder": true
+    "burstFrame": 2,
+    "burstPoint": [
+      4,
+      8
+    ]
   },
   {
     "name": "night_work",
-    "from": 0,
-    "to": 5,
-    "direction": "forward",
-    "repeat": 0,
+    "from": 170,
+    "to": 175,
     "frameCount": 6,
     "durationMs": 200,
+    "frameDurationsMs": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_night_work.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
     "glassesOffsets": [
       [
         0,
         2
       ],
       [
-        1,
-        0
-      ],
-      [
-        1,
-        2
-      ],
-      [
-        1,
-        0
-      ],
-      [
         0,
         2
       ],
       [
         0,
-        0
+        3
+      ],
+      [
+        0,
+        4
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        1
       ]
-    ],
-    "placeholder": true
+    ]
   },
   {
     "name": "night_sleep",
-    "from": 0,
-    "to": 3,
-    "direction": "forward",
-    "repeat": 0,
+    "from": 176,
+    "to": 179,
     "frameCount": 4,
     "durationMs": 400,
-    "glassesOffsets": [
-      [
-        0,
-        3
-      ],
-      [
-        0,
-        3
-      ],
-      [
-        0,
-        2
-      ],
-      [
-        0,
-        2
-      ]
+    "frameDurationsMs": [
+      400,
+      400,
+      400,
+      400
     ],
-    "placeholder": true
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_night_sleep.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ]
   },
   {
     "name": "night_yawn",
-    "from": 0,
-    "to": 5,
-    "direction": "forward",
-    "repeat": 1,
+    "from": 180,
+    "to": 185,
     "frameCount": 6,
     "durationMs": 150,
+    "frameDurationsMs": [
+      150,
+      150,
+      150,
+      150,
+      150,
+      150
+    ],
+    "repeat": 1,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_night_yawn.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
     "glassesOffsets": [
       [
         0,
-        3
+        2
       ],
       [
         0,
-        1
-      ],
-      [
-        0,
-        -2
-      ],
-      [
-        0,
-        0
+        2
       ],
       [
         0,
@@ -1146,37 +1236,59 @@
       ],
       [
         0,
-        1
+        4
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        2
       ]
-    ],
-    "placeholder": true
+    ]
   },
   {
     "name": "sweat",
-    "from": 0,
-    "to": 3,
-    "direction": "forward",
-    "repeat": 0,
+    "from": 186,
+    "to": 189,
     "frameCount": 4,
     "durationMs": 150,
+    "frameDurationsMs": [
+      150,
+      150,
+      150,
+      150
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_sweat.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
     "glassesOffsets": [
       [
         0,
-        0
-      ],
-      [
-        1,
-        -1
+        2
       ],
       [
         0,
-        0
+        3
       ],
       [
-        -1,
-        -1
+        0,
+        2
+      ],
+      [
+        0,
+        3
       ]
-    ],
-    "placeholder": true
+    ]
   }
 ]
