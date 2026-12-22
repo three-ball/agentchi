@@ -12,13 +12,13 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - **Reactions (v0.10)**: Mochi holds the prop of what Claude is doing (book, keyboard, hammer, magnifier), shoots confetti when Claude commits or pushes, puts on pyjamas after 23:00, sweats when your RAM or CPU is nearly full and names the program, and repeats a note you left on a session when it finishes. See [Reactions and alerts](#reactions-and-alerts).
 - **Care (v0.9)**: Mochi lies down when you are out of quota, shows a battery when it is low, holds her belly while Claude compacts and burps after, pops a tiny Mochi for every subagent, and reminds you to stretch and drink water.
 - **Jump to the session**: the **Open** button on a session row (or a click on its toast) opens that session in Claude Desktop, or raises the terminal or editor whose title shows its folder, see [Jump to a session's window](#jump-to-a-sessions-window).
-- **Update alert and start on login**: a toast when GitHub has a newer release (click to open its page), and a *Start on login* switch in Settings.
+- **Update alert and start on login**: the running version and a **Check for updates** button in Settings and the tray menu, a toast when GitHub has a newer release (click to open its page), and a *Start on login* switch in Settings.
 - **The whip**: click the whip button to hurry Mochi up (and, optionally, Claude).
 - **Time and cost**: turn clock, tokens per session, an estimated cost and a total for today.
 - **Themes and sounds**: Mochi, Honey Giraffe, Jelly Cat; optional 8-bit sounds; pet size 2x to 6x; a power button to quit with a goodbye animation.
 - Always on top, transparent, draggable, with a tray icon. Linux first (Linux Mint / Ubuntu on X11, GNOME, Sway and Hyprland on Wayland through XWayland, Arch Linux from the PKGBUILDs in `packaging/arch`). Go + [Wails v3](https://v3.wails.io).
 
-> Status: early (v0.10.1). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
+> Status: early (v0.10.2). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
 
 ## Contents
 
@@ -91,11 +91,11 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 <p align="center"><img src="docs/images/themes.png" alt="The same session panel in the Mochi, Honey Giraffe and Jelly Cat themes" width="100%"></p>
 
-**Settings** (button on the panel, left click on the tray icon, or the tray menu; it scrolls inside the panel): language VI / EN, pet size 2x to 6x, theme, 8-bit sound volume, hungry and doze delays, lunch and leave reminders (with `-` / `+` to change the time and on / off), whether the cost is shown, the low-quota level, the stretch and water reminders, the real whip (off by default), the night owl hour and overload threshold, update alerts and start on login. The power button next to Settings in the panel header quits: Mochi waves, dissolves, and the app quits (click Mochi during the animation to cancel). Everything is also in `~/.config/agentchi/settings.json`.
+**Settings** (button on the panel, left click on the tray icon, or the tray menu; it scrolls inside the panel): the running version with **Check for updates**, language VI / EN, pet size 2x to 6x, theme, 8-bit sound volume, hungry and doze delays, lunch and leave reminders (with `-` / `+` to change the time and on / off), whether the cost is shown, the low-quota level, the stretch and water reminders, the real whip (off by default), the night owl hour and overload threshold, update alerts and start on login. The power button next to Settings in the panel header quits: Mochi waves, dissolves, and the app quits (click Mochi during the animation to cancel). Everything is also in `~/.config/agentchi/settings.json`.
 
 <p align="center"><img src="docs/images/settings.png" alt="Settings in English and Vietnamese" width="100%"></p>
 
-**Tray icon** follows the state: left click shows or hides the pet, the menu has a summary, the SSH tunnel status and Quit.
+**Tray icon** follows the state: left click shows or hides the pet, the menu has a summary, the SSH tunnel status, the version with *Check for updates*, and Quit.
 
 <p align="center"><img src="docs/images/tray.png" alt="Tray icons: idle, working, needs you, done, error" width="80%"></p>
 
@@ -114,11 +114,11 @@ sudo apt update && sudo apt install agentchi
 
 New versions then arrive with `sudo apt update && sudo apt upgrade`, or in Mint's Update Manager.
 
-**Or install a single .deb.** Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.10.1**:
+**Or install a single .deb.** Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.10.2**:
 
 ```bash
-wget https://github.com/three-ball/agentchi/releases/download/v0.10.1/agentchi_0.10.1_amd64.deb
-sudo apt install ./agentchi_0.10.1_amd64.deb
+wget https://github.com/three-ball/agentchi/releases/download/v0.10.2/agentchi_0.10.2_amd64.deb
+sudo apt install ./agentchi_0.10.2_amd64.deb
 agentchi                                                   # or find Agentchi in the app menu
 ```
 
@@ -266,7 +266,7 @@ GNOME on Wayland (the Ubuntu default) does not let an ordinary app keep its wind
 
 ```bash
 git clone https://github.com/three-ball/agentchi && cd agentchi/packaging/arch/agentchi-bin
-makepkg -si                    # installs agentchi from the v0.10.1 .deb
+makepkg -si                    # installs agentchi from the v0.10.2 .deb
 ```
 
 The packages are untested on a real Arch system so far (only `makepkg`'s download, checksum and file layout were checked in an Arch container); please report problems as issues. For `agentchi` (source build) run `updpkgsums` first, its checksum is `SKIP`.

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.10.2 (2026-12-22)
+
+See which version you run, and check for a new one.
 
 - **Version on screen**: the running version is the first row of Settings and a line of the tray menu
 - **Check for updates** button (Settings and tray): asks GitHub now and says up to date, or offers the newer version
