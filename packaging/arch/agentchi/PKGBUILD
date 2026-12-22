@@ -1,6 +1,6 @@
 # Maintainer: three-ball <noreply@users.noreply.github.com>
 pkgname=agentchi
-pkgver=0.10.0
+pkgver=0.10.1
 pkgrel=1
 pkgdesc='Floating pixel pet that shows what your AI coding agents (Claude Code, Codex) are doing'
 arch=('x86_64')
