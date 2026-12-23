@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.10.3 (2026-12-23)
+
+A way to collect what is needed to fix a display glitch, and a trial fix for one.
 
 - **`agentchi diagnose`**: prints a report to attach to a bug: version, desktop and session type, GTK and WebKit versions, window manager, window size and position, and the latest window events. It holds no messages, prompts, project names or tokens
 - **Debug logging** (Settings, off by default; `AGENTCHI_DEBUG=1` also turns it on): writes `~/.local/state/agentchi/debug.log` (readable by you only, cut back to its newest half past 1 MB) with window sizes and positions, session state changes, settings changes and a window line each minute. It never holds messages, prompts, project names or session ids (sessions show as a short hash)
-- Trial fix for a piece of the closed panel staying on screen above Mochi: the window is repainted after it shrinks or moves (switch off with `AGENTCHI_REPAINT=0` to compare)
+- **Attempted fix, not confirmed**, for a piece of the closed panel that sometimes stays on screen above Mochi: the window is now repainted right after it shrinks or moves. The glitch could not be reproduced on a test X server, so it may not be gone; if it still shows, turn on Debug logging and send the log with `agentchi diagnose`. `AGENTCHI_REPAINT=0` switches the repaint off to compare
 
 ## 0.10.2 (2026-12-22)
 

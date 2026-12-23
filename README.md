@@ -18,7 +18,7 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - **Themes and sounds**: Mochi, Honey Giraffe, Jelly Cat; optional 8-bit sounds; pet size 2x to 6x; a power button to quit with a goodbye animation.
 - Always on top, transparent, draggable, with a tray icon. Linux first (Linux Mint / Ubuntu on X11, GNOME, Sway and Hyprland on Wayland through XWayland, Arch Linux from the PKGBUILDs in `packaging/arch`). Go + [Wails v3](https://v3.wails.io).
 
-> Status: early (v0.10.2). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
+> Status: early (v0.10.3). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
 
 ## Contents
 
@@ -92,9 +92,9 @@ All screenshots are the real UI rendered at 3x and show the whole window, so not
 
 <p align="center"><img src="docs/images/themes.png" alt="The same session panel in the Mochi, Honey Giraffe and Jelly Cat themes" width="100%"></p>
 
-**Settings** (button on the panel, left click on the tray icon, or the tray menu; it scrolls inside the panel): the running version with **Check for updates**, language VI / EN, pet size 2x to 6x, theme, 8-bit sound volume, hungry and doze delays, lunch and leave reminders (with `-` / `+` to change the time and on / off), whether the cost is shown, the low-quota level, the stretch and water reminders, the real whip (off by default), the night owl hour and overload threshold, update alerts and start on login. The power button next to Settings in the panel header quits: Mochi waves, dissolves, and the app quits (click Mochi during the animation to cancel). Everything is also in `~/.config/agentchi/settings.json`.
+**Settings** (button on the panel, left click on the tray icon, or the tray menu; it scrolls inside the panel): the running version with **Check for updates**, language VI / EN, pet size 2x to 6x, theme, 8-bit sound volume, hungry and doze delays, lunch and leave reminders (with `-` / `+` to change the time and on / off), whether the cost is shown, the low-quota level, the stretch and water reminders, the real whip (off by default), the night owl hour and overload threshold, update alerts, start on login and debug logging (off by default, see [Reporting a display glitch](#reporting-a-display-glitch)). The power button next to Settings in the panel header quits: Mochi waves, dissolves, and the app quits (click Mochi during the animation to cancel). Everything is also in `~/.config/agentchi/settings.json`.
 
-<p align="center"><img src="docs/images/settings.png" alt="Settings in English and Vietnamese" width="100%"></p>
+<p align="center"><img src="docs/images/settings.png" alt="Settings" width="100%"></p>
 
 **Tray icon** follows the state: left click shows or hides the pet, the menu has a summary, the SSH tunnel status, the version with *Check for updates*, and Quit.
 
@@ -115,11 +115,11 @@ sudo apt update && sudo apt install agentchi
 
 New versions then arrive with `sudo apt update && sudo apt upgrade`, or in Mint's Update Manager.
 
-**Or install a single .deb.** Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.10.2**:
+**Or install a single .deb.** Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.10.3**:
 
 ```bash
-wget https://github.com/three-ball/agentchi/releases/download/v0.10.2/agentchi_0.10.2_amd64.deb
-sudo apt install ./agentchi_0.10.2_amd64.deb
+wget https://github.com/three-ball/agentchi/releases/download/v0.10.3/agentchi_0.10.3_amd64.deb
+sudo apt install ./agentchi_0.10.3_amd64.deb
 agentchi                                                   # or find Agentchi in the app menu
 ```
 
@@ -267,7 +267,7 @@ GNOME on Wayland (the Ubuntu default) does not let an ordinary app keep its wind
 
 ```bash
 git clone https://github.com/three-ball/agentchi && cd agentchi/packaging/arch/agentchi-bin
-makepkg -si                    # installs agentchi from the v0.10.2 .deb
+makepkg -si                    # installs agentchi from the v0.10.3 .deb
 ```
 
 The packages are untested on a real Arch system so far (only `makepkg`'s download, checksum and file layout were checked in an Arch container); please report problems as issues. For `agentchi` (source build) run `updpkgsums` first, its checksum is `SKIP`.
@@ -333,6 +333,8 @@ If something looks wrong (for example a piece of the panel stays on screen above
 1. Turn on **Debug logging** in Settings (it is off by default) and keep using the app until the glitch shows again. The app then writes `~/.local/state/agentchi/debug.log`: window sizes and positions, session state changes (a short hash instead of the session id), settings changes and a window line each minute. It never holds messages, prompts or project names, it is readable by you only, and it is cut back to its newest half past 1 MB. `AGENTCHI_DEBUG=1 agentchi` turns it on for one run.
 2. Leave the glitch on screen and run `agentchi diagnose`. It prints the version, the desktop and session type (X11 or Wayland), the window manager, the GTK and WebKit versions, the window as the X server sees it, the window as the app sees it and the latest window events. It has no messages, prompts, project names or tokens.
 3. Send the output and `debug.log` with a screenshot, and say whether the glitch goes away when you move the mouse over it or reopen the panel.
+
+<p align="center"><img src="docs/images/settings-debug.png" alt="The Debug logging switch at the end of Settings" width="60%"></p>
 
 Turn Debug logging off again when you are done.
 
