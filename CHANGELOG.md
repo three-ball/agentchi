@@ -2,7 +2,56 @@
 
 ## Unreleased
 
-- Windows port (target v0.10.0): GUI exe with icon, click-through by window region, Windows toasts, `type:"http"` hooks for Claude, `agentchi-hook.exe` relay for Codex, token totals read from the transcript by the dock, NSIS installer and zip. See docs/windows.md.
+- Windows port (target v0.11.0): GUI exe with icon, click-through by window region, Windows toasts, `type:"http"` hooks for Claude, `agentchi-hook.exe` relay for Codex, token totals read from the transcript by the dock, NSIS installer and zip. See docs/windows.md.
+
+## 0.10.3 (2026-12-23)
+
+A way to collect what is needed to fix a display glitch, and a trial fix for one.
+
+- **`agentchi diagnose`**: prints a report to attach to a bug: version, desktop and session type, GTK and WebKit versions, window manager, window size and position, and the latest window events. It holds no messages, prompts, project names or tokens
+- **Debug logging** (Settings, off by default; `AGENTCHI_DEBUG=1` also turns it on): writes `~/.local/state/agentchi/debug.log` (readable by you only, cut back to its newest half past 1 MB) with window sizes and positions, session state changes, settings changes and a window line each minute. It never holds messages, prompts, project names or session ids (sessions show as a short hash)
+- **Attempted fix, not confirmed**, for a piece of the closed panel that sometimes stays on screen above Mochi: the window is now repainted right after it shrinks or moves. The glitch could not be reproduced on a test X server, so it may not be gone; if it still shows, turn on Debug logging and send the log with `agentchi diagnose`. `AGENTCHI_REPAINT=0` switches the repaint off to compare
+
+## 0.10.2 (2026-12-22)
+
+See which version you run, and check for a new one.
+
+- **Version on screen**: the running version is the first row of Settings and a line of the tray menu
+- **Check for updates** button (Settings and tray): asks GitHub now and says up to date, or offers the newer version
+- The new-version row in the panel shows which version you run, and the `apt` upgrade command when the apt repository is set up
+
+## 0.10.1 (2026-12-22)
+
+Fix for the **Open** button with Claude Desktop, tested on Linux Mint.
+
+- **Fix**: **Open** did not find Claude Desktop, whose window class on Linux is `com.anthropic.Claude`
+- **Open goes to the session**: for a session Claude Desktop knows (local or SSH), Open shows that very session through `claude://code/continue`, an undocumented link of the app; other sessions still get their window raised
+
+## 0.10.0 (2026-12-22)
+
+For Linux Mint / Ubuntu: jump to the window, update alerts, start on login, and Mochi's new reactions and alerts. Tested on Linux Mint.
+
+- **Jump to the window**: an **Open** button on every session row, and a click on a needs-you / done / error toast, raise the window of the session through the X11 window manager (`_NET_ACTIVE_WINDOW`, pure Go, no `xdotool` needed): a terminal or editor whose title contains the session's folder, otherwise Claude Desktop. Claude Desktop is raised as an app, not opened at the session. Native Wayland windows cannot be reached; a toast says so when nothing is found
+- **Update alert**: asks the GitHub API for the latest release shortly after start and twice a day, shows one toast per new version and a row in the panel, and a click opens the release page (only this project's release pages are ever opened). Settings has an **Update alerts** switch; `AGENTCHI_UPDATE_CHECK=0` also turns it off
+- **Start on login** in Settings, replacing the manual `cp` of the .desktop file
+- The new `/ui/extras`, `/ui/jump`, `/ui/autostart` and `/ui/update/open` calls exist only in the dock window, never on the hook port that SSH tunnels reach
+
+### Reactions and alerts
+
+Art from the design team's `agentchi_v010.zip` for Mochi, Honey and Jelly (CC0): nine pet strips each (`pet_work_read/edit/bash/web`, `pet_confetti`, `pet_night_work/sleep/yawn`, `pet_sweat`) and three shared UI files in `themes/mochi/ui` (`fx_confetti`, `bubble_heat`, `icon_note`), with the updated `tags.json` of each theme. The Aseprite sources are not committed. The Taro theme that came in the same zip is on hold for copyright reasons and is not part of this branch.
+
+- **Props by task**: the pet changes pose with the last tool Claude finished: reading or searching code (`Read`, `Grep`, `Glob`) the book, editing (`Edit`, `Write`) the keyboard, shell commands (`Bash`) the hammer, the web (`WebSearch`, `WebFetch`) the magnifier. Only `PostToolUse` and `PostToolUseFailure` carry the tool, so the pose is the tool that just ended and goes back to `working` after 30 s without one. A pose is held 1.5 s so quick changes do not flicker. A known tool beats dozing. Needs-you and error always win. Codex tools map the same way (`apply_patch`, shell). No new hooks to install
+- **Confetti on commit or push**: a `git commit` or `git push` in a Bash command that went through (Claude: `PostToolUse`, a failed one is `PostToolUseFailure`; Codex: the output must not show `error:`, `fatal:` or `[rejected]`) plays the confetti pose and paper layer once, a cheer and a toast. `--dry-run` does not count
+- **Night owl**: from 23:00 (Settings: off, 22, 23, 0) to 05:00 Mochi wears pyjamas instead of the props and sleeps hugging a pillow when idle. While you are still working she yawns once and shows "It's late, go to bed", again every hour
+- **Session notes**: open a session row and type a note (52 characters, Enter saves, a paper icon marks the row). When that session finishes, the note comes back as a toast and in the desktop notification, once. Kept in `~/.config/agentchi/notes.json`; written only from the dock window (`POST /ui/note`), never on the hook port
+- **Overload alert**: every 5 s Agentchi reads `/proc` of the machine it runs on. RAM used above the threshold for 15 s, or CPU for 30 s (Settings: off, 80, 90, 95 percent, default 90), makes Mochi sweat for 4 s with a toast and a desktop notification naming the program that uses the most (all its processes added up), then the heat bubble stays until the load is 5 points under the threshold. A new alert is announced at most every 10 minutes. It watches only this machine, not the SSH hosts. `AGENTCHI_PROC_ROOT` points it at a fake `/proc` for tests
+
+## 0.9.1 (2026-12-21)
+
+Arch Linux support and a Sway fix. No UI change, so the screenshots stay.
+
+- **Arch Linux**: PKGBUILDs (not on the AUR yet) `agentchi-bin` (unpacks the release .deb) and `agentchi` (builds the tag) in `packaging/arch/`, with `.SRCINFO`. README section with window rules for Hyprland and Sway
+- **Sway**: the dock moves itself with `swaymsg` (Sway ignores a floating X11 window's own move), so the pet keeps its saved position and the panel grows around it. The tray icon was checked in Waybar
 
 ## 0.9.0 (2026-12-20)
 

@@ -24,12 +24,12 @@ var trayText = map[string]map[string]string{
 		"none": "Chưa có phiên nào", "sessions": "%d phiên", "show": "Hiện Mochi", "hide": "Ẩn Mochi", "quit": "Thoát Agentchi",
 		"ssh": "SSH: %d/%d thông", "lang": "Ngôn ngữ", "size": "Cỡ thú cưng", "small": "Nhỏ (2x)", "medium": "Vừa (3x)", "large": "Lớn (4x)", "xl": "Rất lớn (5x)", "xxl": "Khổng lồ (6x)",
 		"theme": "Giao diện", "sound": "Âm thanh 8-bit", "off": "Tắt", "low": "Nhỏ", "mid": "Vừa", "high": "Lớn",
-		"settings": "Cài đặt…"},
+		"settings": "Cài đặt…", "version": "Phiên bản %s", "check": "Kiểm tra bản mới"},
 	"en": {"need": "Needs you", "error": "Error", "working": "Working", "done": "Done", "sleep": "Idle",
 		"none": "No sessions yet", "sessions": "%d sessions", "show": "Show Mochi", "hide": "Hide Mochi", "quit": "Quit Agentchi",
 		"ssh": "SSH: %d/%d up", "lang": "Language", "size": "Pet size", "small": "Small (2x)", "medium": "Medium (3x)", "large": "Large (4x)", "xl": "Extra large (5x)", "xxl": "Huge (6x)",
 		"theme": "Theme", "sound": "8-bit sound", "off": "Off", "low": "Low", "mid": "Medium", "high": "High",
-		"settings": "Settings…"},
+		"settings": "Settings…", "version": "Version %s", "check": "Check for updates"},
 }
 
 // trayStatus is what the tray shows; it is rebuilt from the store twice a second.
@@ -72,6 +72,8 @@ type trayOps struct {
 	settings     func() config.Settings
 	set          func(config.Settings)
 	openSettings func() // ask the pet to open its settings panel
+	version      string
+	checkUpdate  func() // the user asked for a check; nil when this build never checks
 }
 
 // startTray adds the system tray icon. The icon follows the pet state. A StatusNotifier host sends the left click to
@@ -175,6 +177,11 @@ func startTray(app *application.App, store *state.Store, tm *tunnel.Manager, o t
 				s.Sound = level
 				o.set(s)
 			})
+		}
+		menu.AddSeparator()
+		menu.Add(fmt.Sprintf(t["version"], o.version)).SetEnabled(false)
+		if o.checkUpdate != nil {
+			menu.Add(t["check"]).OnClick(func(*application.Context) { go o.checkUpdate() })
 		}
 		menu.AddSeparator()
 		toggleItem = menu.Add("")

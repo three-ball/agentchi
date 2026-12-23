@@ -63,3 +63,6 @@ func setInputShape(native unsafe.Pointer, rects [][4]int) error {
 
 // setDockHints is only needed on GTK3.
 func setDockHints(unsafe.Pointer) {}
+
+// redrawWindow is only needed on GTK3.
+func redrawWindow(unsafe.Pointer) {}

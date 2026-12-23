@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/three-ball/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/sysload"
 )
 
 func TestMessage(t *testing.T) {
@@ -50,5 +51,21 @@ func TestDoneShowsSummary(t *testing.T) {
 	title, body, _ = Message("vi", state.Session{Name: "shop", Host: "h", Status: state.Done})
 	if title != "Đã hoàn tất" || body != "shop · h" {
 		t.Errorf("no summary: got %q / %q", title, body)
+	}
+}
+
+func TestNoteAndLoadMessages(t *testing.T) {
+	s := state.Session{Name: "shop", Host: "h", Status: state.Done, Summary: "All done", Reminded: "test on Mint", RemindSeq: 1}
+	title, body, ok := Message("en", s)
+	if !ok || title != "Finished · shop" || body != "All done\nNote: test on Mint" {
+		t.Fatalf("%q %q", title, body)
+	}
+	title, body = LoadMessage("en", sysload.Status{Kind: "ram", Pct: 92, Proc: "chrome", Value: 6246})
+	if title != "RAM at 92%" || body != "chrome · 6.1 GB" {
+		t.Fatalf("%q %q", title, body)
+	}
+	title, body = LoadMessage("vi", sysload.Status{Kind: "cpu", Pct: 97, Proc: "node", Value: 310})
+	if title != "CPU đầy 97%" || body != "node · 310%" {
+		t.Fatalf("%q %q", title, body)
 	}
 }

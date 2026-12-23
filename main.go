@@ -4,7 +4,9 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -15,6 +17,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -24,16 +27,23 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"github.com/three-ball/agentchi/internal/autostart"
 	"github.com/three-ball/agentchi/internal/config"
+	"github.com/three-ball/agentchi/internal/diag"
+	"github.com/three-ball/agentchi/internal/focus"
 	"github.com/three-ball/agentchi/internal/install"
 	"github.com/three-ball/agentchi/internal/mood"
 	"github.com/three-ball/agentchi/internal/notify"
 	"github.com/three-ball/agentchi/internal/perm"
+	"github.com/three-ball/agentchi/internal/proc"
 	"github.com/three-ball/agentchi/internal/server"
 	"github.com/three-ball/agentchi/internal/session"
 	"github.com/three-ball/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/sysload"
 	"github.com/three-ball/agentchi/internal/tunnel"
+	"github.com/three-ball/agentchi/internal/update"
 	"github.com/three-ball/agentchi/internal/whip"
+	"github.com/three-ball/agentchi/internal/wm"
 )
 
 //go:embed all:frontend
@@ -65,6 +75,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "hooks" {
 		os.Exit(hooksCmd(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "diagnose" {
+		os.Exit(diagnoseCmd())
+	}
 	if len(os.Args) > 1 && os.Args[1] == "hosts" {
 		os.Exit(hostsCmd(os.Args[2:]))
 	}
@@ -76,10 +89,12 @@ func main() {
 		} else {
 			fmt.Fprintf(os.Stderr, "agentchi: unknown command %q\n", a)
 		}
-		fmt.Fprintln(os.Stderr, "usage: agentchi                 start the app\n       agentchi hooks ...       manage Claude Code hooks (see `agentchi hooks`)\n       agentchi hosts ...       manage SSH hosts (see `agentchi hosts`)")
+		fmt.Fprintln(os.Stderr, "usage: agentchi                 start the app\n       agentchi hooks ...       manage Claude Code hooks (see `agentchi hooks`)\n       agentchi hosts ...       manage SSH hosts (see `agentchi hosts`)\n       agentchi diagnose        print a report to attach to a bug (no messages or tokens in it)")
 		os.Exit(code)
 	}
 	sess := chooseBackend()
+	dlog := diag.Open(diag.DefaultPath())
+	dlog.Logf("start agentchi %s, session %q, desktop %q", version, os.Getenv("XDG_SESSION_TYPE"), os.Getenv("XDG_CURRENT_DESKTOP"))
 	store := state.NewStore()
 
 	// Choices made in the menu: language (default: AGENTCHI_LANG / LANG) and pet size.
@@ -93,6 +108,14 @@ func main() {
 		defer setMu.Unlock()
 		return cfg
 	}
+	// Debug logging is off unless the Settings switch or AGENTCHI_DEBUG=1 turns it on. The log never holds messages,
+	// prompts, project names or session ids: sessions appear as a short hash, window sizes and states as they are.
+	dlog.SetDebug(cfg.Debug || os.Getenv("AGENTCHI_DEBUG") == "1")
+	dlog.Debugf("env: session=%q desktop=%q backend=%q wayland=%v scale=%dx", os.Getenv("XDG_SESSION_TYPE"), os.Getenv("XDG_CURRENT_DESKTOP"), os.Getenv("GDK_BACKEND"), sess.Wayland, cfg.Scale)
+	store.OnChange(func(prev state.Status, s state.Session) {
+		sum := sha256.Sum256([]byte(s.ID))
+		dlog.Debugf("session %x (%s): %s -> %s", sum[:3], s.Agent, prev, s.Status)
+	})
 	curLang := func() string {
 		if l := getSettings().Lang; l != "" {
 			return l
@@ -128,6 +151,24 @@ func main() {
 	if dir, err := os.UserConfigDir(); err == nil {
 		store.SetPrices(state.LoadPrices(filepath.Join(dir, "agentchi", "prices.json")))
 	}
+	// Notes the user wrote for sessions: kept in notes.json so they survive a restart, handed back when the session finishes.
+	notesPath := ""
+	if dir, err := os.UserConfigDir(); err == nil {
+		notesPath = filepath.Join(dir, "agentchi", "notes.json")
+	}
+	store.LoadNotes(loadNotes(notesPath), func(m map[string]string) { saveNotes(notesPath, m) })
+	// The machine's RAM and CPU, every 5 seconds: the dock sweats when either is nearly full.
+	load := &sysload.Monitor{Root: os.Getenv("AGENTCHI_PROC_ROOT"), Threshold: func() int { return getSettings().OverloadPct() }}
+	go func() {
+		for ; ; time.Sleep(5 * time.Second) {
+			prev := load.Status()
+			load.Tick()
+			if st := load.Status(); st.Seq != prev.Seq && st.Active && os.Getenv("AGENTCHI_NOTIFY") != "0" {
+				title, body := notify.LoadMessage(curLang(), st)
+				_ = notify.NotifySend(title, body)
+			}
+		}
+	}()
 	var remind atomic.Pointer[server.Reminder]
 	remind.Store(&server.Reminder{})
 	go func() {
@@ -146,8 +187,10 @@ func main() {
 		}
 	}()
 	// The window does not exist yet; the API calls the real window operations once they are set.
+	var diagInfo func() diag.Live // set once the window exists
 	api := server.Handler(store, curLang(), &server.WindowOps{
 		Remind:   func() server.Reminder { return *remind.Load() },
+		Load:     load.Status,
 		Settings: func() (string, config.Settings) { return curLang(), getSettings() },
 		SetSettings: func(ns config.Settings) {
 			mu.Lock()
@@ -185,7 +228,16 @@ func main() {
 			}
 			return fn(r)
 		},
-	}, tm.Statuses, server.WithPermissions(broker, 0), server.WithHooks(hw.gaps), server.WithWhip(whip.New()))
+	}, tm.Statuses, server.WithPermissions(broker, 0), server.WithHooks(hw.gaps), server.WithWhip(whip.New()),
+		server.WithDiag(func() diag.Live {
+			mu.Lock()
+			fn := diagInfo
+			mu.Unlock()
+			if fn == nil {
+				return diag.Live{Version: version, Lines: dlog.Lines()}
+			}
+			return fn()
+		}))
 
 	addr := os.Getenv("AGENTCHI_ADDR")
 	if addr == "" {
@@ -232,7 +284,42 @@ func main() {
 	var quitApp func() // set once the app exists
 	mux := http.NewServeMux()
 	mux.Handle("/api/", api)
-	mux.Handle("/ui/", server.UIHandler(broker, server.WithQuit(func() { quitApp() }))) // not on the hook port: remote machines reach that one through the tunnels
+	var latest atomic.Pointer[server.Update] // a newer release than this one, once GitHub said so
+	go checkUpdates(getSettings, &latest)
+	ver := server.Version{Current: version, Apt: aptRepo()}
+	if canCheck() {
+		ver.Check = func(ctx context.Context) (*server.Update, error) { return checkNow(ctx, &latest) }
+	}
+	// The tray's "Check for updates": the answer comes as a desktop notification, and the release page opens.
+	var trayCheck func()
+	if canCheck() {
+		trayCheck = func() {
+			up, err := checkNow(context.Background(), &latest)
+			title, body := notify.UpdateMessage(curLang(), version, up != nil, err != nil)
+			if up != nil {
+				body = up.Version
+				if err := openPage(up.URL); err != nil {
+					log.Printf("agentchi: cannot open the release page: %v", err)
+				}
+			}
+			_ = notify.NotifySend(title, body)
+		}
+	}
+	mux.Handle("/ui/", server.UIHandler(broker, server.WithQuit(func() { quitApp() }), server.WithNotes(store.SetNote),
+		server.WithAutostart(server.Autostart{
+			Get: func() bool { return autostart.Enabled(autostart.Path()) },
+			Set: func(on bool) error { return autostart.Set(autostart.Path(), autostart.Exe(), on) },
+		}),
+		server.WithJump(func(host, id string) (string, error) {
+			for _, s := range store.Snapshot().Sessions {
+				if s.Host == host && s.ID == id {
+					kind, err := focus.Jump(focus.Target{ID: s.ID, Agent: s.Agent, Name: s.Name, CWD: s.CWD})
+					return map[focus.Kind]string{focus.Desktop: "desktop", focus.Terminal: "terminal"}[kind], err
+				}
+			}
+			return "", errors.New("unknown session")
+		}),
+		server.WithUpdate(latest.Load, openPage), server.WithVersion(ver))) // not on the hook port: remote machines reach that one through the tunnels
 	mux.Handle("/", http.FileServer(http.FS(sub)))
 
 	app := application.New(application.Options{
@@ -263,6 +350,7 @@ func main() {
 	})
 
 	cfgPath := config.DefaultPath()
+	wmKind := wm.Detect(os.Getenv("SWAYSOCK"))
 	var restoring sync.Mutex // held while we move the window ourselves
 
 	// The pet keeps its screen position (home is the window rectangle when only the pet is shown). The window grows
@@ -278,16 +366,37 @@ func main() {
 		layoutMu.Lock()
 		defer layoutMu.Unlock()
 		reqW, reqH = w, h
-		if ow, oh := win.Size(); ow != w || oh != h {
+		ow, oh := win.Size()
+		ox, oy := win.Position()
+		resized := ow != w || oh != h
+		if resized {
 			win.SetSize(w, h)
 			time.Sleep(60 * time.Millisecond) // let the window manager apply the size
 		}
 		nw, nh := win.Size()
 		l := config.Place(home, nw, nh, workAreas(app))
+		moved := false
 		if x, y := win.Position(); x != l.X || y != l.Y {
+			moved = true
 			win.SetPosition(l.X, l.Y)
+			if wmKind != wm.None { // Sway ignores the window's own move request: ask it directly
+				if err := wm.Move(wmKind, l.X, l.Y); err != nil {
+					log.Printf("agentchi: cannot move the window: %v", err)
+				}
+			}
 		}
 		flips = server.Flips{X: l.FlipX, Y: l.FlipY}
+		fx, fy := win.Position()
+		fw, fh := win.Size()
+		dlog.Logf("layout: asked %dx%d, was %dx%d at %d,%d, now %dx%d at %d,%d (wanted %d,%d) flip x=%v y=%v", w, h, ow, oh, ox, oy, fw, fh, fx, fy, l.X, l.Y, flips.X, flips.Y)
+		if (resized || moved) && os.Getenv("AGENTCHI_REPAINT") != "0" {
+			// A transparent window that just shrank or moved can keep a stale piece of its old content on screen.
+			// Repaint it now, and again once the window manager and compositor have settled.
+			repaint := func() { application.InvokeAsync(func() { redrawWindow(win.NativeWindow()) }) }
+			repaint()
+			time.AfterFunc(150*time.Millisecond, repaint)
+			time.AfterFunc(600*time.Millisecond, repaint)
+		}
 		return flips
 	}
 	// setHome moves the pet to the window rectangle given by its current position and size,
@@ -325,6 +434,10 @@ func main() {
 		old := cfg
 		cfg = ns
 		setMu.Unlock()
+		if ns != old {
+			dlog.Debugf("settings changed: %s", settingsDiff(old, ns))
+		}
+		dlog.SetDebug(ns.Debug || os.Getenv("AGENTCHI_DEBUG") == "1")
 		if err := config.SaveSettings(config.SettingsPath(), ns); err != nil {
 			log.Printf("agentchi: cannot save settings: %v", err)
 		}
@@ -351,12 +464,42 @@ func main() {
 		}
 		var err error
 		application.InvokeSync(func() { err = setInputShape(win.NativeWindow(), flat) })
+		dlog.Logf("input shape: %d rects, error %v", len(flat), err)
 		if os.Getenv("AGENTCHI_DEBUG") == "1" {
 			log.Printf("agentchi: input shape %v: %v", flat, err)
 		}
 		return err
 	}
+	diagInfo = func() diag.Live {
+		layoutMu.Lock()
+		defer layoutMu.Unlock()
+		x, y := win.Position()
+		w, h := win.Size()
+		d := diag.Live{
+			Version: version,
+			Window:  fmt.Sprintf("%dx%d at %d,%d", w, h, x, y),
+			Home:    fmt.Sprintf("%dx%d at %d,%d", home.W, home.H, home.X, home.Y),
+			Asked:   fmt.Sprintf("%dx%d", reqW, reqH),
+			Flip:    fmt.Sprintf("x=%v y=%v", flips.X, flips.Y),
+			Scale:   getSettings().Scale,
+			Debug:   dlog.Debug(),
+			LogPath: dlog.Path(),
+			Lines:   dlog.Lines(),
+		}
+		for _, a := range workAreas(app) {
+			d.Screens = append(d.Screens, fmt.Sprintf("%+v", a))
+		}
+		return d
+	}
 	mu.Unlock()
+	go func() { // while debug logging is on, note the window once a minute, so a glitch has its surroundings
+		for range time.Tick(time.Minute) {
+			if dlog.Debug() {
+				d := diagInfo()
+				dlog.Debugf("window: %s, pet only %s, asked %s, flip %s", d.Window, d.Home, d.Asked, d.Flip)
+			}
+		}
+	}()
 
 	// Remember where the user dropped the pet.
 	win.OnWindowEvent(events.Common.WindowDidMove, func(*application.WindowEvent) {
@@ -413,6 +556,8 @@ func main() {
 					fn(ns)
 				},
 				openSettings: func() { menuSeq.Add(1) },
+				version:      version,
+				checkUpdate:  trayCheck,
 			}, func(show bool) {
 				restoring.Lock()
 				defer restoring.Unlock()
@@ -695,4 +840,130 @@ func sameServer(hosts []config.Host, host string) string {
 		}
 	}
 	return ""
+}
+
+// canCheck reports whether this build may ask GitHub for releases at all.
+func canCheck() bool { return version != "dev" && os.Getenv("AGENTCHI_UPDATE_CHECK") != "0" }
+
+// checkNow asks GitHub for the latest release, remembers it in latest, and returns it (nil when up to date).
+func checkNow(ctx context.Context, latest *atomic.Pointer[server.Update]) (*server.Update, error) {
+	rel, newer, err := update.Check(ctx, http.DefaultClient, envOr("AGENTCHI_UPDATE_URL", update.LatestURL), version)
+	if err != nil {
+		return nil, err // what an earlier check found still stands
+	}
+	var up *server.Update
+	if newer {
+		up = &server.Update{Version: rel.Version, URL: rel.URL, Deb: rel.Deb}
+	}
+	latest.Store(up)
+	return up, nil
+}
+
+// checkUpdates checks shortly after start and then twice a day, unless the user turned it off in Settings (read
+// each time; the button and the tray item still work then, since the user asks).
+func checkUpdates(settings func() config.Settings, latest *atomic.Pointer[server.Update]) {
+	if !canCheck() {
+		return
+	}
+	for wait := 20 * time.Second; ; wait = 12 * time.Hour {
+		time.Sleep(wait)
+		if settings().NoUpdateCheck {
+			latest.Store(nil)
+			continue
+		}
+		if _, err := checkNow(context.Background(), latest); err != nil {
+			log.Printf("agentchi: update check: %v", err)
+		}
+	}
+}
+
+// aptRepo reports whether the project's apt repository is set up on this machine.
+func aptRepo() bool {
+	for _, p := range []string{"/etc/apt/sources.list.d/agentchi.list", "/etc/apt/sources.list.d/agentchi.sources"} {
+		if _, err := os.Stat(p); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// openPage opens a release page in the user's browser. Only pages of this project's releases are opened.
+func openPage(url string) error {
+	if !strings.HasPrefix(url, update.PagePrefix) {
+		return fmt.Errorf("not a release page: %s", url)
+	}
+	cmd := proc.OpenURL(url)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
+}
+
+// loadNotes reads the saved session notes (host/id -> text); a missing or broken file gives none.
+func loadNotes(path string) map[string]string {
+	var m map[string]string
+	if path != "" {
+		if b, err := os.ReadFile(path); err == nil {
+			_ = json.Unmarshal(b, &m)
+		}
+	}
+	return m
+}
+
+func saveNotes(path string, m map[string]string) {
+	if path == "" {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return
+	}
+	b, _ := json.MarshalIndent(m, "", "  ")
+	if err := os.WriteFile(path, append(b, '\n'), 0o600); err != nil {
+		log.Printf("agentchi: cannot save notes: %v", err)
+	}
+}
+
+// diagnoseCmd implements `agentchi diagnose`: a report of the desktop setup and of what the running app did to its
+// window, to attach to a bug report. It holds no messages, prompts, project names or tokens.
+func diagnoseCmd() int {
+	addr := envOr("AGENTCHI_ADDR", defaultAddr)
+	var live *diag.Live
+	var lerr error
+	c := &http.Client{Timeout: 3 * time.Second}
+	if resp, err := c.Get("http://" + addr + "/api/diag"); err != nil {
+		lerr = err
+	} else {
+		var d diag.Live
+		if err := json.NewDecoder(resp.Body).Decode(&d); err != nil {
+			lerr = err
+		} else {
+			live = &d
+		}
+		resp.Body.Close()
+	}
+	diag.Write(os.Stdout, version, live, lerr)
+	return 0
+}
+
+// settingsDiff names the settings that differ, with their new values (none of them is private), for the debug log.
+func settingsDiff(a, b config.Settings) string {
+	ja, _ := json.Marshal(a)
+	jb, _ := json.Marshal(b)
+	var ma, mb map[string]any
+	_ = json.Unmarshal(ja, &ma)
+	_ = json.Unmarshal(jb, &mb)
+	var out []string
+	for k, v := range mb {
+		if fmt.Sprint(v) != fmt.Sprint(ma[k]) {
+			out = append(out, fmt.Sprintf("%s=%v", k, v))
+		}
+	}
+	for k := range ma {
+		if _, ok := mb[k]; !ok {
+			out = append(out, k+" cleared")
+		}
+	}
+	sort.Strings(out)
+	return strings.Join(out, ", ")
 }

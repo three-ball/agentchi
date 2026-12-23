@@ -1,0 +1,20 @@
+pkgbase = agentchi-bin
+	pkgdesc = Floating pixel pet that shows what your AI coding agents (Claude Code, Codex) are doing
+	pkgver = 0.10.3
+	pkgrel = 1
+	url = https://github.com/three-ball/agentchi
+	arch = x86_64
+	license = MIT
+	depends = gtk3
+	depends = webkit2gtk-4.1
+	optdepends = libnotify: desktop notifications
+	optdepends = python: token totals in the Claude Code and Codex Stop hooks
+	optdepends = openssh: remote servers over an SSH reverse tunnel
+	optdepends = xorg-xwayland: needed on Wayland (Hyprland, Sway, GNOME) so the pet can stay on top
+	provides = agentchi=0.10.3
+	conflicts = agentchi
+	options = !strip
+	source = agentchi-0.10.3.deb::https://github.com/three-ball/agentchi/releases/download/v0.10.3/agentchi_0.10.3_amd64.deb
+	sha256sums = SKIP
+
+pkgname = agentchi-bin

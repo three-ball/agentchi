@@ -3,15 +3,18 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"slices"
 	"time"
 
 	"github.com/three-ball/agentchi/internal/config"
+	"github.com/three-ball/agentchi/internal/diag"
 	"github.com/three-ball/agentchi/internal/hook"
 	"github.com/three-ball/agentchi/internal/perm"
 	"github.com/three-ball/agentchi/internal/state"
+	"github.com/three-ball/agentchi/internal/sysload"
 	"github.com/three-ball/agentchi/internal/tunnel"
 	"github.com/three-ball/agentchi/internal/whip"
 )
@@ -36,6 +39,7 @@ type WindowOps struct {
 	SetSettings func(config.Settings)                   // POST /api/settings
 	MenuSeq     func() int                              // changes whenever the tray asks the pet to open its settings
 	Remind      func() Reminder                         // the latest meal / leave reminder, reported by GET /api/state
+	Load        func() sysload.Status                   // whether the machine is overloaded, reported by GET /api/state
 }
 
 // Reminder is a lunch or leave reminder the dock shows as a toast. Seq grows with every new one.
@@ -57,9 +61,14 @@ type Moods struct {
 	LunchAt   string `json:"lunchAt,omitempty"`
 	LeaveAt   string `json:"leaveAt,omitempty"` // "HH:MM": the end of the working day (Mochi is not hungry after it)
 
-	LowQuota int `json:"lowQuota"` // remind at this percent of quota left, 0 = off
-	Break    int `json:"break"`    // minutes of continuous work before the stretch reminder, 0 = off
-	Water    int `json:"water"`    // minutes between drink-water reminders, 0 = off
+	LowQuota int  `json:"lowQuota"` // remind at this percent of quota left, 0 = off
+	Break    int  `json:"break"`    // minutes of continuous work before the stretch reminder, 0 = off
+	Water    int  `json:"water"`    // minutes between drink-water reminders, 0 = off
+	Updates  bool `json:"updates"`  // ask GitHub for newer releases
+	Debug    bool `json:"debug"`    // debug logging is on
+
+	Overload int `json:"overload"` // alert at this percent of RAM or CPU used, 0 = off
+	Night    int `json:"night"`    // hour the night owl starts (0 to 23), -1 = off
 
 }
 
@@ -85,6 +94,7 @@ type options struct {
 	broker  *perm.Broker
 	timeout time.Duration
 	whip    *whip.Whip
+	diag    func() diag.Live
 }
 
 // DefaultPermTimeout is how long POST /permission waits for an answer before it lets Claude Code ask in the terminal.
@@ -99,6 +109,9 @@ func WithPermissions(b *perm.Broker, timeout time.Duration) Option {
 
 // WithWhip enables POST /api/whip, the Hurry the real whip sends in the reply to PostToolUse, and GET /api/state's whip.
 func WithWhip(w *whip.Whip) Option { return func(o *options) { o.whip = w } }
+
+// WithDiag serves GET /api/diag, the window facts and recent window events that `agentchi diagnose` prints.
+func WithDiag(fn func() diag.Live) Option { return func(o *options) { o.diag = fn } }
 
 // WithHooks reports, in GET /api/state, which machines lack hooks so the dock can ask to run `agentchi hooks install`.
 func WithHooks(fn func() []HookGap) Option { return func(o *options) { o.hooks = fn } }
@@ -243,7 +256,12 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		}
 		moods := Moods{Hungry: st.HungryMin(), Doze: st.DozeMin(), Lunch: st.LunchAt() != "", Leave: st.LeaveAt() != "",
 			Cost: !st.HideCost, TestToast: st.TestToast, LunchAt: st.LunchAt(), LeaveAt: st.LeaveAt(),
-			LowQuota: st.LowQuotaPct(), Break: st.BreakMin(), Water: st.WaterMin()}
+			LowQuota: st.LowQuotaPct(), Break: st.BreakMin(), Water: st.WaterMin(), Updates: !st.NoUpdateCheck, Debug: st.Debug,
+			Overload: st.OverloadPct(), Night: st.NightFrom()}
+		var load sysload.Status
+		if win.Load != nil {
+			load = win.Load()
+		}
 		wi := WhipInfo{Real: st.RealWhip}
 		if o.whip != nil {
 			wi.Notice = o.whip.LastNotice()
@@ -265,7 +283,16 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			Moods   Moods           `json:"moods"`
 			Remind  Reminder        `json:"remind"`
 			Whip    WhipInfo        `json:"whip"`
-		}{store.Snapshot(), cur, scale, theme, sound, ts, fl, menu, gaps, moods, rem, wi})
+			Load    sysload.Status  `json:"load"`
+		}{store.Snapshot(), cur, scale, theme, sound, ts, fl, menu, gaps, moods, rem, wi, load})
+	})
+	mux.HandleFunc("/api/diag", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || o.diag == nil {
+			http.Error(w, "not available", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(o.diag())
 	})
 	mux.HandleFunc("/api/window", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || win.Resize == nil {
@@ -299,8 +326,10 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			Lunch, Leave        *string
 			HideCost, TestToast *bool
 			RealWhip            *bool
+			UpdateCheck, Debug  *bool
 			LowQuota, Break     *int
 			Water               *int
+			Overload, Night     *int
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -366,7 +395,7 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			in      *int
 			out     *int
 			choices []int
-		}{{req.LowQuota, &cur.LowQuota, config.LowQuotaChoices}, {req.Break, &cur.Break, config.BreakChoices}, {req.Water, &cur.Water, config.WaterChoices}} {
+		}{{req.LowQuota, &cur.LowQuota, config.LowQuotaChoices}, {req.Break, &cur.Break, config.BreakChoices}, {req.Water, &cur.Water, config.WaterChoices}, {req.Overload, &cur.Overload, config.OverloadChoices}, {req.Night, &cur.Night, config.NightChoices}} {
 			if c.in == nil {
 				continue
 			}
@@ -384,6 +413,12 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		}
 		if req.RealWhip != nil {
 			cur.RealWhip = *req.RealWhip
+		}
+		if req.Debug != nil {
+			cur.Debug = *req.Debug
+		}
+		if req.UpdateCheck != nil {
+			cur.NoUpdateCheck = !*req.UpdateCheck
 		}
 		win.SetSettings(cur)
 		w.WriteHeader(http.StatusNoContent)
@@ -407,13 +442,66 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 	return mux
 }
 
-type uiOpts struct{ quit func() }
+type uiOpts struct {
+	quit      func()
+	autostart *Autostart
+	jump      func(host, id string) (string, error)
+	update    func() *Update
+	openPage  func(url string) error
+	version   *Version
+	note      func(host, id, text string) bool
+}
+
+// Autostart reads and changes "start on login".
+type Autostart struct {
+	Get func() bool
+	Set func(on bool) error
+}
+
+// Version is what the dock says about the running build.
+type Version struct {
+	Current string // "0.10.1", or "dev"
+	Apt     bool   // the project's apt repository is set up, so apt can do the upgrade
+	// Check asks GitHub now: the newer release, or nil when up to date. It is nil when this build never checks.
+	Check func(ctx context.Context) (*Update, error)
+}
+
+// WithVersion adds the version to GET /ui/extras and enables POST /ui/update/check.
+func WithVersion(v Version) UIOption { return func(o *uiOpts) { o.version = &v } }
+
+// Update is a release newer than the running version.
+type Update struct {
+	Version string `json:"version"`
+	URL     string `json:"url"`
+	Deb     string `json:"deb,omitempty"`
+}
+
+// WithNotes enables POST /ui/note {host, id, text}: the note of a session, handed back when it finishes. It reports
+// false for a session it does not know. Webview only: a remote machine must not write notes.
+func WithNotes(set func(host, id, text string) bool) UIOption {
+	return func(o *uiOpts) { o.note = set }
+}
 
 // UIOption customises UIHandler.
 type UIOption func(*uiOpts)
 
 // WithQuit enables POST /ui/quit, which calls quit (the app's shutdown).
 func WithQuit(quit func()) UIOption { return func(o *uiOpts) { o.quit = quit } }
+
+// WithAutostart enables GET /ui/extras' autostart flag and POST /ui/autostart {on}.
+func WithAutostart(a Autostart) UIOption { return func(o *uiOpts) { o.autostart = &a } }
+
+// WithJump enables POST /ui/jump {host, id}: jump raises the window of that session and says which kind it found
+// ("desktop" or "terminal"), or returns an error (ErrNoWindow-like) when none was found.
+func WithJump(jump func(host, id string) (string, error)) UIOption {
+	return func(o *uiOpts) { o.jump = jump }
+}
+
+// WithUpdate enables GET /ui/extras' update (nil when up to date) and POST /ui/update/open, which hands the release
+// page of that update, never an address from the request, to open.
+func WithUpdate(latest func() *Update, open func(url string) error) UIOption {
+	return func(o *uiOpts) { o.update, o.openPage = latest, open }
+}
 
 // UIHandler serves the dock's own view of the permission requests: GET /ui/permissions and
 // POST /ui/permissions/decide. Mount it only where the webview can reach it, never on the hook listener,
@@ -434,6 +522,110 @@ func UIHandler(b *perm.Broker, opts ...UIOption) http.Handler {
 			}
 			w.WriteHeader(http.StatusNoContent)
 			go u.quit() // after the reply, so the page sees it succeed
+		})
+	}
+	// GET /ui/extras: the things only the dock window may see or change.
+	mux.HandleFunc("/ui/extras", func(w http.ResponseWriter, r *http.Request) {
+		out := struct {
+			Autostart *bool   `json:"autostart,omitempty"`
+			Update    *Update `json:"update,omitempty"`
+			Jump      bool    `json:"jump"`
+			Version   string  `json:"version,omitempty"`
+			CanCheck  bool    `json:"canCheck"`
+			Apt       bool    `json:"apt"`
+		}{Jump: u.jump != nil}
+		if v := u.version; v != nil {
+			out.Version, out.CanCheck, out.Apt = v.Current, v.Check != nil, v.Apt
+		}
+		if u.autostart != nil {
+			on := u.autostart.Get()
+			out.Autostart = &on
+		}
+		if u.update != nil {
+			out.Update = u.update()
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(out)
+	})
+	if u.autostart != nil {
+		mux.HandleFunc("/ui/autostart", func(w http.ResponseWriter, r *http.Request) {
+			var req struct{ On bool }
+			if r.Method != http.MethodPost || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<8)).Decode(&req) != nil {
+				http.Error(w, "POST {on} only", http.StatusMethodNotAllowed)
+				return
+			}
+			if err := u.autostart.Set(req.On); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+	}
+	if u.jump != nil {
+		mux.HandleFunc("/ui/jump", func(w http.ResponseWriter, r *http.Request) {
+			var req struct{ Host, ID string }
+			if r.Method != http.MethodPost || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req) != nil {
+				http.Error(w, "POST {host, id} only", http.StatusMethodNotAllowed)
+				return
+			}
+			kind, err := u.jump(req.Host, req.ID)
+			out := struct {
+				Kind string `json:"kind,omitempty"`
+				Err  string `json:"error,omitempty"`
+			}{Kind: kind}
+			if err != nil {
+				out.Err = err.Error()
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(out)
+		})
+	}
+	if u.note != nil {
+		mux.HandleFunc("/ui/note", func(w http.ResponseWriter, r *http.Request) {
+			var req struct{ Host, ID, Text string }
+			if r.Method != http.MethodPost || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req) != nil {
+				http.Error(w, "POST {host, id, text} only", http.StatusMethodNotAllowed)
+				return
+			}
+			if !u.note(req.Host, req.ID, req.Text) {
+				http.Error(w, "unknown session", http.StatusGone)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+	}
+	// POST /ui/update/check: the "check now" button. 200 with {update} (absent: up to date) or {error}.
+	if u.version != nil && u.version.Check != nil {
+		mux.HandleFunc("/ui/update/check", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				http.Error(w, "POST only", http.StatusMethodNotAllowed)
+				return
+			}
+			var out struct {
+				Update *Update `json:"update,omitempty"`
+				Err    string  `json:"error,omitempty"`
+			}
+			up, err := u.version.Check(r.Context())
+			if out.Update = up; err != nil {
+				out.Err = err.Error()
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(out)
+		})
+	}
+	if u.update != nil && u.openPage != nil {
+		mux.HandleFunc("/ui/update/open", func(w http.ResponseWriter, r *http.Request) {
+			up := u.update()
+			if r.Method != http.MethodPost || up == nil {
+				http.Error(w, "no update", http.StatusGone)
+				return
+			}
+			if err := u.openPage(up.URL); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
 		})
 	}
 	mux.HandleFunc("/ui/permissions", func(w http.ResponseWriter, r *http.Request) {

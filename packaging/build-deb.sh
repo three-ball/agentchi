@@ -48,8 +48,7 @@ Description: Floating pet that shows what your AI coding agents are doing
  Always-on-top pixel pet for Linux (X11). Shows the status of Claude Code
  sessions, local or on remote servers over an SSH reverse tunnel, with toasts
  and desktop notifications.
- To start it with your session, run:
- cp /usr/share/applications/agentchi.desktop ~/.config/autostart/
+ To start it with your session, switch on Start on login in its Settings.
 EOT
 
 find "$ROOT" -type d -exec chmod 755 {} +

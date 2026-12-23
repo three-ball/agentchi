@@ -7,7 +7,11 @@
     hungry: [4, 500], eat: [6, 100], doze: [4, 400], // v0.7 moods
     whip_hit: [4, 80], run: [6, 70], strike: [4, 500], shake: [4, 100], // v0.8 whip
     exhausted: [4, 400], full: [4, 250], burp: [6, 100], stretch: [6, 150], drink: [6, 120], // v0.9 care
+    work_read: [6, 200], work_edit: [6, 100], work_bash: [6, 120], work_web: [6, 150], confetti: [8, 100], // v0.10: props, confetti,
+    night_work: [6, 200], night_sleep: [4, 400], night_yawn: [6, 150], sweat: [4, 150], // night owl, overload
   };
+  const TOOLPOSE = { read: 'work_read', edit: 'work_edit', run: 'work_bash', search: 'work_web' };
+  const WORKFAM = new Set(['working', 'doze', 'full', 'night_work', ...Object.values(TOOLPOSE)]); // poses of a working pet that follow the session
   const COLOR = { sleep: '#8A93A6', working: '#5B9DFF', need: '#FFA94D', done: '#43D18B', error: '#FF7A7A', idle: '#8A93A6', remind: '#43D18B' };
   const STR = {
     vi: { need: 'Cần bạn', working: 'Đang làm', done: 'Xong', error: 'Lỗi', idle: 'Ngủ', count: (n) => n + ' phiên', none: 'Chưa có phiên nào',
@@ -24,6 +28,9 @@
           tBurp: 'Claude vừa quên bớt', tBurpSub: 'Nhắc lại ý chính nhé', tBreak: 'Đứng dậy vươn vai đi!', tWater: 'Uống ngụm nước nào', chipDone: 'Xong', chipLater: 'Để sau', chipDrank: 'Đã uống',
           lowQuota: 'Quota thấp (%)', breakMin: 'Giải lao (phút)', waterMin: 'Uống nước (phút)',
           step: 'Chỉnh giờ (15 phút)',
+          night: 'Cú đêm từ (giờ)', overload: 'Báo quá tải (%)', tNight: 'Khuya rồi, ngủ thôi', tNightSub: 'Code mai vẫn còn đó', note: 'Ghi chú', notePh: 'Nhắc khi phiên này xong…', noteTip: 'Có ghi chú cho phiên này',
+          tPush: 'Đã push, ăn mừng!', tCommit: 'Đã commit, ăn mừng!', tRam: (p) => 'RAM đầy ' + p + '%', tCpu: (p) => 'CPU chạy ' + p + '%', noteBy: 'Mày dặn tao nhắc',
+          jump: 'Mở', jumpTip: 'Nhảy tới cửa sổ của phiên này', tNoWin: 'Không thấy cửa sổ', tNoWinSub: 'Hãy mở nó bằng tay', autostart: 'Khởi động cùng máy', debug: 'Ghi log gỡ lỗi', updates: 'Báo bản mới', tUpdate: (v) => 'Có bản mới ' + v, tUpdateSub: 'Bấm để tải', updRow: (v) => 'Có bản mới ' + v + ' · bấm để tải', version: (v) => 'Phiên bản ' + v, check: 'Kiểm tra bản mới', checking: 'Đang kiểm tra…', latest: 'Đang là bản mới nhất', get: (v) => 'Tải bản ' + v, checkFail: 'Lỗi, bấm thử lại', using: (v) => 'bạn đang dùng ' + v,
           hooksMissing: 'Thiếu hook', hooksRun: 'Chạy lại', hooksOn: 'trên', perm: 'XIN QUYỀN', allow: 'Cho phép', deny: 'Từ chối', always: 'Luôn cho phép', mode: 'Chuyển chế độ', dirs: 'Thêm thư mục', last: 'Tin nhắn cuối' },
     en: { need: 'Needs you', working: 'Working', done: 'Done', error: 'Error', idle: 'Idle', count: (n) => n + (n === 1 ? ' session' : ' sessions'), none: 'No sessions yet',
           tNeed: 'Needs your attention', tDone: 'Finished', tError: 'Hit an error',
@@ -39,6 +46,9 @@
           tBurp: 'Claude just forgot a bit', tBurpSub: 'Repeat the key points', tBreak: 'Time to stretch!', tWater: 'Sip some water', chipDone: 'Done', chipLater: 'Later', chipDrank: 'Drank',
           lowQuota: 'Low quota (%)', breakMin: 'Stretch (min)', waterMin: 'Water (min)',
           step: 'Change time (15 min)',
+          night: 'Night owl from (h)', overload: 'Overload alert (%)', tNight: "It's late, go to bed", tNightSub: 'The code can wait', note: 'Note', notePh: 'Remind me when this one is done…', noteTip: 'This session has a note',
+          tPush: 'Pushed, party time!', tCommit: 'Committed, party time!', tRam: (p) => 'RAM at ' + p + '%', tCpu: (p) => 'CPU at ' + p + '%', noteBy: 'You asked me to remind',
+          jump: 'Open', jumpTip: 'Jump to this session\'s window', tNoWin: 'No window found', tNoWinSub: 'Open it by hand', autostart: 'Start on login', debug: 'Debug logging', updates: 'Update alerts', tUpdate: (v) => 'New version ' + v, tUpdateSub: 'Click to download', updRow: (v) => 'New version ' + v + ' · click to download', version: (v) => 'Version ' + v, check: 'Check for updates', checking: 'Checking…', latest: 'Up to date', get: (v) => 'Get version ' + v, checkFail: 'Failed, try again', using: (v) => 'you run ' + v,
           hooksMissing: 'Missing hooks', hooksRun: 'Run again', hooksOn: 'on', perm: 'PERMISSION', allow: 'Allow', deny: 'Deny', always: 'Always allow', mode: 'Switch mode to', dirs: 'Add directory', last: 'Last message' },
   };
   let TXT = STR.en; // switched to the app language (AGENTCHI_LANG / LANG) after the first poll
@@ -48,9 +58,9 @@
   const pet = $('pet'), badge = $('badge'), panel = $('panel'), rows = $('rows'), toast = $('toast');
   let top = null, anim = null, animTimer = null, snap = { top: 'sleep', sessions: [], tunnels: [] }, perms = [];
   // v0.9 care state: a drink is due (water bubble), the quota is low (battery bubble), the work streak and the reminders' clocks.
-  const care = { water: false, low: false, streakStart: 0, seenActive: 0, breakFor: 0, breakSnooze: 0, lastWater: Date.now(), waterSnooze: 0, waterSince: 0, lowFor: new Set(), burps: null };
+  const care = { heat: false, water: false, low: false, streakStart: 0, seenActive: 0, breakFor: 0, breakSnooze: 0, lastWater: Date.now(), waterSnooze: 0, waterSince: 0, lowFor: new Set(), burps: null };
   let quitTimer = 0, reversing = false, quitSent = false; // shutdown animation (see the quit button)
-  let view = 'list', menuSeen = null, scale = 3, theme = 'mochi', sound = 'mid', hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '';
+  let view = 'list', menuSeen = null, scale = 3, theme = 'mochi', sound = 'mid', hover = false, pinned = false, hoverTimer = null, toastTimer = null, seen = null, lastSize = '', extras = {}, toastAct = null, checked = ''; // checked: '', 'busy', 'latest' or 'failed' (the Check button)
 
   // ---- 8-bit sounds: square-wave beeps made with Web Audio, no sound files ----
   // Each sound is [frequency Hz, length s, wave] notes played one after another.
@@ -63,6 +73,9 @@
     burp: [[140, 0.09, 'sawtooth'], [110, 0.07, 'sawtooth'], [180, 0.12, 'sawtooth']],
     gulp: [[420, 0.05, 'square'], [300, 0.05, 'square'], [420, 0.05, 'square'], [300, 0.05, 'square'], [520, 0.09, 'square']],
     remind: [[660, 0.07, 'square'], [880, 0.07, 'square'], [660, 0.07, 'square']],
+    cheer: [[392, 0.06, 'square'], [523, 0.06, 'square'], [659, 0.06, 'square'], [784, 0.06, 'square'], [1047, 0.2, 'square']],
+    yawn: [[330, 0.14, 'triangle'], [262, 0.14, 'triangle'], [196, 0.24, 'triangle']],
+    heat: [[880, 0.05, 'sawtooth'], [988, 0.05, 'sawtooth'], [880, 0.05, 'sawtooth'], [988, 0.05, 'sawtooth']],
   };
   const GAIN = { low: 0.04, mid: 0.1, high: 0.22 }; // square waves are loud: these are the peak levels
   let actx = null;
@@ -103,9 +116,9 @@
     showBubble(name);
   };
   // The bubble over the pet's head: food and zzz belong to their pose; a pending drink and a low quota show on a quiet pet.
-  const NOBUB = new Set(['need', 'need_ask', 'error', 'error_hold', 'exhausted', 'drink', 'stretch', 'burp', 'full', 'eat', 'wake', 'drag', ...WHIP]);
+  const NOBUB = new Set(['need', 'need_ask', 'error', 'error_hold', 'exhausted', 'drink', 'stretch', 'burp', 'full', 'eat', 'wake', 'drag', 'confetti', 'sweat', 'night_yawn', ...WHIP]);
   const showBubble = (name) => {
-    const b = name === 'hungry' ? 'food' : name === 'doze' ? 'zzz' : NOBUB.has(name) ? '' : care.water ? 'water' : care.low ? 'battery' : '';
+    const b = name === 'hungry' ? 'food' : name === 'doze' ? 'zzz' : NOBUB.has(name) ? '' : care.heat ? 'heat' : care.water ? 'water' : care.low ? 'battery' : '';
     bub.hidden = !b; bub.className = 'bub' + (b ? ' bub-' + b : '');
   };
   const setBadge = (k) => { if (k === 'exhausted') k = 'error'; badge.className = 'bd b-' + k + ' c-' + k; }; // exhausted wears the error badge
@@ -122,7 +135,7 @@
     const list = [];
     if (real === 'exhausted' && next !== 'exhausted') list.push(['wake', len('wake')]); // the quota is back, or a new prompt came: wake up first
     else if (real === 'hungry' && next !== 'sleep') list.push(['eat', len('eat')], ['idle_happy', 2000]); // fed: a new prompt arrived
-    else if ((prev === 'sleep' || real === 'doze') && next !== 'sleep') list.push(['wake', len('wake')]);
+    else if ((prev === 'sleep' || real === 'doze' || real === 'night_sleep') && next !== 'sleep') list.push(['wake', len('wake')]);
     if (next === 'exhausted') list.push(['exhausted', null]);
     else if (next === 'done') list.push(['done', len('done')], ['idle_happy', 8000], ['sleep', null]);
     else if (next === 'error') list.push(['error', len('error')], ['error_hold', null]);
@@ -150,12 +163,38 @@
   const refreshMood = () => {
     if (dragging || top === null) return;
     if (fxActive) return;
-    if (anim === 'sleep' && isHungry()) setAnim('hungry');
+    if (anim === 'sleep' && isNight()) setAnim('night_sleep'); // pyjamas and a pillow
+    else if (anim === 'night_sleep' && !isNight()) setAnim('sleep');
+    else if (anim === 'night_sleep' && top !== 'sleep') setAnim(steady());
+    else if (anim === 'sleep' && isHungry()) setAnim('hungry');
     else if (anim === 'hungry' && !isHungry()) { clearTimeout(animTimer); run([['eat', len('eat')], ['idle_happy', 2000], ['sleep', null]]); }
-    else if ((anim === 'working' || anim === 'doze') && isCompacting()) setAnim('full');
-    else if (anim === 'full' && !isCompacting()) { clearTimeout(animTimer); setAnim(baseAnim()); } // no burp came (PostCompact lost): just sit up
-    else if (anim === 'working' && isDozy()) setAnim('doze');
-    else if (anim === 'doze' && !isDozy()) setAnim('working');
+    else if (anim === 'full' && !isCompacting() && top !== 'working') { clearTimeout(animTimer); setAnim(baseAnim()); } // no burp came (PostCompact lost): just sit up
+    else if (WORKFAM.has(anim) && top === 'working') syncWork();
+  };
+  // ---- v0.10: what the working pet shows. Compacting > pyjamas (night) > the prop of the tool in use > doze > working.
+  // A pose is held for a moment so quick tool changes do not flicker; need and error never wait (they come from transition).
+  const HOLD_MS = 1500;
+  let poseAt = 0;
+  const activeTool = () => {
+    const w = snap.sessions.filter((s) => s.status === 'working' && TOOLPOSE[s.tool]);
+    return w.length ? TOOLPOSE[w[0].tool] : '';
+  };
+  const workPose = () => (isCompacting() ? 'full' : isNight() ? 'night_work' : activeTool() || (isDozy() ? 'doze' : 'working'));
+  const syncWork = () => {
+    if (dragging || fxActive) return;
+    const want = workPose();
+    if (want === anim) return;
+    if (anim !== 'full' && want !== 'full' && Date.now() - poseAt < HOLD_MS) return;
+    poseAt = Date.now();
+    setAnim(want);
+  };
+  // What the pet shows when nothing else plays, for the current state.
+  const steady = () => (top === 'working' ? workPose() : top === 'sleep' && isNight() ? 'night_sleep' : baseAnim());
+  const nightFrom = () => { const n = moods().night; return n === undefined ? -1 : n; };
+  const isNight = (d = new Date()) => {
+    const nf = nightFrom(), h = d.getHours();
+    if (nf < 0) return false;
+    return h < 5 || (nf >= 5 && h >= nf);
   };
   const isCompacting = () => snap.sessions.some((s) => s.compacting);
   const baseAnim = () => (top === 'done' ? 'idle_happy' : top || 'sleep'); // what the pet shows when nothing else plays
@@ -178,7 +217,7 @@
   const drawGlasses = () => {
     gRaf = 0;
     if (gState === 'none') { glw.hidden = true; return; }
-    if (WHIP.has(anim)) { glw.hidden = true; gRaf = requestAnimationFrame(drawGlasses); return; } // the whip sprites have no eye offsets
+    if (WHIP.has(anim) || anim === 'work_read' || anim === 'night_sleep') { glw.hidden = true; gRaf = requestAnimationFrame(drawGlasses); return; } // the whip sprites have no eye offsets; the reader wears its own glasses and the sleeper has its eyes shut
     const age = Math.floor((performance.now() - gAt) / 100);
     let strip = 'pet_glasses_drop', i = Math.min(age, 5);
     if (gState === 'off') {
@@ -419,7 +458,7 @@
   };
   const renderSettings = () => {
     const mo = moods();
-    const key = [snap.lang, scale, theme, sound, mo.hungry, mo.doze, mo.lunch, mo.leave, mo.lunchAt, mo.leaveAt, mo.cost, (snap.whip || {}).real, mo.lowQuota, mo.break, mo.water].join();
+    const key = [snap.lang, scale, theme, sound, mo.hungry, mo.doze, mo.lunch, mo.leave, mo.lunchAt, mo.leaveAt, mo.cost, (snap.whip || {}).real, mo.lowQuota, mo.break, mo.water, mo.updates, mo.debug, mo.night, mo.overload, extras.autostart, extras.version, extras.update && extras.update.version, checked].join();
     if (key === settingsKey && $('g-lang').childElementCount) return; // keep the buttons while the pointer is on them
     settingsKey = key;
     $('l-lang').textContent = TXT.lang;
@@ -433,8 +472,13 @@
     $('l-quota').textContent = TXT.lowQuota;
     $('l-break').textContent = TXT.breakMin;
     $('l-water').textContent = TXT.waterMin;
+    $('l-night').textContent = TXT.night;
+    $('l-load').textContent = TXT.overload;
     $('l-cost').textContent = TXT.cost;
     $('l-real').textContent = TXT.real;
+    $('l-auto').textContent = TXT.autostart;
+    $('l-upd').textContent = TXT.updates;
+    $('l-dbg').textContent = TXT.debug;
     const mins = (list, cur, key) => choice($('g-' + key), list.map((v) => [v, v < 0 ? TXT.off : String(v)]), cur === 0 ? -1 : cur, (v) => save({ [key === 'hungry' ? 'Hungry' : 'Doze']: v }));
     mins([-1, 30, 45, 60], mo.hungry, 'hungry');
     mins([-1, 5, 10, 15, 30], mo.doze, 'doze');
@@ -445,7 +489,14 @@
     careChoice('g-quota', [-1, 10, 25, 50], mo.lowQuota, 'LowQuota');
     careChoice('g-break', [-1, 45, 60, 90, 120], mo.break, 'Break');
     careChoice('g-water', [-1, 30, 45, 60, 90], mo.water, 'Water');
+    choice($('g-night'), [[-1, TXT.off], [22, '22'], [23, '23'], [0, '0']], mo.night === 0 ? 0 : (mo.night === undefined ? 23 : mo.night), (v) => save({ Night: v === 0 ? 24 : v })); // 0 is midnight; the app stores 24
+    careChoice('g-load', [-1, 80, 90, 95], mo.overload, 'Overload');
     onoff('g-cost', mo.cost, (v) => save({ HideCost: !v }));
+    versionRow();
+    $('l-auto').parentElement.hidden = extras.autostart === undefined;
+    onoff('g-auto', extras.autostart, (v) => { extras.autostart = v; settingsKey = ''; renderSettings(); fetch('/ui/autostart', { method: 'POST', body: JSON.stringify({ on: v }) }).then(poll).catch(() => {}); });
+    onoff('g-upd', mo.updates, (v) => save({ UpdateCheck: v }));
+    onoff('g-dbg', mo.debug, (v) => save({ Debug: v }));
     onoff('g-real', (snap.whip || {}).real, (v) => save({ RealWhip: v }));
     choice($('g-lang'), LANGS, snap.lang, (v) => save({ Lang: v }));
     choice($('g-size'), SIZES, scale, (v) => save({ Scale: v }));
@@ -469,17 +520,44 @@
   const expanded = new Set(); // sessions whose last message is open
   let rowsKey = '';
   const skey = (s) => s.host + '/' + s.id;
+  // The note of a session: typed here, kept by the app, shown again as a toast when the session finishes. Enter saves.
+  const noteDraft = new Map();
+  const noteBox = (s) => {
+    const k = skey(s), d = el('div', 'nb');
+    const i = el('input'); i.type = 'text'; i.maxLength = 52; i.autocomplete = 'off'; i.spellcheck = false;
+    i.placeholder = TXT.notePh; i.dataset.k = k; i.value = noteDraft.has(k) ? noteDraft.get(k) : (s.note || '');
+    i.addEventListener('input', () => noteDraft.set(k, i.value));
+    const saveNote = () => {
+      if ((i.value.trim()) === (s.note || '')) { noteDraft.delete(k); return; }
+      noteDraft.delete(k);
+      fetch('/ui/note', { method: 'POST', body: JSON.stringify({ host: s.host, id: s.id, text: i.value }) }).then(poll).catch(() => {});
+    };
+    i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { saveNote(); i.blur(); } });
+    i.addEventListener('blur', saveNote);
+    i.addEventListener('click', (e) => e.stopPropagation());
+    d.append(el('small', 'gy', TXT.note), i);
+    return d;
+  };
   const buildRows = () => {
+    const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null; // keep typing through a rebuild
     rows.replaceChildren();
+    if (extras.update) {
+      const u = el('div', 'hint upd', TXT.updRow(extras.update.version));
+      u.addEventListener('click', openUpdate);
+      if (extras.version) u.append(el('small', 'gy', TXT.using(extras.version)));
+      if (extras.apt) u.append(el('code', null, 'sudo apt update && sudo apt install --only-upgrade agentchi'));
+      rows.append(u);
+    }
     if (!snap.sessions.length) rows.append(el('div', 'empty', TXT.none));
     for (const s of snap.sessions) {
-      const more = !!(s.last || s.usage);
+      const more = true; // every session opens: the note box is always there
       const open = more && expanded.has(skey(s));
-      const r = el('div', more ? 'rw pk-able' : 'rw');
+      const r = el('div', (more ? 'rw pk-able' : 'rw') + (extras.jump ? ' jm' : ''));
       const k = s.status === 'idle' ? 'sleep' : s.status;
       const b = el('i', 'bd b-' + k + ' c-' + k);
       const nm = el('span', 'nm');
       nm.append(agTag(s.agent), s.name || s.id.slice(0, 8));
+      if (s.note) { const n = el('i', 'nt'); n.title = TXT.noteTip + ': ' + s.note; nm.append(n); }
       nm.append(el('small', 'gy', s.host + (s.usage ? ' · ' + tok(tokens(s.usage)) + ' ' + TXT.tok : '') + (more ? (open ? '  [-]' : '  [+]') : '')));
       const st = el('span', null, TXT[s.status] || s.status);
       st.style.color = COLOR[s.status] || '#fff';
@@ -493,7 +571,13 @@
         ag.dataset.since = s.since;
       }
       r.append(b, nm, st, ag);
-      r.addEventListener('click', (e) => { if (whipOn && s.status === 'working') { e.stopImmediatePropagation(); hitPet(skey(s)); } }, true);
+      if (extras.jump) {
+        const j = el('button', 'ctl sm jb', TXT.jump);
+        j.type = 'button'; j.title = TXT.jumpTip;
+        j.addEventListener('click', (e) => { e.stopPropagation(); jump(s); });
+        r.append(j);
+      }
+      r.addEventListener('click', (e) => { if (whipOn && s.status === 'working' && !e.target.closest('.jb')) { e.stopImmediatePropagation(); hitPet(skey(s)); } }, true);
       if (more) r.addEventListener('click', () => {
         if (expanded.has(skey(s))) expanded.delete(skey(s)); else expanded.add(skey(s));
         rowsKey = ''; renderPanel(); requestAnimationFrame(fitWindow);
@@ -511,6 +595,7 @@
           if (moods().cost) { kv(TXT.est, usd(s.usage.cost)); pk.append(el('small', 'gy', TXT.priceNote)); }
         }
         if (s.last) { pk.append(el('small', 'gy', TXT.last), document.createTextNode(s.last)); }
+        pk.append(noteBox(s));
         rows.append(pk);
       }
     }
@@ -534,6 +619,7 @@
       r.append(el('i', 'bd b-' + k + ' c-' + k), nm, st, tag);
       rows.append(r);
     }
+    if (focused) { const i = rows.querySelector('input[data-k="' + focused.replace(/"/g, '') + '"]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   };
   const renderFoot = () => { // today's total under the sessions
     const t = snap.today || {}, show = view !== 'settings' && t.tokens > 0;
@@ -559,7 +645,8 @@
     // Rebuild the rows only when something shown changed, so a click is never lost to a re-render and the
     // peek keeps its scroll position. The "ago" texts are refreshed in place.
     const key = JSON.stringify([snap.lang, snap.sessions.map((s) => [s.host, s.agent, s.id, s.name, s.status, s.since, s.turn, s.started, s.usage ? [s.usage.out, s.usage.in, s.usage.cacheRead, Math.round(s.usage.cost * 100)] : 0, s.last ? (expanded.has(skey(s)) ? s.last : 1) : 0]),
-      snap.tunnels.map((t) => [t.host, t.state, t.lastErr, t.since]), snap.hooks, moods().cost]);
+      snap.sessions.map((s) => s.note || ''),
+      snap.tunnels.map((t) => [t.host, t.state, t.lastErr, t.since]), snap.hooks, moods().cost, !!extras.jump, extras.update ? extras.update.version : '']);
     if (key !== rowsKey) { rowsKey = key; buildRows(); }
     for (const e of rows.querySelectorAll('[data-since]')) e.textContent = ago(e.dataset.since);
     for (const e of rows.querySelectorAll('[data-clock]')) e.textContent = clock(e.dataset.clock);
@@ -693,7 +780,49 @@
     // A finished session shows what Claude said, on both lines (the name stays in the tooltip and the notification).
     if (s.status === 'done' && s.summary) show('done', s.summary, '', title + ' · ' + who, s.agent);
     else show(s.status, title, who, '', s.agent);
+    if (extras.jump) onToastClick(() => jump(s));
   };
+  // Raise the window of a session (Claude Desktop, or the terminal that shows its folder).
+  const jump = async (s) => {
+    let r = {};
+    try { r = await (await fetch('/ui/jump', { method: 'POST', body: JSON.stringify({ host: s.host, id: s.id }) })).json(); } catch (e) { r = { error: String(e) }; }
+    if (r.error) show('error', TXT.tNoWin, TXT.tNoWinSub, r.error, null, 5000, true);
+  };
+  // A newer release: one toast per version (remembered), and a row in the panel until the app is updated.
+  const detectUpdate = () => {
+    const u = extras.update;
+    if (!u) return;
+    let seenV = '';
+    try { seenV = localStorage.getItem('agentchi.updateSeen') || ''; } catch (e) { /* storage may be off */ }
+    if (seenV === u.version) return;
+    try { localStorage.setItem('agentchi.updateSeen', u.version); } catch (e) { /* ignore */ }
+    show('remind', TXT.tUpdate(u.version), TXT.tUpdateSub, '', null, 15000);
+    onToastClick(openUpdate);
+  };
+  const checkUpdate = async () => {
+    checked = 'busy'; settingsKey = ''; renderSettings();
+    let r = {};
+    try { r = await (await fetch('/ui/update/check', { method: 'POST' })).json(); } catch (e) { r = { error: String(e) }; }
+    checked = r.error ? 'failed' : r.update ? '' : 'latest';
+    if (!r.error) extras.update = r.update;
+    settingsKey = ''; renderSettings();
+  };
+  // [Check for updates] in Settings: the button says how the check went, and downloads when there is a newer one.
+  const versionRow = () => {
+    $('l-ver').parentElement.hidden = !extras.version;
+    $('l-ver').textContent = TXT.version(extras.version);
+    const g = $('g-ver');
+    g.replaceChildren();
+    if (!extras.canCheck) return;
+    const u = extras.update;
+    const b = el('button', 'ctl', checked === 'busy' ? TXT.checking : u ? TXT.get(u.version) : checked === 'latest' ? TXT.latest : checked === 'failed' ? TXT.checkFail : TXT.check);
+    b.type = 'button';
+    b.disabled = checked === 'busy';
+    if (u) b.setAttribute('aria-pressed', 'true');
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (u) openUpdate(); else checkUpdate(); });
+    g.append(b);
+  };
+  const openUpdate = () => fetch('/ui/update/open', { method: 'POST' }).catch(() => {});
   const chipsEl = $('chips');
   const show = (kind, title, sub, tip, agent, ms = 6000, silent = false, chips = null) => {
     if (!silent) play(kind === 'need' || kind === 'done' || kind === 'error' ? kind : kind === 'remind' ? 'remind' : 'done');
@@ -712,11 +841,14 @@
     $('tt-sub').textContent = sub;
     toast.hidden = false;
     requestAnimationFrame(fitWindow);
+    toastAct = null; // the caller may set it right after: a click on the toast then does that
+    toast.classList.remove('tt-act');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(hideToast, ms);
   };
+  const onToastClick = (fn) => { toastAct = fn; toast.classList.add('tt-act'); };
   const hideToast = () => { clearTimeout(toastTimer); toast.hidden = true; chipsEl.hidden = true; chipsEl.replaceChildren(); requestAnimationFrame(fitWindow); };
-  toast.addEventListener('click', hideToast);
+  toast.addEventListener('click', () => { const fn = toastAct; hideToast(); if (fn) fn(); });
   const detectToast = (sessions) => {
     const now = new Map(sessions.map((s) => [s.host + '/' + s.id, s.status]));
     if (seen) {
@@ -897,14 +1029,83 @@
     if (care.water && now - care.waterSince > 5 * 60000) { care.water = false; care.waterSnooze = now + 10 * 60000; showBubble(anim); } // nobody answered
   };
 
+  // ---- v0.10: confetti on a commit or push, the night owl, an overloaded machine, notes handed back ----
+  // One steady pose after a one-shot: back to what the state shows now.
+  const playOnce = (name, then) => { clearTimeout(animTimer); run([[name, len(name)], [then || steady(), null]]); };
+  const calm = () => !fxActive && !dragging && !PRIO.has(real) && !quitTimer && !quitSent; // need and error always win
+  const confEl = $('conf');
+  let confTimer = 0;
+  const confetti = () => { // the paper layer: 8 frames of 100 ms on top of the pet (themes/mochi/ui/fx_confetti.png)
+    confEl.hidden = false; confEl.className = ''; void confEl.offsetWidth; confEl.className = 'go';
+    clearTimeout(confTimer);
+    confTimer = setTimeout(() => { confEl.hidden = true; confEl.className = ''; }, len('confetti') + 100);
+  };
+  const detectCheers = () => {
+    const now = new Map(snap.sessions.map((x) => [x.host + '/' + x.id, x.cheers || 0]));
+    if (care.cheers) {
+      let kind = '', who = null;
+      for (const x of snap.sessions) if ((x.cheers || 0) > (care.cheers.get(x.host + '/' + x.id) || 0)) { kind = x.cheerKind; who = x; }
+      if (kind && calm()) {
+        show('done', kind === 'push' ? TXT.tPush : TXT.tCommit, (who.name || who.id.slice(0, 8)) + ' · ' + who.host, '', who.agent, 4000, true);
+        play('cheer');
+        playOnce('confetti');
+        confetti();
+      }
+    }
+    care.cheers = now;
+  };
+  // Night owl: from the chosen hour to 05:00 the pet wears pyjamas (see refreshMood and workPose). While you are still working
+  // it yawns once, and again every hour, with a toast to go to bed.
+  const YAWN_EVERY = 60 * 60000;
+  const detectNight = () => {
+    if (!isNight()) { care.yawnAt = 0; return; }
+    const la = Date.parse(snap.lastActive || 0) || 0;
+    const busy = snap.sessions.some((x) => x.status === 'working') || Date.now() - la < 10 * 60000;
+    if (!busy || (care.yawnAt && Date.now() - care.yawnAt < YAWN_EVERY) || !calm()) return;
+    care.yawnAt = Date.now();
+    show('remind', TXT.tNight, TXT.tNightSub, '', null, 12000, true);
+    play('yawn');
+    playOnce('night_yawn');
+  };
+  // An overloaded machine: the pet sweats for a few seconds and a toast names the program; then the heat bubble stays until it is over.
+  let loadSeq = null;
+  const detectLoad = () => {
+    const l = snap.load || {};
+    const heat = !!l.active;
+    if (heat !== care.heat) { care.heat = heat; showBubble(anim); }
+    if (loadSeq !== null && l.seq !== loadSeq && l.active) {
+      const mb = l.value || 0, use = l.kind === 'cpu' ? Math.round(mb) + '%' : (mb >= 1024 ? num((mb / 1024).toFixed(1)) + ' GB' : Math.round(mb) + ' MB');
+      show('need', l.kind === 'cpu' ? TXT.tCpu(l.pct) : TXT.tRam(l.pct), l.proc ? l.proc + ' · ' + use : '', '', null, 10000, true);
+      play('heat');
+      if (calm()) { clearTimeout(animTimer); run([['sweat', 4000], [steady(), null]]); }
+    }
+    loadSeq = l.seq || 0;
+  };
+  // A note the user wrote comes back, once, when its session finishes.
+  let noteSeen = null;
+  const detectNotes = () => {
+    const now = new Map(snap.sessions.map((x) => [skey(x), x.remindSeq || 0]));
+    if (noteSeen) {
+      for (const x of snap.sessions) {
+        if ((x.remindSeq || 0) > (noteSeen.get(skey(x)) || 0) && x.reminded) {
+          show('remind', x.reminded, '', TXT.noteBy + ' · ' + (x.name || x.id.slice(0, 8)) + ' · ' + x.host, null, 15000);
+          if (extras.jump) onToastClick(() => jump(x));
+        }
+      }
+    }
+    noteSeen = now;
+  };
+
   // ---- polling ----
   const poll = async () => {
     try {
-      const [res, pres] = await Promise.all([
+      const [res, pres, xres] = await Promise.all([
         fetch('/api/state', { cache: 'no-store' }),
         fetch('/ui/permissions', { cache: 'no-store' }).catch(() => null),
+        fetch('/ui/extras', { cache: 'no-store' }).catch(() => null),
       ]);
       snap = await res.json();
+      extras = xres && xres.ok ? (await xres.json()) || {} : {};
       perms = pres && pres.ok ? (await pres.json()) || [] : [];
       snap.sessions = snap.sessions || [];
       TXT = STR[snap.lang] || STR.en;
@@ -923,9 +1124,14 @@
       snap.tunnels = snap.tunnels || [];
       snap.hooks = snap.hooks || [];
       detectToast(snap.sessions);
+      detectUpdate();
       detectQuota();
       detectCompact();
       detectCareTimers();
+      detectCheers();
+      detectLoad();
+      detectNight();
+      detectNotes();
       syncMinis();
       detectMoods(top === null);
       detectWhip();
@@ -1006,6 +1212,7 @@
   pet.addEventListener('click', (e) => { if (quitTimer && !reversing && !quitSent) { e.stopImmediatePropagation(); cancelQuit(); } }, true);
   $('gear').addEventListener('click', () => { // settings view of the panel and back
     view = view === 'settings' ? 'list' : 'settings';
+    checked = checked === 'busy' ? checked : '';
     pinned = true;
     showPanel();
     requestAnimationFrame(fitWindow);

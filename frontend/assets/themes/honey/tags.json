@@ -862,5 +862,433 @@
     ],
     "file": "pet/pet_vanish.png",
     "source": "source/pixelbit.aseprite"
+  },
+  {
+    "name": "work_read",
+    "from": 138,
+    "to": 143,
+    "frameCount": 6,
+    "durationMs": 200,
+    "frameDurationsMs": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_work_read.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ]
+  },
+  {
+    "name": "work_edit",
+    "from": 144,
+    "to": 149,
+    "frameCount": 6,
+    "durationMs": 100,
+    "frameDurationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_work_edit.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
+    "glassesOffsets": [
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ]
+  },
+  {
+    "name": "work_bash",
+    "from": 150,
+    "to": 155,
+    "frameCount": 6,
+    "durationMs": 120,
+    "frameDurationsMs": [
+      120,
+      120,
+      120,
+      120,
+      120,
+      120
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_work_bash.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
+    "glassesOffsets": [
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        2
+      ]
+    ]
+  },
+  {
+    "name": "work_web",
+    "from": 156,
+    "to": 161,
+    "frameCount": 6,
+    "durationMs": 150,
+    "frameDurationsMs": [
+      150,
+      150,
+      150,
+      150,
+      150,
+      150
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_work_web.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
+    "glassesOffsets": [
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        2
+      ]
+    ]
+  },
+  {
+    "name": "confetti",
+    "from": 162,
+    "to": 169,
+    "frameCount": 8,
+    "durationMs": 100,
+    "frameDurationsMs": [
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100,
+      100
+    ],
+    "repeat": 1,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_confetti.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
+    "glassesOffsets": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        -2
+      ],
+      [
+        0,
+        -4
+      ],
+      [
+        0,
+        -2
+      ],
+      [
+        0,
+        -1
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "burstFrame": 2,
+    "burstPoint": [
+      4,
+      8
+    ]
+  },
+  {
+    "name": "night_work",
+    "from": 170,
+    "to": 175,
+    "frameCount": 6,
+    "durationMs": 200,
+    "frameDurationsMs": [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_night_work.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
+    "glassesOffsets": [
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        4
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        1
+      ]
+    ]
+  },
+  {
+    "name": "night_sleep",
+    "from": 176,
+    "to": 179,
+    "frameCount": 4,
+    "durationMs": 400,
+    "frameDurationsMs": [
+      400,
+      400,
+      400,
+      400
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_night_sleep.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ]
+  },
+  {
+    "name": "night_yawn",
+    "from": 180,
+    "to": 185,
+    "frameCount": 6,
+    "durationMs": 150,
+    "frameDurationsMs": [
+      150,
+      150,
+      150,
+      150,
+      150,
+      150
+    ],
+    "repeat": 1,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_night_yawn.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
+    "glassesOffsets": [
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        4
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        2
+      ]
+    ]
+  },
+  {
+    "name": "sweat",
+    "from": 186,
+    "to": 189,
+    "frameCount": 4,
+    "durationMs": 150,
+    "frameDurationsMs": [
+      150,
+      150,
+      150,
+      150
+    ],
+    "repeat": 0,
+    "direction": "forward",
+    "frameSize": [
+      32,
+      32
+    ],
+    "file": "pet/pet_sweat.png",
+    "source": "source/pixelbit.aseprite",
+    "anchor": [
+      16,
+      32
+    ],
+    "glassesOffsets": [
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        0,
+        3
+      ]
+    ]
   }
 ]

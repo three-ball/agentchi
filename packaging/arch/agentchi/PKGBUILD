@@ -1,0 +1,35 @@
+# Maintainer: three-ball <noreply@users.noreply.github.com>
+pkgname=agentchi
+pkgver=0.10.3
+pkgrel=1
+pkgdesc='Floating pixel pet that shows what your AI coding agents (Claude Code, Codex) are doing'
+arch=('x86_64')
+url='https://github.com/three-ball/agentchi'
+license=('MIT')
+depends=('gtk3' 'webkit2gtk-4.1')
+makedepends=('go')
+optdepends=('libnotify: desktop notifications'
+            'python: token totals in the Claude Code and Codex Stop hooks'
+            'openssh: remote servers over an SSH reverse tunnel'
+            'xorg-xwayland: needed on Wayland (Hyprland, Sway, GNOME) so the pet can stay on top')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP') # run updpkgsums once the release tag exists
+
+build() {
+  cd "$pkgname-$pkgver"
+  export CGO_ENABLED=1 CGO_CFLAGS="$CFLAGS" CGO_LDFLAGS="$LDFLAGS" GOFLAGS='-buildmode=pie -trimpath -mod=readonly -modcacherw'
+  go build -tags gtk3 -ldflags "-linkmode external -X main.version=$pkgver" -o agentchi .
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 agentchi "$pkgdir/usr/bin/agentchi"
+  install -Dm644 packaging/agentchi.desktop "$pkgdir/usr/share/applications/agentchi.desktop"
+  local s
+  for s in 32 48 64 128 256 512; do
+    install -Dm644 "packaging/icons/app_$s.png" "$pkgdir/usr/share/icons/hicolor/${s}x${s}/apps/agentchi.png"
+  done
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 frontend/assets/LICENSE-ART.txt "$pkgdir/usr/share/licenses/$pkgname/LICENSE-ART.txt"
+  install -Dm644 frontend/assets/fonts/OFL.txt "$pkgdir/usr/share/licenses/$pkgname/OFL.txt"
+}
