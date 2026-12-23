@@ -51,15 +51,17 @@ Section "Agentchi" SecMain
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Agentchi" "NoModify" 1
 SectionEnd
 
-Section "Start with Windows" SecAutostart
+Section /o "Start with Windows" SecAutostart
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Agentchi" '"$INSTDIR\agentchi.exe"'
 SectionEnd
 
 Section "Connect Claude (add hooks to ~/.claude/settings.json)" SecClaude
+  IfSilent +2
   ExecWait '"$INSTDIR\agentchi.exe" hooks install'
 SectionEnd
 
 Section /o "Connect Codex (add hooks to ~/.codex/hooks.json)" SecCodex
+  IfSilent +2
   ExecWait '"$INSTDIR\agentchi.exe" hooks install --agent codex'
 SectionEnd
 
