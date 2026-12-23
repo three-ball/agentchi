@@ -51,15 +51,18 @@ func Write(w io.Writer, version string, live *Live, liveErr error) {
 			p("wm         %s", strings.TrimSpace(run("xprop", "-id", id, "_NET_WM_NAME")))
 		}
 	}
-	if out := run("xwininfo", "-name", "Agentchi"); out != "" {
+	if out := run("xwininfo", "-root", "-tree"); out != "" {
 		p("")
-		p("xwininfo (what the X server thinks of the window):")
+		p("windows named agentchi in the X server (id, title, size and position):")
+		n := 0
 		for _, l := range strings.Split(out, "\n") {
-			l = strings.TrimSpace(l)
-			if strings.HasPrefix(l, "Absolute") || strings.HasPrefix(l, "Width") || strings.HasPrefix(l, "Height") ||
-				strings.HasPrefix(l, "Map State") || strings.HasPrefix(l, "Depth") || strings.HasPrefix(l, "Visual") {
-				p("  %s", l)
+			if strings.Contains(strings.ToLower(l), "agentchi") {
+				p("  %s", strings.TrimSpace(l))
+				n++
 			}
+		}
+		if n == 0 {
+			p("  none found")
 		}
 	}
 	p("")
