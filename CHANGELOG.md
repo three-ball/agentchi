@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **`agentchi diagnose`**: prints a report to attach to a bug: version, desktop and session type, GTK and WebKit versions, window manager, window size and position, and the latest window events. It holds no messages, prompts, project names or tokens
-- A rolling log of window events (size, position, click-through shape) in `~/.local/state/agentchi/window.log`, cut back to its newest half past 128 KB
+- **Debug logging** (Settings, off by default; `AGENTCHI_DEBUG=1` also turns it on): writes `~/.local/state/agentchi/debug.log` (readable by you only, cut back to its newest half past 1 MB) with window sizes and positions, session state changes, settings changes and a window line each minute. It never holds messages, prompts, project names or session ids (sessions show as a short hash)
 - Trial fix for a piece of the closed panel staying on screen above Mochi: the window is repainted after it shrinks or moves (switch off with `AGENTCHI_REPAINT=0` to compare)
 
 ## 0.10.2 (2026-12-22)

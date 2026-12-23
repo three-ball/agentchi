@@ -65,6 +65,7 @@ type Moods struct {
 	Break    int  `json:"break"`    // minutes of continuous work before the stretch reminder, 0 = off
 	Water    int  `json:"water"`    // minutes between drink-water reminders, 0 = off
 	Updates  bool `json:"updates"`  // ask GitHub for newer releases
+	Debug    bool `json:"debug"`    // debug logging is on
 
 	Overload int `json:"overload"` // alert at this percent of RAM or CPU used, 0 = off
 	Night    int `json:"night"`    // hour the night owl starts (0 to 23), -1 = off
@@ -255,7 +256,7 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		}
 		moods := Moods{Hungry: st.HungryMin(), Doze: st.DozeMin(), Lunch: st.LunchAt() != "", Leave: st.LeaveAt() != "",
 			Cost: !st.HideCost, TestToast: st.TestToast, LunchAt: st.LunchAt(), LeaveAt: st.LeaveAt(),
-			LowQuota: st.LowQuotaPct(), Break: st.BreakMin(), Water: st.WaterMin(), Updates: !st.NoUpdateCheck,
+			LowQuota: st.LowQuotaPct(), Break: st.BreakMin(), Water: st.WaterMin(), Updates: !st.NoUpdateCheck, Debug: st.Debug,
 			Overload: st.OverloadPct(), Night: st.NightFrom()}
 		var load sysload.Status
 		if win.Load != nil {
@@ -325,7 +326,7 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			Lunch, Leave        *string
 			HideCost, TestToast *bool
 			RealWhip            *bool
-			UpdateCheck         *bool
+			UpdateCheck, Debug  *bool
 			LowQuota, Break     *int
 			Water               *int
 			Overload, Night     *int
@@ -412,6 +413,9 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		}
 		if req.RealWhip != nil {
 			cur.RealWhip = *req.RealWhip
+		}
+		if req.Debug != nil {
+			cur.Debug = *req.Debug
 		}
 		if req.UpdateCheck != nil {
 			cur.NoUpdateCheck = !*req.UpdateCheck

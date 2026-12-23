@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -102,6 +104,14 @@ func main() {
 		defer setMu.Unlock()
 		return cfg
 	}
+	// Debug logging is off unless the Settings switch or AGENTCHI_DEBUG=1 turns it on. The log never holds messages,
+	// prompts, project names or session ids: sessions appear as a short hash, window sizes and states as they are.
+	dlog.SetDebug(cfg.Debug || os.Getenv("AGENTCHI_DEBUG") == "1")
+	dlog.Debugf("env: session=%q desktop=%q backend=%q wayland=%v scale=%dx", os.Getenv("XDG_SESSION_TYPE"), os.Getenv("XDG_CURRENT_DESKTOP"), os.Getenv("GDK_BACKEND"), sess.Wayland, cfg.Scale)
+	store.OnChange(func(prev state.Status, s state.Session) {
+		sum := sha256.Sum256([]byte(s.ID))
+		dlog.Debugf("session %x (%s): %s -> %s", sum[:3], s.Agent, prev, s.Status)
+	})
 	curLang := func() string {
 		if l := getSettings().Lang; l != "" {
 			return l
@@ -419,6 +429,10 @@ func main() {
 		old := cfg
 		cfg = ns
 		setMu.Unlock()
+		if ns != old {
+			dlog.Debugf("settings changed: %s", settingsDiff(old, ns))
+		}
+		dlog.SetDebug(ns.Debug || os.Getenv("AGENTCHI_DEBUG") == "1")
 		if err := config.SaveSettings(config.SettingsPath(), ns); err != nil {
 			log.Printf("agentchi: cannot save settings: %v", err)
 		}
@@ -463,6 +477,8 @@ func main() {
 			Asked:   fmt.Sprintf("%dx%d", reqW, reqH),
 			Flip:    fmt.Sprintf("x=%v y=%v", flips.X, flips.Y),
 			Scale:   getSettings().Scale,
+			Debug:   dlog.Debug(),
+			LogPath: dlog.Path(),
 			Lines:   dlog.Lines(),
 		}
 		for _, a := range workAreas(app) {
@@ -471,6 +487,14 @@ func main() {
 		return d
 	}
 	mu.Unlock()
+	go func() { // while debug logging is on, note the window once a minute, so a glitch has its surroundings
+		for range time.Tick(time.Minute) {
+			if dlog.Debug() {
+				d := diagInfo()
+				dlog.Debugf("window: %s, pet only %s, asked %s, flip %s", d.Window, d.Home, d.Asked, d.Flip)
+			}
+		}
+	}()
 
 	// Remember where the user dropped the pet.
 	win.OnWindowEvent(events.Common.WindowDidMove, func(*application.WindowEvent) {
@@ -915,4 +939,26 @@ func diagnoseCmd() int {
 	}
 	diag.Write(os.Stdout, version, live, lerr)
 	return 0
+}
+
+// settingsDiff names the settings that differ, with their new values (none of them is private), for the debug log.
+func settingsDiff(a, b config.Settings) string {
+	ja, _ := json.Marshal(a)
+	jb, _ := json.Marshal(b)
+	var ma, mb map[string]any
+	_ = json.Unmarshal(ja, &ma)
+	_ = json.Unmarshal(jb, &mb)
+	var out []string
+	for k, v := range mb {
+		if fmt.Sprint(v) != fmt.Sprint(ma[k]) {
+			out = append(out, fmt.Sprintf("%s=%v", k, v))
+		}
+	}
+	for k := range ma {
+		if _, ok := mb[k]; !ok {
+			out = append(out, k+" cleared")
+		}
+	}
+	sort.Strings(out)
+	return strings.Join(out, ", ")
 }

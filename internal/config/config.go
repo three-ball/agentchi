@@ -216,6 +216,8 @@ type Settings struct {
 
 	NoUpdateCheck bool `json:"no_update_check,omitempty"` // do not ask GitHub for a newer release (on by default)
 
+	Debug bool `json:"debug,omitempty"` // write a debug log file (off by default; the Settings switch or AGENTCHI_DEBUG=1)
+
 	RealWhip bool `json:"real_whip,omitempty"` // the whip also hurries Claude (off by default: the whip is only an effect)
 
 	// Care (v0.9). 0 means the default, -1 off.

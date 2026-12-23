@@ -328,13 +328,13 @@ If port 47821 is busy on the server, set `{"ssh": "my-server", "remote_port": 47
 
 ## Reporting a display glitch
 
-If something looks wrong (for example a piece of the panel stays on screen above Mochi), leave it on screen and run:
+If something looks wrong (for example a piece of the panel stays on screen above Mochi):
 
-```
-agentchi diagnose
-```
+1. Turn on **Debug logging** in Settings (it is off by default) and keep using the app until the glitch shows again. The app then writes `~/.local/state/agentchi/debug.log`: window sizes and positions, session state changes (a short hash instead of the session id), settings changes and a window line each minute. It never holds messages, prompts or project names, it is readable by you only, and it is cut back to its newest half past 1 MB. `AGENTCHI_DEBUG=1 agentchi` turns it on for one run.
+2. Leave the glitch on screen and run `agentchi diagnose`. It prints the version, the desktop and session type (X11 or Wayland), the window manager, the GTK and WebKit versions, the window as the X server sees it, the window as the app sees it and the latest window events. It has no messages, prompts, project names or tokens.
+3. Send the output and `debug.log` with a screenshot, and say whether the glitch goes away when you move the mouse over it or reopen the panel.
 
-Paste the output into the bug report. It lists the version, the desktop and session type (X11 or Wayland), the window manager, the GTK and WebKit versions, the size and position of the window and the latest window events. It does not include messages, prompts, project names or tokens. The same events are in `~/.local/state/agentchi/window.log`. Say too whether the leftover piece goes away when you move the mouse over it or reopen the panel, and a screenshot helps.
+Turn Debug logging off again when you are done.
 
 ## Configuration
 

@@ -20,6 +20,8 @@ type Live struct {
 	Flip    string   `json:"flip"`
 	Scale   int      `json:"scale"`
 	Screens []string `json:"screens"`
+	Debug   bool     `json:"debug"` // debug logging is on
+	LogPath string   `json:"logPath,omitempty"`
 	Lines   []string `json:"lines"` // recent window events
 }
 
@@ -79,7 +81,13 @@ func Write(w io.Writer, version string, live *Live, liveErr error) {
 		p("screen      %s", s)
 	}
 	p("")
-	p("recent window events (oldest first; also in ~/.local/state/agentchi/window.log):")
+	if live.Debug {
+		p("debug logging  on, file %s", tilde(live.LogPath))
+	} else {
+		p("debug logging  off (Settings > Debug logging, or AGENTCHI_DEBUG=1, writes a file to send with the report)")
+	}
+	p("")
+	p("recent window events (oldest first):")
 	for _, l := range live.Lines {
 		p("  %s", l)
 	}
@@ -123,4 +131,12 @@ func pkgVersion(pc, deb string) string {
 		return v
 	}
 	return "unknown"
+}
+
+// tilde shortens the home folder to ~ so a pasted report does not carry the user name.
+func tilde(p string) string {
+	if home, err := os.UserHomeDir(); err == nil && home != "" && strings.HasPrefix(p, home+"/") {
+		return "~" + p[len(home):]
+	}
+	return p
 }
