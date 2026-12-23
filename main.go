@@ -27,6 +27,7 @@ import (
 
 	"github.com/three-ball/agentchi/internal/autostart"
 	"github.com/three-ball/agentchi/internal/config"
+	"github.com/three-ball/agentchi/internal/diag"
 	"github.com/three-ball/agentchi/internal/focus"
 	"github.com/three-ball/agentchi/internal/install"
 	"github.com/three-ball/agentchi/internal/mood"
@@ -68,6 +69,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "hooks" {
 		os.Exit(hooksCmd(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "diagnose" {
+		os.Exit(diagnoseCmd())
+	}
 	if len(os.Args) > 1 && os.Args[1] == "hosts" {
 		os.Exit(hostsCmd(os.Args[2:]))
 	}
@@ -79,10 +83,12 @@ func main() {
 		} else {
 			fmt.Fprintf(os.Stderr, "agentchi: unknown command %q\n", a)
 		}
-		fmt.Fprintln(os.Stderr, "usage: agentchi                 start the app\n       agentchi hooks ...       manage Claude Code hooks (see `agentchi hooks`)\n       agentchi hosts ...       manage SSH hosts (see `agentchi hosts`)")
+		fmt.Fprintln(os.Stderr, "usage: agentchi                 start the app\n       agentchi hooks ...       manage Claude Code hooks (see `agentchi hooks`)\n       agentchi hosts ...       manage SSH hosts (see `agentchi hosts`)\n       agentchi diagnose        print a report to attach to a bug (no messages or tokens in it)")
 		os.Exit(code)
 	}
 	sess := chooseBackend()
+	dlog := diag.Open(diag.DefaultPath())
+	dlog.Logf("start agentchi %s, session %q, desktop %q", version, os.Getenv("XDG_SESSION_TYPE"), os.Getenv("XDG_CURRENT_DESKTOP"))
 	store := state.NewStore()
 
 	// Choices made in the menu: language (default: AGENTCHI_LANG / LANG) and pet size.
@@ -167,6 +173,7 @@ func main() {
 		}
 	}()
 	// The window does not exist yet; the API calls the real window operations once they are set.
+	var diagInfo func() diag.Live // set once the window exists
 	api := server.Handler(store, curLang(), &server.WindowOps{
 		Remind:   func() server.Reminder { return *remind.Load() },
 		Load:     load.Status,
@@ -207,7 +214,16 @@ func main() {
 			}
 			return fn(r)
 		},
-	}, tm.Statuses, server.WithPermissions(broker, 0), server.WithHooks(hw.gaps), server.WithWhip(whip.New()))
+	}, tm.Statuses, server.WithPermissions(broker, 0), server.WithHooks(hw.gaps), server.WithWhip(whip.New()),
+		server.WithDiag(func() diag.Live {
+			mu.Lock()
+			fn := diagInfo
+			mu.Unlock()
+			if fn == nil {
+				return diag.Live{Version: version, Lines: dlog.Lines()}
+			}
+			return fn()
+		}))
 
 	addr := os.Getenv("AGENTCHI_ADDR")
 	if addr == "" {
@@ -335,13 +351,18 @@ func main() {
 		layoutMu.Lock()
 		defer layoutMu.Unlock()
 		reqW, reqH = w, h
-		if ow, oh := win.Size(); ow != w || oh != h {
+		ow, oh := win.Size()
+		ox, oy := win.Position()
+		resized := ow != w || oh != h
+		if resized {
 			win.SetSize(w, h)
 			time.Sleep(60 * time.Millisecond) // let the window manager apply the size
 		}
 		nw, nh := win.Size()
 		l := config.Place(home, nw, nh, workAreas(app))
+		moved := false
 		if x, y := win.Position(); x != l.X || y != l.Y {
+			moved = true
 			win.SetPosition(l.X, l.Y)
 			if wmKind != wm.None { // Sway ignores the window's own move request: ask it directly
 				if err := wm.Move(wmKind, l.X, l.Y); err != nil {
@@ -350,6 +371,17 @@ func main() {
 			}
 		}
 		flips = server.Flips{X: l.FlipX, Y: l.FlipY}
+		fx, fy := win.Position()
+		fw, fh := win.Size()
+		dlog.Logf("layout: asked %dx%d, was %dx%d at %d,%d, now %dx%d at %d,%d (wanted %d,%d) flip x=%v y=%v", w, h, ow, oh, ox, oy, fw, fh, fx, fy, l.X, l.Y, flips.X, flips.Y)
+		if (resized || moved) && os.Getenv("AGENTCHI_REPAINT") != "0" {
+			// A transparent window that just shrank or moved can keep a stale piece of its old content on screen.
+			// Repaint it now, and again once the window manager and compositor have settled.
+			repaint := func() { application.InvokeAsync(func() { redrawWindow(win.NativeWindow()) }) }
+			repaint()
+			time.AfterFunc(150*time.Millisecond, repaint)
+			time.AfterFunc(600*time.Millisecond, repaint)
+		}
 		return flips
 	}
 	// setHome moves the pet to the window rectangle given by its current position and size,
@@ -413,10 +445,30 @@ func main() {
 		}
 		var err error
 		application.InvokeSync(func() { err = setInputShape(win.NativeWindow(), flat) })
+		dlog.Logf("input shape: %d rects, error %v", len(flat), err)
 		if os.Getenv("AGENTCHI_DEBUG") == "1" {
 			log.Printf("agentchi: input shape %v: %v", flat, err)
 		}
 		return err
+	}
+	diagInfo = func() diag.Live {
+		layoutMu.Lock()
+		defer layoutMu.Unlock()
+		x, y := win.Position()
+		w, h := win.Size()
+		d := diag.Live{
+			Version: version,
+			Window:  fmt.Sprintf("%dx%d at %d,%d", w, h, x, y),
+			Home:    fmt.Sprintf("%dx%d at %d,%d", home.W, home.H, home.X, home.Y),
+			Asked:   fmt.Sprintf("%dx%d", reqW, reqH),
+			Flip:    fmt.Sprintf("x=%v y=%v", flips.X, flips.Y),
+			Scale:   getSettings().Scale,
+			Lines:   dlog.Lines(),
+		}
+		for _, a := range workAreas(app) {
+			d.Screens = append(d.Screens, fmt.Sprintf("%+v", a))
+		}
+		return d
 	}
 	mu.Unlock()
 
@@ -841,4 +893,26 @@ func saveNotes(path string, m map[string]string) {
 	if err := os.WriteFile(path, append(b, '\n'), 0o600); err != nil {
 		log.Printf("agentchi: cannot save notes: %v", err)
 	}
+}
+
+// diagnoseCmd implements `agentchi diagnose`: a report of the desktop setup and of what the running app did to its
+// window, to attach to a bug report. It holds no messages, prompts, project names or tokens.
+func diagnoseCmd() int {
+	addr := envOr("AGENTCHI_ADDR", defaultAddr)
+	var live *diag.Live
+	var lerr error
+	c := &http.Client{Timeout: 3 * time.Second}
+	if resp, err := c.Get("http://" + addr + "/api/diag"); err != nil {
+		lerr = err
+	} else {
+		var d diag.Live
+		if err := json.NewDecoder(resp.Body).Decode(&d); err != nil {
+			lerr = err
+		} else {
+			live = &d
+		}
+		resp.Body.Close()
+	}
+	diag.Write(os.Stdout, version, live, lerr)
+	return 0
 }

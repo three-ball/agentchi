@@ -26,6 +26,20 @@ static int set_input_shape(void *win, int *r, int n) {
 	return 1;
 }
 
+static void redraw_all(GtkWidget *w, gpointer unused) {
+	gtk_widget_queue_draw(w);
+	if (GTK_IS_CONTAINER(w)) gtk_container_forall(GTK_CONTAINER(w), redraw_all, NULL);
+}
+
+// Ask GTK to repaint the whole window, the web view included, and tell the GDK window its whole area is dirty.
+// A transparent window that shrank can keep showing a stale piece of its old content until something repaints it.
+static void redraw_window(void *win) {
+	GtkWidget *w = GTK_WIDGET(win);
+	GdkWindow *gw = gtk_widget_get_window(w);
+	if (gw) gdk_window_invalidate_rect(gw, NULL, TRUE);
+	redraw_all(w, NULL);
+}
+
 // Dock behaviour for desktops that do not give a plain window these by itself (GNOME): visible on every
 // workspace, kept above other windows, and left out of the taskbar and Alt+Tab.
 static void set_dock_hints(void *win) {
@@ -66,5 +80,12 @@ func setInputShape(win unsafe.Pointer, rects [][4]int) error {
 func setDockHints(win unsafe.Pointer) {
 	if win != nil {
 		C.set_dock_hints(win)
+	}
+}
+
+// redrawWindow must run on the GTK main thread. win is the GtkWindow.
+func redrawWindow(win unsafe.Pointer) {
+	if win != nil {
+		C.redraw_window(win)
 	}
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **`agentchi diagnose`**: prints a report to attach to a bug: version, desktop and session type, GTK and WebKit versions, window manager, window size and position, and the latest window events. It holds no messages, prompts, project names or tokens
+- A rolling log of window events (size, position, click-through shape) in `~/.local/state/agentchi/window.log`, cut back to its newest half past 128 KB
+- Trial fix for a piece of the closed panel staying on screen above Mochi: the window is repainted after it shrinks or moves (switch off with `AGENTCHI_REPAINT=0` to compare)
+
 ## 0.10.2 (2026-12-22)
 
 See which version you run, and check for a new one.

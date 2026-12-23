@@ -38,6 +38,7 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - [GNOME on Wayland](#gnome-on-wayland)
 - [Arch Linux, Hyprland and Sway](#arch-linux-hyprland-and-sway)
 - [Remote servers over SSH](#remote-servers-over-ssh)
+- [Reporting a display glitch](#reporting-a-display-glitch)
 - [Configuration](#configuration)
 - [How it works](#how-it-works)
 - [Layout](#layout)
@@ -325,6 +326,16 @@ agentchi hosts list | add HOST | remove HOST   # tunnels without touching hooks
 
 If port 47821 is busy on the server, set `{"ssh": "my-server", "remote_port": 47900}` in `hosts.json`, then run `hooks uninstall --ssh` and `hooks install --ssh` again. To check the tunnel, run on the server: `curl -s -X POST 127.0.0.1:47821/event -d '{}'` should answer with HTTP 204. Run only one Agentchi at a time, otherwise the second one cannot take the server port.
 
+## Reporting a display glitch
+
+If something looks wrong (for example a piece of the panel stays on screen above Mochi), leave it on screen and run:
+
+```
+agentchi diagnose
+```
+
+Paste the output into the bug report. It lists the version, the desktop and session type (X11 or Wayland), the window manager, the GTK and WebKit versions, the size and position of the window and the latest window events. It does not include messages, prompts, project names or tokens. The same events are in `~/.local/state/agentchi/window.log`. Say too whether the leftover piece goes away when you move the mouse over it or reopen the panel, and a screenshot helps.
+
 ## Configuration
 
 Environment variables:
@@ -384,6 +395,7 @@ PostToolUse hook --POST /event--> reply {"hookSpecificOutput":{"additionalContex
 | `internal/sysload` | RAM and CPU of this machine from `/proc`, and the program using the most |
 | `internal/focus` | raises a session's window (Claude Desktop or its terminal) through the X11 window manager |
 | `internal/update` | asks GitHub for a newer release |
+| `internal/diag` | the window event log and the `agentchi diagnose` report |
 | `internal/autostart` | the *Start on login* entry in `~/.config/autostart` |
 | `internal/wm` | moves the window through `swaymsg` on Sway |
 | `internal/notify` | desktop notifications via `notify-send` |

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/three-ball/agentchi/internal/config"
+	"github.com/three-ball/agentchi/internal/diag"
 	"github.com/three-ball/agentchi/internal/hook"
 	"github.com/three-ball/agentchi/internal/perm"
 	"github.com/three-ball/agentchi/internal/state"
@@ -92,6 +93,7 @@ type options struct {
 	broker  *perm.Broker
 	timeout time.Duration
 	whip    *whip.Whip
+	diag    func() diag.Live
 }
 
 // DefaultPermTimeout is how long POST /permission waits for an answer before it lets Claude Code ask in the terminal.
@@ -106,6 +108,9 @@ func WithPermissions(b *perm.Broker, timeout time.Duration) Option {
 
 // WithWhip enables POST /api/whip, the Hurry the real whip sends in the reply to PostToolUse, and GET /api/state's whip.
 func WithWhip(w *whip.Whip) Option { return func(o *options) { o.whip = w } }
+
+// WithDiag serves GET /api/diag, the window facts and recent window events that `agentchi diagnose` prints.
+func WithDiag(fn func() diag.Live) Option { return func(o *options) { o.diag = fn } }
 
 // WithHooks reports, in GET /api/state, which machines lack hooks so the dock can ask to run `agentchi hooks install`.
 func WithHooks(fn func() []HookGap) Option { return func(o *options) { o.hooks = fn } }
@@ -279,6 +284,14 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			Whip    WhipInfo        `json:"whip"`
 			Load    sysload.Status  `json:"load"`
 		}{store.Snapshot(), cur, scale, theme, sound, ts, fl, menu, gaps, moods, rem, wi, load})
+	})
+	mux.HandleFunc("/api/diag", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || o.diag == nil {
+			http.Error(w, "not available", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(o.diag())
 	})
 	mux.HandleFunc("/api/window", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || win.Resize == nil {
