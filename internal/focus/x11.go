@@ -1,7 +1,8 @@
+//go:build !windows
+
 package focus
 
 import (
-	"errors"
 	"io"
 	"log"
 	"strings"
@@ -91,45 +92,15 @@ func (x *conn) raise(w uint32) error {
 	return nil
 }
 
-// ErrNoWindow means no window of the session was found.
-var ErrNoWindow = errors.New("no window found")
-
-// Jump shows the session t and says where: a session Claude Desktop has a record of is opened by its link (and the
-// app raised); anything else gets the window Pick chooses raised.
-func Jump(t Target) (Kind, error) {
-	if t.Agent != "codex" {
-		if id := desktopSession(desktopDir(), t.ID); id != "" {
-			if err := openLink(sessionLink(id)); err != nil {
-				return NotAgent, err
-			}
-			raiseDesktop() // the link alone may leave the window behind others
-			return Desktop, nil
-		}
-	}
+func dialDesktop() (backend, error) {
 	x, err := dial()
 	if err != nil {
-		return NotAgent, err
+		return nil, err
 	}
-	defer x.c.Close()
-	w, kind, ok := Pick(x.windows(), t)
-	if !ok {
-		return NotAgent, ErrNoWindow
-	}
-	return kind, x.raise(w.ID)
+	return x, nil
 }
 
-// raiseDesktop brings Claude Desktop to the front when its window can be seen; a failure is not an error, the link
-// has already been handed over.
-func raiseDesktop() {
-	x, err := dial()
-	if err != nil {
-		return
-	}
-	defer x.c.Close()
-	for _, w := range x.windows() {
-		if Classify(w) == Desktop {
-			_ = x.raise(w.ID)
-			return
-		}
-	}
-}
+func (x *conn) close() { x.c.Close() }
+
+// desktopDirs are the folders Claude Desktop may keep its session records in.
+func desktopDirs() []string { return []string{desktopDir()} }

@@ -74,7 +74,8 @@ func Pick(wins []Window, t Target) (Window, Kind, bool) {
 				bestTerm, termHit = w, true
 			}
 		case Desktop:
-			if t.Agent != "codex" && !deskHit {
+			// Codex has a desktop app window only as the ChatGPT app (Windows); Claude sessions never go there.
+			if (t.Agent == "codex") == isCodexApp(w) && !deskHit {
 				bestDesk, deskHit = w, true
 			}
 		}
@@ -87,3 +88,6 @@ func Pick(wins []Window, t Target) (Window, Kind, bool) {
 	}
 	return Window{}, NotAgent, false
 }
+
+// isCodexApp reports whether w is the desktop app that hosts Codex.
+func isCodexApp(w Window) bool { return strings.EqualFold(w.Class, "chatgpt") }
