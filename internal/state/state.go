@@ -53,6 +53,7 @@ type Session struct {
 	Reminded  string `json:"reminded,omitempty"`  // the note that was just handed back (the session finished)
 	RemindSeq int    `json:"remindSeq,omitempty"` // grows with every note handed back
 	toolAt    time.Time
+	seenAt    time.Time // the last hook event of this session
 	compactAt time.Time
 	agents    map[string]time.Time // running subagents and when they started
 }
@@ -62,6 +63,9 @@ const (
 	compactMax  = 10 * time.Minute
 	subagentMax = 3 * time.Hour
 	toolMax     = 30 * time.Second // a prop stays this long after the last tool finished
+	// A Codex session that is Working but silent for this long is taken as gone (Esc, closed app, killed terminal and
+	// helper sessions send no Stop). Any tool that finishes or starts is an event, so only one tool running this long trips it.
+	codexSilentMax = 30 * time.Minute
 )
 
 // Window is one rate-limit window of the account (Claude Code's status line reports the 5 hour and the 7 day one).
@@ -192,6 +196,7 @@ func (s *Store) apply(e Event) (prev Status, now Session, changed bool, subs []f
 		s.sessions[key] = cur
 	}
 	prev = cur.Status
+	cur.seenAt = s.now()
 	if e.Name != "" {
 		cur.Name = e.Name
 	}
@@ -382,6 +387,9 @@ func (s *Store) Snapshot() Snapshot {
 	for _, v := range s.sessions {
 		if v.Exhausted && !v.Until.IsZero() && now.After(v.Until) { // the quota is back: the session is free to work again
 			v.Exhausted, v.Until, v.Status, v.Since = false, time.Time{}, Idle, now
+		}
+		if v.Agent == "codex" && v.Status == Working && !v.seenAt.IsZero() && now.Sub(v.seenAt) > codexSilentMax {
+			v.Status, v.Since = Idle, now
 		}
 		if v.Compacting && now.Sub(v.compactAt) > compactMax {
 			v.Compacting = false

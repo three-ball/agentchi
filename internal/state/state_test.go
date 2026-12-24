@@ -284,3 +284,21 @@ func TestToolCheersAndNote(t *testing.T) {
 		t.Fatalf("saved notes should be empty: %v", saved)
 	}
 }
+
+func TestSilentCodexWorkingSessionGoesIdle(t *testing.T) {
+	s := NewStore()
+	now := time.Now()
+	s.now = func() time.Time { return now }
+	s.Apply(Event{SessionID: "a", Host: "h", Agent: "codex", Status: Working, Hook: "PreToolUse"})
+	s.Apply(Event{SessionID: "b", Host: "h", Agent: "claude", Status: Working, Hook: "PreToolUse"})
+	now = now.Add(codexSilentMax + time.Minute)
+	for _, v := range s.Snapshot().Sessions {
+		want := Working
+		if v.Agent == "codex" {
+			want = Idle
+		}
+		if v.Status != want {
+			t.Fatalf("%s: %s, want %s", v.Agent, v.Status, want)
+		}
+	}
+}

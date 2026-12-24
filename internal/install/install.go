@@ -22,8 +22,9 @@ const Marker = "# agentchi"
 // StopFailure (rate limits), PreCompact / PostCompact and SubagentStart / SubagentStop drive the care features of v0.9.
 var Events = []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "Notification", "PermissionRequest", "PreToolUse", "Stop", "StopFailure", "PreCompact", "PostCompact", "SubagentStart", "SubagentStop", "SessionEnd"}
 
-// CodexEvents are the Codex CLI hook events (Codex has no Notification, SessionEnd or StopFailure).
-var CodexEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop"}
+// CodexEvents are the Codex CLI hook events (Codex has no Notification or StopFailure). Interrupt (Esc) and SessionEnd
+// matter because neither is followed by a Stop: without them the session would stay Working for ever.
+var CodexEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop", "Interrupt", "SessionEnd"}
 
 // Agents lists the agent names accepted by `agentchi hooks --agent`.
 const Agents = "claude|codex"

@@ -2,9 +2,11 @@
 package hook
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -16,6 +18,7 @@ import (
 // payload is the subset of the Claude Code hook JSON that Agentchi reads.
 type payload struct {
 	SessionID        string          `json:"session_id"`
+	TranscriptPath   string          `json:"transcript_path"`
 	CWD              string          `json:"cwd"`
 	HookEventName    string          `json:"hook_event_name"`
 	Message          string          `json:"message"`
@@ -120,6 +123,36 @@ func clip(s string, n int) string {
 // hook ran on (the hook cannot know it, the caller passes it in).
 func ParseClaude(r io.Reader, host string) (state.Event, error) { return Parse(r, host, "claude") }
 
+// ErrIgnored means the payload is valid but must not show up in the panel (a helper session of the agent).
+var ErrIgnored = errors.New("helper session, ignored")
+
+// isHelperRollout reports whether the Codex rollout at path belongs to a helper the app started itself (the
+// "guardian" that reviews approvals, other subagents): its first line says source {"subagent": ...}. Only a rollout
+// on this machine can be read; any error (remote host, no path, other format) means "not a helper".
+func isHelperRollout(path string) bool {
+	if path == "" {
+		return false
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	line, err := bufio.NewReaderSize(f, 1<<16).ReadBytes('\n')
+	if err != nil && len(line) == 0 {
+		return false
+	}
+	var m struct {
+		Payload struct {
+			Source json.RawMessage `json:"source"`
+		} `json:"payload"`
+	}
+	if json.Unmarshal(line, &m) != nil {
+		return false
+	}
+	return strings.Contains(string(m.Payload.Source), `"subagent"`)
+}
+
 // Parse reads one hook payload of agent ("claude" or "codex"; both send the same fields for the events Agentchi uses).
 func Parse(r io.Reader, host, agent string) (state.Event, error) {
 	var p payload
@@ -128,6 +161,9 @@ func Parse(r io.Reader, host, agent string) (state.Event, error) {
 	}
 	if p.SessionID == "" {
 		return state.Event{}, errors.New("missing session_id")
+	}
+	if agent == "codex" && host == "local" && p.HookEventName != "SessionEnd" && isHelperRollout(p.TranscriptPath) {
+		return state.Event{}, ErrIgnored
 	}
 	e := state.Event{
 		SessionID: p.SessionID,
@@ -183,6 +219,8 @@ func Parse(r io.Reader, host, agent string) (state.Event, error) {
 		if p.NotificationType == "quota_auto_resume_fired" { // the quota is back and Claude carries on by itself
 			e.Status = state.Working
 		}
+	case "Interrupt": // Codex: the user pressed Esc. No Stop follows, so the turn is over
+		e.Status = state.Idle
 	case "Stop":
 		e.Status = state.Done
 	case "StopFailure":

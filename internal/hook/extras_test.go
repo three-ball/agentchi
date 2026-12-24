@@ -1,6 +1,10 @@
 package hook
 
 import (
+	"errors"
+	"github.com/three-ball/agentchi/internal/state"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -46,5 +50,28 @@ func TestParseToolAndGit(t *testing.T) {
 	e, _ = Parse(strings.NewReader(`{"session_id":"a","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"git commit -m x"},"tool_response":"[main abc] x"}`), "h", "codex")
 	if e.Git != "commit" {
 		t.Fatalf("codex commit: %+v", e)
+	}
+}
+
+func TestCodexHelperSessionIsIgnored(t *testing.T) {
+	dir := t.TempDir()
+	guardian := filepath.Join(dir, "g.jsonl")
+	user := filepath.Join(dir, "u.jsonl")
+	os.WriteFile(guardian, []byte(`{"payload":{"id":"g","source":{"subagent":{"other":"guardian"}}}}`+"\n{}\n"), 0o600)
+	os.WriteFile(user, []byte(`{"payload":{"id":"u","source":"vscode"}}`+"\n{}\n"), 0o600)
+	body := func(p string) *strings.Reader {
+		return strings.NewReader(`{"session_id":"s","cwd":"/x","hook_event_name":"PreToolUse","transcript_path":"` + p + `"}`)
+	}
+	if _, err := Parse(body(guardian), "local", "codex"); !errors.Is(err, ErrIgnored) {
+		t.Fatalf("guardian rollout must be ignored, got %v", err)
+	}
+	if e, err := Parse(body(user), "local", "codex"); err != nil || e.Status != state.Working {
+		t.Fatalf("user rollout: %v %v", e, err)
+	}
+	if _, err := Parse(body(guardian), "local", "claude"); err != nil {
+		t.Fatal("Claude payloads are never filtered")
+	}
+	if e, _ := Parse(strings.NewReader(`{"session_id":"s","hook_event_name":"Interrupt"}`), "local", "codex"); e.Status != state.Idle {
+		t.Fatal("Interrupt ends the turn")
 	}
 }
