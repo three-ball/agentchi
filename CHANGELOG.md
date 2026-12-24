@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.10.4 (2026-12-24)
 
-- **Codex: no more phantom sessions.** Codex's "Approve for me" mode starts a helper session (the guardian) for each approval; it never sends `Stop`, so each one stayed in the panel as Working. Helper sessions (a rollout whose source is a subagent, read from `transcript_path` on this machine) are now ignored. Also: Esc (`Interrupt`) ends the turn, `SessionEnd` removes the session, and a Codex session that is Working but silent for 30 minutes is shown as Idle. Run `agentchi hooks install --agent codex` again (and `/hooks` in Codex) to get the two new hooks
+- **Codex: no more phantom sessions.** Codex's "Approve for me" mode starts a helper session (the guardian) for each approval; it never sends `Stop`, so each one stayed in the panel as Working. Helper sessions (a rollout whose source is a subagent, read from `transcript_path`) are now skipped by the hook itself, so it also works on SSH servers. Also: Esc (`Interrupt`) ends the turn, `SessionEnd` removes the session, and a Codex session that is Working but silent for 30 minutes is shown as Idle. Run `agentchi hooks install --agent codex` again (and `/hooks` in Codex) to get the two new hooks and the helper check
 
 ## 0.10.3 (2026-12-23)
 

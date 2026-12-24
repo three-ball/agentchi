@@ -18,7 +18,7 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - **Themes and sounds**: Mochi, Honey Giraffe, Jelly Cat; optional 8-bit sounds; pet size 2x to 6x; a power button to quit with a goodbye animation.
 - Always on top, transparent, draggable, with a tray icon. Linux first (Linux Mint / Ubuntu on X11, GNOME, Sway and Hyprland on Wayland through XWayland, Arch Linux from the PKGBUILDs in `packaging/arch`). Go + [Wails v3](https://v3.wails.io).
 
-> Status: early (v0.10.3). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
+> Status: early (v0.10.4). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
 
 ## Contents
 
@@ -115,11 +115,11 @@ sudo apt update && sudo apt install agentchi
 
 New versions then arrive with `sudo apt update && sudo apt upgrade`, or in Mint's Update Manager.
 
-**Or install a single .deb.** Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.10.3**:
+**Or install a single .deb.** Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.10.4**:
 
 ```bash
-wget https://github.com/three-ball/agentchi/releases/download/v0.10.3/agentchi_0.10.3_amd64.deb
-sudo apt install ./agentchi_0.10.3_amd64.deb
+wget https://github.com/three-ball/agentchi/releases/download/v0.10.4/agentchi_0.10.4_amd64.deb
+sudo apt install ./agentchi_0.10.4_amd64.deb
 agentchi                                                   # or find Agentchi in the app menu
 ```
 
@@ -226,7 +226,7 @@ agentchi hooks uninstall --agent codex
 agentchi hooks install --agent codex --ssh HOST # same on a server
 ```
 
-Codex runs new hooks only after you trust them: open Codex and run `/hooks` once (again after an Agentchi update). Codex sessions show working / needs you / done with the reply summary, and Allow / Deny works too; they carry a **CX** tag next to Claude Code's **CC**. Hungry, dozing, the reminders and the turn clock work for Codex too; sunglasses (read from the command output) and token usage (read from the session's rollout) work as well. Codex has no `Notification` or `StopFailure` hook, so there is no Error state; helper sessions of "Approve for me" are not listed. Details: [docs/codex-hooks.md](docs/codex-hooks.md).
+Codex runs new hooks only after you trust them: open Codex and run `/hooks` once (again after an Agentchi update). **Upgrading from 0.10.3 or older:** run `agentchi hooks install --agent codex` again (add `--ssh HOST` for servers), then trust the hooks with `/hooks`; this adds the `Interrupt` and `SessionEnd` hooks and the check that hides helper sessions. Codex sessions show working / needs you / done with the reply summary, and Allow / Deny works too; they carry a **CX** tag next to Claude Code's **CC**. Hungry, dozing, the reminders and the turn clock work for Codex too; sunglasses (read from the command output) and token usage (read from the session's rollout) work as well. Codex has no `Notification` or `StopFailure` hook, so there is no Error state; helper sessions of "Approve for me" are not listed. Details: [docs/codex-hooks.md](docs/codex-hooks.md).
 
 ## Allow / Deny from the dock
 
@@ -267,7 +267,7 @@ GNOME on Wayland (the Ubuntu default) does not let an ordinary app keep its wind
 
 ```bash
 git clone https://github.com/three-ball/agentchi && cd agentchi/packaging/arch/agentchi-bin
-makepkg -si                    # installs agentchi from the v0.10.3 .deb
+makepkg -si                    # installs agentchi from the v0.10.4 .deb
 ```
 
 The packages are untested on a real Arch system so far (only `makepkg`'s download, checksum and file layout were checked in an Arch container); please report problems as issues. For `agentchi` (source build) run `updpkgsums` first, its checksum is `SKIP`.
