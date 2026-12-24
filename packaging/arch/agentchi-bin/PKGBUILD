@@ -1,7 +1,7 @@
 # Maintainer: three-ball <noreply@users.noreply.github.com>
 pkgname=agentchi-bin
 _pkgname=agentchi
-pkgver=0.10.4
+pkgver=0.11.0
 pkgrel=1
 pkgdesc='Floating pixel pet that shows what your AI coding agents (Claude Code, Codex) are doing'
 arch=('x86_64')
@@ -18,7 +18,7 @@ options=('!strip')
 # The release workflow publishes a .deb built on Ubuntu 24.04; the binary inside only needs
 # gtk3 and webkit2gtk-4.1 (same sonames as on Arch).
 source=("$_pkgname-$pkgver.deb::$url/releases/download/v$pkgver/${_pkgname}_${pkgver}_amd64.deb")
-sha256sums=('SKIP') # set to the sha256 of agentchi_0.10.4_amd64.deb once the release exists
+sha256sums=('SKIP') # set to the sha256 of agentchi_0.11.0_amd64.deb once the release exists
 
 prepare() {
   mkdir -p deb

@@ -16,14 +16,15 @@ Too lazy to alt+tab every minute just to check whether Claude has finished? Agen
 - **The whip**: click the whip button to hurry Mochi up (and, optionally, Claude).
 - **Time and cost**: turn clock, tokens per session, an estimated cost and a total for today.
 - **Themes and sounds**: Mochi, Honey Giraffe, Jelly Cat; optional 8-bit sounds; pet size 2x to 6x; a power button to quit with a goodbye animation.
-- Always on top, transparent, draggable, with a tray icon. Linux first (Linux Mint / Ubuntu on X11, GNOME, Sway and Hyprland on Wayland through XWayland, Arch Linux from the PKGBUILDs in `packaging/arch`). Go + [Wails v3](https://v3.wails.io).
+- Always on top, transparent, draggable, with a tray icon. Runs on Windows 11 (see [Windows](#windows)) and Linux (Linux Mint / Ubuntu on X11, GNOME, Sway and Hyprland on Wayland through XWayland, Arch Linux from the PKGBUILDs in `packaging/arch`). Go + [Wails v3](https://v3.wails.io).
 
-> Status: early (v0.10.4). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
+> Status: early (v0.11.0). Remote servers work through an SSH tunnel (see [Remote servers](#remote-servers-over-ssh)).
 
 ## Contents
 
 - [Screenshots](#screenshots)
 - [Install](#install)
+- [Windows](#windows)
 - [Run from source](#run-from-source)
 - [Local Claude Code](#local-claude-code)
 - [Moods, reminders and cost](#moods-reminders-and-cost)
@@ -115,17 +116,31 @@ sudo apt update && sudo apt install agentchi
 
 New versions then arrive with `sudo apt update && sudo apt upgrade`, or in Mint's Update Manager.
 
-**Or install a single .deb.** Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.10.4**:
+**Or install a single .deb.** Download the `.deb` of the latest [release](https://github.com/three-ball/agentchi/releases) (Ubuntu 24.04 / Linux Mint 22, amd64; X11 or GNOME Wayland, see [GNOME on Wayland](#gnome-on-wayland)) and install it. These commands are for **v0.11.0**:
 
 ```bash
-wget https://github.com/three-ball/agentchi/releases/download/v0.10.4/agentchi_0.10.4_amd64.deb
-sudo apt install ./agentchi_0.10.4_amd64.deb
+wget https://github.com/three-ball/agentchi/releases/download/v0.11.0/agentchi_0.11.0_amd64.deb
+sudo apt install ./agentchi_0.11.0_amd64.deb
 agentchi                                                   # or find Agentchi in the app menu
 ```
 
 To start Agentchi when you log in, switch on **Start on login** in Settings (it writes `~/.config/autostart/agentchi.desktop`; switching it off deletes the file).
 
 On **Arch Linux** and derivatives build the PKGBUILD instead (see [Arch Linux, Hyprland and Sway](#arch-linux-hyprland-and-sway)). Build the .deb yourself with `make deb`. `agentchi version` prints the installed version. Every command below assumes `agentchi` is on your PATH, as it is after installing the .deb; when running from source, use `make build` and put `./bin` on your PATH (or call `./bin/agentchi`).
+
+## Windows
+
+Windows 11, 64-bit. Download `agentchi-0.11.0-windows-amd64-setup.exe` from the latest [release](https://github.com/three-ball/agentchi/releases) and run it. It installs for your user only, with no admin rights, and offers to add the Claude hooks. There is also a `.zip` if you prefer not to install.
+
+The files are **not code signed**, so Windows SmartScreen asks once: **More info, Run anyway**. **Smart App Control**, on some freshly installed PCs, blocks every unsigned program; there is no per-app exception.
+
+```powershell
+cd "$env:LOCALAPPDATA\Programs\Agentchi"
+.\agentchi.exe hooks install                  # Claude desktop app and CLI
+.\agentchi.exe hooks install --agent codex    # Codex; then run /hooks in Codex and trust them
+```
+
+Settings and notes are in `%APPDATA%\agentchi`. Mochi shows her own bubbles only; `AGENTCHI_NOTIFY=1` adds Windows toasts. Not on Windows yet: the status line quota, the overload alert and WSL. Details and troubleshooting: [docs/windows.md](docs/windows.md).
 
 ## Run from source
 
@@ -197,11 +212,12 @@ Every row of the session list has an **Open** button, and a click on a "needs yo
 - A session of the **Claude Desktop** Code tab, local or over SSH, opens **that very session** in the app. Agentchi finds the app's record of it in `~/.config/Claude/claude-code-sessions` and follows the app's `claude://code/continue` link. Neither is a documented interface, so after a Claude Desktop update Open may only raise the app.
 - Otherwise a terminal or editor (gnome-terminal, kitty, Alacritty, WezTerm, Konsole, VS Code, JetBrains, ...) whose **title contains the session's folder name** wins, because that is very likely the session itself. Most terminals put the folder in the title.
 - Otherwise **Claude Desktop** is raised as it is (Claude sessions only).
-- It works on **X11** (Linux Mint Cinnamon, Xfce, KDE, GNOME on Xorg) and for XWayland windows on Wayland. A native Wayland window (a terminal or Electron app running without XWayland) cannot be listed or raised by another app, so nothing is found. Sessions on SSH servers are matched by the same folder name in your local terminal's title.
+- On **Windows** Open works the same way: the chat in Claude Desktop, else a terminal or editor window that names the folder, else Claude Desktop. Rows of Claude Desktop sessions are named after the chat title.
+- On Linux it works on **X11** (Linux Mint Cinnamon, Xfce, KDE, GNOME on Xorg) and for XWayland windows on Wayland. A native Wayland window (a terminal or Electron app running without XWayland) cannot be listed or raised by another app, so nothing is found. Sessions on SSH servers are matched by the same folder name in your local terminal's title.
 
 ## Updates and start on login
 
-About 20 seconds after it starts, and then twice a day, Agentchi asks the GitHub API for the latest release of this project. When it is newer than the installed version, Mochi shows a toast once per version and the session panel keeps a row "New version X"; a click opens the release page in your browser. Nothing is downloaded or installed for you: with the apt repository (see [Install](#install)) run `sudo apt update && sudo apt upgrade`, otherwise download the `.deb` and install it. Switch **Update alerts** off in Settings (or set `AGENTCHI_UPDATE_CHECK=0`) and it never connects to GitHub. Development builds (`agentchi version` prints `dev`) never check.
+About 20 seconds after it starts, and then twice a day, Agentchi asks the GitHub API for the latest release of this project. When it is newer than the installed version, Mochi shows a toast once per version and the session panel keeps a row "New version X"; a click opens the release page in your browser. Nothing is downloaded or installed for you: with the apt repository (see [Install](#install)) run `sudo apt update && sudo apt upgrade`, otherwise download the `.deb` and install it; on Windows, run the new setup. Switch **Update alerts** off in Settings (or set `AGENTCHI_UPDATE_CHECK=0`) and it never connects to GitHub. Development builds (`agentchi version` prints `dev`) never check.
 
 **Which version am I on?** The first row of Settings (and the tray menu) shows it, with **Check for updates**: it asks GitHub right away and says *Up to date* or offers the newer version. The button works even with Update alerts off; `AGENTCHI_UPDATE_CHECK=0` removes it. When the apt repository is set up, the panel row for a new version also shows the `apt` command to upgrade.
 
@@ -218,6 +234,8 @@ Hurry Mochi up. Click the whip button on the panel header (the pointer turns int
 - **Real whip** (Settings, off by default): without it the whip is just an effect. With it, each new burst raises *Hurry* by 1 (up to 3, back to 0 when the turn ends) for the Claude Code sessions that are working, and Agentchi sends it at the next `PostToolUse` hook as extra context: general rules (be brisk, never skip tests or safety, say so if more time is really needed) once per turn, then "Hurry N/3". A toast "Claude got Hurry N" confirms the delivery. It needs the updated hooks (`agentchi hooks install`, again with `--ssh HOST` for servers) and works for Claude Code only.
 
 ## Codex CLI
+
+On Windows use the commands under [Windows](#windows); the SSH options below are for Linux servers.
 
 ```bash
 agentchi hooks install --agent codex            # merges 6 hooks into ~/.codex/hooks.json (backup kept, safe to repeat)
@@ -267,7 +285,7 @@ GNOME on Wayland (the Ubuntu default) does not let an ordinary app keep its wind
 
 ```bash
 git clone https://github.com/three-ball/agentchi && cd agentchi/packaging/arch/agentchi-bin
-makepkg -si                    # installs agentchi from the v0.10.4 .deb
+makepkg -si                    # installs agentchi from the v0.11.0 .deb
 ```
 
 The packages are untested on a real Arch system so far (only `makepkg`'s download, checksum and file layout were checked in an Arch container); please report problems as issues. For `agentchi` (source build) run `updpkgsums` first, its checksum is `SKIP`.
@@ -338,6 +356,8 @@ If something looks wrong (for example a piece of the panel stays on screen above
 
 Turn Debug logging off again when you are done.
 
+On Windows the report is `& "$env:LOCALAPPDATA\Programs\Agentchi\agentchi.exe" diagnose`; it includes the page scale.
+
 ## Configuration
 
 Environment variables:
@@ -346,12 +366,12 @@ Environment variables:
 |---|---|
 | `AGENTCHI_ADDR` | listen address of the hook server (default `127.0.0.1:47821`) |
 | `AGENTCHI_LANG=vi\|en` | UI language, defaults to `LANG` |
-| `AGENTCHI_NOTIFY=0` | turn off desktop notifications |
+| `AGENTCHI_NOTIFY=0` | turn off desktop notifications (Windows: off by default, `1` turns toasts on) |
 | `AGENTCHI_TRAY=0` | no tray icon |
 | `AGENTCHI_UPDATE_CHECK=0` | never ask GitHub for a newer release |
 | `AGENTCHI_BACKEND=x11\|wayland\|auto` | see [GNOME on Wayland](#gnome-on-wayland) |
 
-Files in `~/.config/agentchi/`:
+Files in `~/.config/agentchi/` (`%APPDATA%\agentchi` on Windows):
 
 | File | What |
 |---|---|
@@ -399,6 +419,8 @@ PostToolUse hook --POST /event--> reply {"hookSpecificOutput":{"additionalContex
 | `internal/update` | asks GitHub for a newer release |
 | `internal/diag` | the window event log and the `agentchi diagnose` report |
 | `internal/autostart` | the *Start on login* entry in `~/.config/autostart` |
+| `internal/proc` | starting programs and opening links, per OS |
+| `cmd/agentchi-hook` | the hook relay Codex runs on Windows |
 | `internal/wm` | moves the window through `swaymsg` on Sway |
 | `internal/notify` | desktop notifications via `notify-send` |
 | `internal/config` | saved window position, remote host list |

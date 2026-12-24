@@ -1,8 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 (2026-12-25)
 
-- Windows port (target v0.11.0): GUI exe with icon, click-through by window region, Windows toasts, `type:"http"` hooks for Claude, `agentchi-hook.exe` relay for Codex, token totals read from the transcript by the dock, NSIS installer and zip. See docs/windows.md.
+Agentchi for Windows 11. The Linux app is unchanged apart from the version.
+
+- **Windows app**: the same Mochi, panel and cards, with click-through around the pet. A per-user installer (no admin rights) and a zip; both are **not code signed**, see [docs/windows.md](docs/windows.md)
+- **Claude** (desktop app and CLI) connects through `type: "http"` hooks; **Codex** through a small `agentchi-hook.exe` relay. `agentchi hooks install` writes either
+- **Open** lands on the very chat in Claude Desktop, and session rows are named after the chat title
+- Mochi's own bubbles only: no Windows toasts unless `AGENTCHI_NOTIFY=1`
+- **Start on login**, window sizes that follow display scale and text size, `agentchi diagnose` with the scale factor, `hook.log` for Codex hooks
+- Not on Windows yet: the status line quota, the overload alert, WSL. Uninstalling has not been tested
 
 ## 0.10.4 (2026-12-24)
 

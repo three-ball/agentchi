@@ -5,13 +5,13 @@ Windows 11 (WebView2 is built in; Windows 10 needs the WebView2 runtime). Same M
 ## Install
 
 Run `agentchi-<version>-windows-amd64-setup.exe` (per user, no admin rights; it is not code signed, so SmartScreen
-asks once: **More info, Run anyway**). Tick *Connect Claude* to add the hooks. The installer is also the winget package. Or unzip `agentchi-<version>-windows-amd64.zip`
+asks once: **More info, Run anyway**). Tick *Connect Claude* to add the hooks. Or unzip `agentchi-<version>-windows-amd64.zip`
 anywhere and run `agentchi.exe hooks install` from a terminal, then `agentchi.exe`.
 
 `agentchi.exe` is a GUI program, so PowerShell does not wait for it: output of `agentchi.exe hooks status` may appear after the
 prompt. Use `Start-Process -Wait -NoNewWindow .\agentchi.exe hooks,status` for a clean run.
 
-## Install with winget (after the first Windows release)
+## Install with winget (once the manifest is accepted into winget-pkgs)
 
 ```powershell
 winget install three-ball.Agentchi
