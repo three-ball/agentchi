@@ -35,13 +35,13 @@ type Session struct {
 	Summary string    `json:"summary,omitempty"` // one line of Last, for the toast and the notification when a session finishes
 
 	Started time.Time `json:"started"`           // when the session was first seen
-	Turn    time.Time `json:"turn,omitempty"`    // when the current turn began (the last prompt)
+	Turn    time.Time `json:"turn,omitzero"`     // when the current turn began (the last prompt)
 	Glasses bool      `json:"glasses,omitempty"` // a test passed this turn: the pet wears sunglasses
 	Usage   *Usage    `json:"usage,omitempty"`   // tokens and estimated cost of the whole session (set by the Stop hook)
 	fresh   bool      // first seen at SessionStart, so its usage counts towards today in full
 
 	Exhausted  bool      `json:"exhausted,omitempty"`  // the turn ended on a rate limit (StopFailure rate_limit): the quota is used up
-	Until      time.Time `json:"until,omitempty"`      // when the quota comes back, if the status line told us
+	Until      time.Time `json:"until,omitzero"`       // when the quota comes back, if the status line told us
 	Compacting bool      `json:"compacting,omitempty"` // Claude is compacting its context (between PreCompact and PostCompact)
 	Burps      int       `json:"burps,omitempty"`      // compactions finished, counted: a change means "burp now"
 	Subagents  []string  `json:"subagents,omitempty"`  // ids of the subagents that are running

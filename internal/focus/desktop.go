@@ -22,6 +22,7 @@ type desktopRecord struct {
 	PriorCLI       []string `json:"priorCliSessionIds"`
 	Archived       bool     `json:"isArchived"`
 	LastActivityAt float64  `json:"lastActivityAt"`
+	Title          string   `json:"title"`
 }
 
 // desktopDir is where Claude Desktop keeps its session records.
@@ -37,8 +38,14 @@ func desktopDir() string {
 // the app answers a link to one with its new-session page. A record whose current id matches beats one that only
 // used to have it; among equals the most recently active wins.
 func desktopSession(dir, cliID string) string {
+	r, _ := desktopLookup(dir, cliID)
+	return r.SessionID
+}
+
+// desktopLookup is desktopSession with the whole record.
+func desktopLookup(dir, cliID string) (desktopRecord, bool) {
 	if dir == "" || cliID == "" {
-		return ""
+		return desktopRecord{}, false
 	}
 	files, _ := filepath.Glob(filepath.Join(dir, "*", "*", "local_*.json"))
 	var (
@@ -62,7 +69,7 @@ func desktopSession(dir, cliID string) string {
 			best, current = r, cur
 		}
 	}
-	return best.SessionID
+	return best, best.SessionID != ""
 }
 
 // sessionLink is the address that makes Claude Desktop show the session id (a local_... id).

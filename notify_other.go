@@ -12,3 +12,6 @@ import (
 var sendNotify = notify.NotifySend
 
 func platformServices() []application.Service { return nil }
+
+// sessionTitles keeps the folder names here: the dock's rows are unchanged outside Windows.
+func sessionTitles() func(string) string { return nil }

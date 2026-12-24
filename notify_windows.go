@@ -8,6 +8,8 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
+
+	"github.com/three-ball/agentchi/internal/focus"
 )
 
 var toasts = notifications.New()
@@ -22,3 +24,6 @@ func sendNotify(title, body string) error {
 func platformServices() []application.Service {
 	return []application.Service{application.NewService(toasts)}
 }
+
+// sessionTitles names sessions by their Claude Desktop chat title.
+func sessionTitles() func(string) string { return focus.Titles() }

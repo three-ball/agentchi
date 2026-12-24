@@ -95,13 +95,16 @@ func (win32) raise(id uint32) error {
 	return nil
 }
 
-// desktopDirs are the folders Claude Desktop may keep its session records in: %APPDATA%, or the private copy of it
-// that Windows gives a packaged (MSIX) app.
+// desktopDirs are the folders Claude Desktop may keep its session records in: %APPDATA%, or one of the places the
+// packaged (MSIX) app uses under %LOCALAPPDATA%.
 func desktopDirs() []string {
 	dirs := []string{desktopDir()}
 	if local := os.Getenv("LOCALAPPDATA"); local != "" {
 		pkg, _ := filepath.Glob(filepath.Join(local, "Packages", "Claude_*", "LocalCache", "Roaming", "Claude", "claude-code-sessions"))
 		dirs = append(dirs, pkg...)
+		// Where the MSIX app of late 2026 keeps them (seen on a Windows 11 PC).
+		data, _ := filepath.Glob(filepath.Join(local, "Claude-Data", "*", "claude-code-sessions"))
+		dirs = append(dirs, data...)
 	}
 	return dirs
 }

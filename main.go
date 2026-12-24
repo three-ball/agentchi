@@ -228,7 +228,7 @@ func main() {
 			}
 			return fn(r)
 		},
-	}, tm.Statuses, server.WithPermissions(broker, 0), server.WithHooks(hw.gaps), server.WithWhip(whip.New()),
+	}, tm.Statuses, server.WithPermissions(broker, 0), server.WithHooks(hw.gaps), server.WithWhip(whip.New()), server.WithTitles(sessionTitles()),
 		server.WithDiag(func() diag.Live {
 			mu.Lock()
 			fn := diagInfo

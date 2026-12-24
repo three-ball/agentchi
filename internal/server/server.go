@@ -96,7 +96,28 @@ type options struct {
 	timeout time.Duration
 	whip    *whip.Whip
 	diag    func() diag.Live
+	titles  func(id string) string
 }
+
+// titled renames the Claude sessions of snap that have a known chat title. Snapshot returns copies, so the store
+// keeps the folder name (notifications and window matching use that).
+func titled(snap state.Snapshot, fn func(id string) string) state.Snapshot {
+	if fn == nil {
+		return snap
+	}
+	for i, s := range snap.Sessions {
+		if s.Agent != "claude" {
+			continue
+		}
+		if t := fn(s.ID); t != "" {
+			snap.Sessions[i].Name = t
+		}
+	}
+	return snap
+}
+
+// WithTitles names Claude sessions in GET /api/state by the title fn knows for their id ("" keeps the folder name).
+func WithTitles(fn func(id string) string) Option { return func(o *options) { o.titles = fn } }
 
 // DefaultPermTimeout is how long POST /permission waits for an answer before it lets Claude Code ask in the terminal.
 // The installed hook's own timeout (install.PermissionTimeout) is a little longer.
@@ -289,7 +310,7 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			Remind  Reminder        `json:"remind"`
 			Whip    WhipInfo        `json:"whip"`
 			Load    sysload.Status  `json:"load"`
-		}{store.Snapshot(), cur, scale, theme, sound, ts, fl, menu, gaps, moods, rem, wi, load})
+		}{titled(store.Snapshot(), o.titles), cur, scale, theme, sound, ts, fl, menu, gaps, moods, rem, wi, load})
 	})
 	mux.HandleFunc("/api/diag", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || o.diag == nil {
