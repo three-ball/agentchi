@@ -162,7 +162,7 @@ func Parse(r io.Reader, host, agent string) (state.Event, error) {
 	if p.SessionID == "" {
 		return state.Event{}, errors.New("missing session_id")
 	}
-	if agent == "codex" && host == "local" && p.HookEventName != "SessionEnd" && isHelperRollout(p.TranscriptPath) {
+	if agent == "codex" && p.HookEventName != "SessionEnd" && isHelperRollout(p.TranscriptPath) {
 		return state.Event{}, ErrIgnored
 	}
 	e := state.Event{
