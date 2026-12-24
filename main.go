@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -48,6 +49,9 @@ import (
 
 //go:embed all:frontend
 var frontend embed.FS
+
+// scaled converts a size in CSS px to window units.
+func scaled(v int, factor float64) int { return int(math.Ceil(float64(v)*factor - 0.001)) }
 
 // defaultAddr is where hooks send events. Loopback only: remote machines
 // reach it through an SSH reverse tunnel, never directly.
@@ -219,6 +223,14 @@ func main() {
 			}
 			return fn()
 		},
+		PageScale: func(dpr float64, vw, vh int) {
+			mu.Lock()
+			fn := ops.PageScale
+			mu.Unlock()
+			if fn != nil {
+				fn(dpr, vw, vh)
+			}
+		},
 		Shape: func(r []server.Rect) error {
 			mu.Lock()
 			fn := ops.Shape
@@ -360,12 +372,15 @@ func main() {
 		home       = config.Rect{W: petW, H: petH}
 		flips      server.Flips
 		reqW, reqH = petW, petH // size the frontend asked for last
+		factor     = 1.0        // window units per CSS px (Windows: see server.WindowOps.PageScale)
+		pageInfo   string       // what the page last reported, for diagnose
 	)
 	// layout resizes and moves the window to size w×h around home. The caller holds restoring.
 	layout := func(w, h int) server.Flips {
 		layoutMu.Lock()
 		defer layoutMu.Unlock()
 		reqW, reqH = w, h
+		w, h = scaled(w, factor), scaled(h, factor)
 		ow, oh := win.Size()
 		ox, oy := win.Position()
 		resized := ow != w || oh != h
@@ -405,6 +420,7 @@ func main() {
 		layoutMu.Lock()
 		defer layoutMu.Unlock()
 		pw, ph := petBox(getSettings().Scale)
+		pw, ph = scaled(pw, factor), scaled(ph, factor)
 		a = config.Clamp(a, pw, ph, workAreas(app))
 		home = config.Rect{X: a.Right - pw, Y: a.Bottom - ph, W: pw, H: ph}
 	}
@@ -455,11 +471,40 @@ func main() {
 		layout(rw, rh)
 		saveHome()
 	}
+	ops.PageScale = func(dpr float64, vw, vh int) {
+		var dpi int
+		application.InvokeSync(func() { dpi = windowDPI(win.NativeWindow()) })
+		if dpi <= 0 {
+			return // only Windows converts
+		}
+		f := dpr * 96 / float64(dpi)
+		info := fmt.Sprintf("dpr %.2f, window dpi %d, viewport %dx%d, factor %.2f", dpr, dpi, vw, vh, f)
+		layoutMu.Lock()
+		changed := math.Abs(f-factor) > 0.01
+		if info != pageInfo {
+			dlog.Logf("page scale: %s", info)
+		}
+		factor, pageInfo = f, info
+		a := config.Anchor{Right: home.X + home.W, Bottom: home.Y + home.H}
+		rw, rh := reqW, reqH
+		layoutMu.Unlock()
+		if !changed {
+			return
+		}
+		restoring.Lock()
+		defer restoring.Unlock()
+		setHome(a)
+		layout(rw, rh)
+	}
 	ops.Shape = func(rects []server.Rect) error {
+		layoutMu.Lock()
+		fac := factor
+		layoutMu.Unlock()
 		flat := make([][4]int, 0, len(rects))
 		for _, r := range rects {
 			if r.W > 0 && r.H > 0 {
-				flat = append(flat, [4]int{r.X, r.Y, r.W, r.H})
+				x, y := int(math.Floor(float64(r.X)*fac)), int(math.Floor(float64(r.Y)*fac))
+				flat = append(flat, [4]int{x, y, int(math.Ceil(float64(r.X+r.W)*fac)) - x, int(math.Ceil(float64(r.Y+r.H)*fac)) - y})
 			}
 		}
 		var err error
@@ -482,6 +527,7 @@ func main() {
 			Asked:   fmt.Sprintf("%dx%d", reqW, reqH),
 			Flip:    fmt.Sprintf("x=%v y=%v", flips.X, flips.Y),
 			Scale:   getSettings().Scale,
+			Page:    pageInfo,
 			Debug:   dlog.Debug(),
 			LogPath: dlog.Path(),
 			Lines:   dlog.Lines(),

@@ -19,6 +19,7 @@ type Live struct {
 	Asked   string   `json:"asked"`  // size the page asked for last
 	Flip    string   `json:"flip"`
 	Scale   int      `json:"scale"`
+	Page    string   `json:"page,omitempty"` // the page's scale and viewport (Windows)
 	Screens []string `json:"screens"`
 	Debug   bool     `json:"debug"` // debug logging is on
 	LogPath string   `json:"logPath,omitempty"`
@@ -40,14 +41,18 @@ func Write(w io.Writer, version string, live *Live, liveErr error) {
 	p("")
 	p("agentchi   %s (%s/%s)", version, runtime.GOOS, runtime.GOARCH)
 	p("os         %s", osRelease())
-	p("kernel     %s", strings.TrimSpace(readFile("/proc/sys/kernel/osrelease")))
+	if runtime.GOOS != "windows" {
+		p("kernel     %s", strings.TrimSpace(readFile("/proc/sys/kernel/osrelease")))
+	}
 	for _, v := range envVars {
 		if val, ok := os.LookupEnv(v); ok {
 			p("env        %s=%s", v, val)
 		}
 	}
-	p("gtk3       %s", pkgVersion("gtk+-3.0", "libgtk-3-0"))
-	p("webkit     %s", pkgVersion("webkit2gtk-4.1", "libwebkit2gtk-4.1-0"))
+	if runtime.GOOS != "windows" {
+		p("gtk3       %s", pkgVersion("gtk+-3.0", "libgtk-3-0"))
+		p("webkit     %s", pkgVersion("webkit2gtk-4.1", "libwebkit2gtk-4.1-0"))
+	}
 	if out := run("xprop", "-root", "_NET_SUPPORTING_WM_CHECK"); out != "" {
 		if id := lastField(out); id != "" {
 			p("wm         %s", strings.TrimSpace(run("xprop", "-id", id, "_NET_WM_NAME")))
@@ -77,6 +82,9 @@ func Write(w io.Writer, version string, live *Live, liveErr error) {
 	p("pet only    %s", live.Home)
 	p("page asked  %s", live.Asked)
 	p("flip        %s   pet size %dx", live.Flip, live.Scale)
+	if live.Page != "" {
+		p("page        %s", live.Page)
+	}
 	for _, s := range live.Screens {
 		p("screen      %s", s)
 	}
@@ -96,6 +104,9 @@ func Write(w io.Writer, version string, live *Live, liveErr error) {
 func readFile(p string) string { b, _ := os.ReadFile(p); return string(b) }
 
 func osRelease() string {
+	if v := windowsVersion(); v != "" {
+		return v
+	}
 	for _, l := range strings.Split(readFile("/etc/os-release"), "\n") {
 		if v, ok := strings.CutPrefix(l, "PRETTY_NAME="); ok {
 			return strings.Trim(v, `"`)

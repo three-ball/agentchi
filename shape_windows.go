@@ -66,3 +66,12 @@ func setDockHints(unsafe.Pointer) {}
 
 // redrawWindow is only needed on GTK3.
 func redrawWindow(unsafe.Pointer) {}
+
+// windowDPI is the DPI Windows uses for the window (96 = 100% display scale).
+func windowDPI(native unsafe.Pointer) int {
+	if native == nil {
+		return 0
+	}
+	r, _, _ := pGetDpiForWindow.Call(uintptr(native))
+	return int(r)
+}

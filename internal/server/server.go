@@ -35,6 +35,9 @@ type WindowOps struct {
 	Resize func(w, h int) Flips     // POST /api/window: resize around the pet, reports the growth direction
 	Flips  func() Flips             // current direction, reported by GET /api/state
 	Shape  func(rects []Rect) error // POST /api/shape: only these parts of the window take mouse input
+	// PageScale is told the page's devicePixelRatio and viewport (sent with both posts). Where that ratio differs from
+	// the window's own scale (Windows: display scale or text size), sizes in CSS px have to be converted.
+	PageScale func(dpr float64, vw, vh int)
 
 	Settings    func() (lang string, s config.Settings) // language in use and the saved choices, reported by GET /api/state
 	SetSettings func(config.Settings)                   // POST /api/settings
@@ -325,7 +328,11 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			http.Error(w, "not available", http.StatusMethodNotAllowed)
 			return
 		}
-		var req struct{ W, H int }
+		var req struct {
+			W, H   int
+			DPR    float64
+			VW, VH int
+		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
@@ -335,6 +342,7 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		pageScale(win, req.DPR, req.VW, req.VH)
 		_ = json.NewEncoder(w).Encode(win.Resize(req.W, req.H))
 	})
 	mux.HandleFunc("/api/settings", func(w http.ResponseWriter, r *http.Request) {
@@ -454,11 +462,16 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 			http.Error(w, "not available", http.StatusMethodNotAllowed)
 			return
 		}
-		var req struct{ Rects []Rect }
+		var req struct {
+			Rects  []Rect
+			DPR    float64
+			VW, VH int
+		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&req); err != nil || len(req.Rects) > 16 {
 			http.Error(w, "bad rectangles", http.StatusBadRequest)
 			return
 		}
+		pageScale(win, req.DPR, req.VW, req.VH)
 		if err := win.Shape(req.Rects); err != nil {
 			http.Error(w, err.Error(), http.StatusServiceUnavailable)
 			return
@@ -466,6 +479,12 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		w.WriteHeader(http.StatusNoContent)
 	})
 	return mux
+}
+
+func pageScale(win *WindowOps, dpr float64, vw, vh int) {
+	if win.PageScale != nil && dpr >= 0.25 && dpr <= 8 {
+		win.PageScale(dpr, vw, vh)
+	}
 }
 
 type uiOpts struct {

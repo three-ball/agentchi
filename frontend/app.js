@@ -360,13 +360,15 @@
   document.addEventListener('contextmenu', (e) => { if (whipOn) { e.preventDefault(); setWhip(false); } });
 
   // ---- window sizing: the app resizes the window, anchored bottom-right ----
+  // How big a CSS pixel really is here, for the app to convert sizes (Windows display scale and text size).
+  const pageScale = () => ({ DPR: window.devicePixelRatio || 1, VW: window.innerWidth, VH: window.innerHeight });
   const fitWindow = () => {
     const s = $('stack');
     const w = Math.ceil(s.offsetWidth) + 32, h = Math.ceil(s.offsetHeight) + 48;
     const key = w + 'x' + h;
     if (key === lastSize) return;
     lastSize = key;
-    fetch('/api/window', { method: 'POST', body: JSON.stringify({ W: w, H: h }) })
+    fetch('/api/window', { method: 'POST', body: JSON.stringify({ W: w, H: h, ...pageScale() }) })
       .then((r) => r.json()).then(applyFlip).catch(() => { lastSize = ''; });
   };
   // The app decides which way the window grows (it knows where the pet is on the monitor).
@@ -395,7 +397,7 @@
     if (key === lastShape) return;
     lastShape = key;
     // 503: the window is not on screen yet. Forget this shape and try again shortly.
-    fetch('/api/shape', { method: 'POST', body: JSON.stringify({ Rects: rects }) })
+    fetch('/api/shape', { method: 'POST', body: JSON.stringify({ Rects: rects, ...pageScale() }) })
       .then((r) => { if (!r.ok && r.status !== 405) throw new Error(r.status); })
       .catch(() => { lastShape = ''; setTimeout(scheduleShape, 500); });
   };

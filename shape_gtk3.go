@@ -89,3 +89,6 @@ func redrawWindow(win unsafe.Pointer) {
 		C.redraw_window(win)
 	}
 }
+
+// windowDPI is only used on Windows.
+func windowDPI(unsafe.Pointer) int { return 0 }

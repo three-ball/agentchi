@@ -17,3 +17,6 @@ func setDockHints(unsafe.Pointer) {}
 
 // redrawWindow is only needed on GTK3.
 func redrawWindow(unsafe.Pointer) {}
+
+// windowDPI is only used on Windows.
+func windowDPI(unsafe.Pointer) int { return 0 }
