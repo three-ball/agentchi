@@ -15,3 +15,6 @@ func platformServices() []application.Service { return nil }
 
 // sessionTitles keeps the folder names here: the dock's rows are unchanged outside Windows.
 func sessionTitles() func(string) string { return nil }
+
+// shortPath only matters on Windows.
+func shortPath(dir string) string { return dir }

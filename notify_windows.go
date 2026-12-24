@@ -5,10 +5,12 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
+	"golang.org/x/sys/windows"
 
 	"github.com/three-ball/agentchi/internal/focus"
 )
@@ -38,3 +40,20 @@ func platformServices() []application.Service {
 
 // sessionTitles names sessions by their Claude Desktop chat title.
 func sessionTitles() func(string) string { return focus.Titles() }
+
+// shortPath is the 8.3 form of a folder whose name has spaces (a user named "Vo Thi"), so hook commands need no quotes.
+func shortPath(dir string) string {
+	if !strings.ContainsAny(dir, " &()'") {
+		return dir
+	}
+	long, err := windows.UTF16PtrFromString(dir)
+	if err != nil {
+		return dir
+	}
+	var buf [windows.MAX_PATH]uint16
+	n, err := windows.GetShortPathName(long, &buf[0], uint32(len(buf)))
+	if err != nil || n == 0 || int(n) > len(buf) {
+		return dir
+	}
+	return windows.UTF16ToString(buf[:n])
+}

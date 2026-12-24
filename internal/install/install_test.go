@@ -369,7 +369,7 @@ func TestWindowsHooks(t *testing.T) {
 		t.Error("no curl on Windows")
 	}
 	b, _ = os.ReadFile(cx)
-	if !strings.Contains(string(b), `agentchi-hook.exe\" permission --agent codex`) || !strings.Contains(string(b), "commandWindows") {
+	if !strings.Contains(string(b), `C:\\Apps\\agentchi-hook.exe permission --agent codex`) || !strings.Contains(string(b), "commandWindows") {
 		t.Errorf("codex hooks wrong:\n%s", b)
 	}
 	if on, _ := Status("claude", cl); len(on) != len(Events) {

@@ -152,6 +152,17 @@ const (
 	hookMarker = "agentchi-hook"
 )
 
+// shellWord writes the relay's path for a Codex hook command. Codex runs it through the session's shell, PowerShell by
+// default on Windows and cmd.exe otherwise. A quoted path is a syntax error in PowerShell (it is read as a string, not
+// run), so the path goes bare, which both accept; main shortens folders with spaces first. A path that still has a
+// space gets PowerShell's call operator.
+func shellWord(path string) string {
+	if !strings.ContainsAny(path, " &()'") {
+		return path
+	}
+	return `& "` + path + `"`
+}
+
 // windowsEntry is hookEntry for Windows. The http hook answers like a command hook would: the permission reply and the
 // whip's additionalContext travel in the response body.
 func windowsEntry(ev, addr, agent string) map[string]any {
@@ -162,7 +173,7 @@ func windowsEntry(ev, addr, agent string) map[string]any {
 		if blocking {
 			kind = "permission"
 		}
-		cmd := fmt.Sprintf(`"%s" %s --agent codex --addr %s`, HookExe, kind, addr)
+		cmd := fmt.Sprintf(`%s %s --agent codex --addr %s`, shellWord(HookExe), kind, addr)
 		h = map[string]any{"type": "command", "command": cmd, "commandWindows": cmd}
 	} else {
 		path := "/event"

@@ -35,6 +35,8 @@ against [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) after 
 `agentchi hooks install|uninstall|status [--agent codex]` work as on Linux and write the files under `%USERPROFILE%\.claude` and
 `%USERPROFILE%\.codex`. Your other hooks are kept and a `.agentchi.bak` backup is saved.
 
+**Codex not showing up?** `%APPDATA%\agentchi\hook.log` gets one line per hook run. No file means Codex never ran it (trust the hooks with `/hooks`); "cannot reach Agentchi" means the app was not running or the port differs.
+
 Not on Windows yet: the status line quota (the desktop app has no status line), `--ssh` hooks on a server work as before (needs the
 OpenSSH client that ships with Windows), WSL needs mirrored networking (not covered by the installer).
 
