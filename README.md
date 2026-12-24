@@ -226,7 +226,7 @@ agentchi hooks uninstall --agent codex
 agentchi hooks install --agent codex --ssh HOST # same on a server
 ```
 
-Codex runs new hooks only after you trust them: open Codex and run `/hooks` once (again after an Agentchi update). Codex sessions show working / needs you / done with the reply summary, and Allow / Deny works too; they carry a **CX** tag next to Claude Code's **CC**. Hungry, dozing, the reminders and the turn clock work for Codex too; sunglasses (read from the command output) and token usage (read from the session's rollout) work as well. Codex has no `SessionEnd`, `Notification` or `StopFailure` hook, so a finished session stays Done until you quit Agentchi and there is no Error state. Details: [docs/codex-hooks.md](docs/codex-hooks.md).
+Codex runs new hooks only after you trust them: open Codex and run `/hooks` once (again after an Agentchi update). Codex sessions show working / needs you / done with the reply summary, and Allow / Deny works too; they carry a **CX** tag next to Claude Code's **CC**. Hungry, dozing, the reminders and the turn clock work for Codex too; sunglasses (read from the command output) and token usage (read from the session's rollout) work as well. Codex has no `Notification` or `StopFailure` hook, so there is no Error state; helper sessions of "Approve for me" are not listed. Details: [docs/codex-hooks.md](docs/codex-hooks.md).
 
 ## Allow / Deny from the dock
 
