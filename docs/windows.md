@@ -41,7 +41,7 @@ OpenSSH client that ships with Windows), WSL needs mirrored networking (not cove
 ## How it differs inside
 
 - Click-through uses a window region (`SetWindowRgn`) of the pet, panel and toast rectangles instead of the GTK input shape.
-- Notifications are Windows toasts (Wails notifications service).
+- Notifications are Mochi's own bubbles only; no Windows toasts. Set `AGENTCHI_NOTIFY=1` to get native toasts as well.
 - Settings and state live in `%APPDATA%\agentchi`.
 
 ## Build
