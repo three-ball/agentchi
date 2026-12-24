@@ -4,6 +4,10 @@
 
 - Windows port (target v0.11.0): GUI exe with icon, click-through by window region, Windows toasts, `type:"http"` hooks for Claude, `agentchi-hook.exe` relay for Codex, token totals read from the transcript by the dock, NSIS installer and zip. See docs/windows.md.
 
+## 0.10.4 (2026-12-24)
+
+- **Codex: no more phantom sessions.** Codex's "Approve for me" mode starts a helper session (the guardian) for each approval; it never sends `Stop`, so each one stayed in the panel as Working. Helper sessions (a rollout whose source is a subagent, read from `transcript_path`) are now skipped by the hook itself, so it also works on SSH servers. Also: Esc (`Interrupt`) ends the turn, `SessionEnd` removes the session, and a Codex session that is Working but silent for 30 minutes is shown as Idle. Run `agentchi hooks install --agent codex` again (and `/hooks` in Codex) to get the two new hooks and the helper check
+
 ## 0.10.3 (2026-12-23)
 
 A way to collect what is needed to fix a display glitch, and a trial fix for one.

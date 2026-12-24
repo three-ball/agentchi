@@ -4,7 +4,7 @@ import base64, json, os, re, sys
 
 MARKER = "# agentchi"
 EVENTS = ["SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "Notification", "PermissionRequest", "PreToolUse", "Stop", "StopFailure", "PreCompact", "PostCompact", "SubagentStart", "SubagentStop", "SessionEnd"]
-CODEX_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop"]
+CODEX_EVENTS = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop", "Interrupt", "SessionEnd"]
 PERMISSION_TIMEOUT = 130  # seconds; must outlast the server wait (110 s) and the curl limit (125 s)
 
 
@@ -53,16 +53,24 @@ if t:
     print(json.dumps(d))"""
 
 
+SKIP_HELPER = ('D=$(cat); F=$(printf \'%s\' "$D" | sed -n \'s/.*"transcript_path" *: *"\\([^"]*\\)".*/\\1/p\'); '
+               'head -n1 "$F" 2>/dev/null | grep -q \'"subagent"\' && exit 0; ')
+
+
 def stop_command(addr, agent):
     q = "&agent=codex" if agent == "codex" else ""
     script = CODEX_USAGE_SCRIPT if agent == "codex" else USAGE_SCRIPT
-    return ('D=$(cat); U=$(printf \'%%s\' "$D" | python3 -c \'%s\' 2>/dev/null); printf \'%%s\' "${U:-$D}" | curl -s -m 2 -X POST '
+    pre = SKIP_HELPER if agent == "codex" else "D=$(cat); "
+    return ('%sU=$(printf \'%%s\' "$D" | python3 -c \'%s\' 2>/dev/null); printf \'%%s\' "${U:-$D}" | curl -s -m 2 -X POST '
             '"http://%s/event?host=$(hostname)%s" --data-binary @- >/dev/null 2>&1 || true %s'
-            % (script, addr, q, MARKER))
+            % (pre, script, addr, q, MARKER))
 
 
 def command(addr, agent):
     q = "&agent=codex" if agent == "codex" else ""
+    if agent == "codex":
+        return (SKIP_HELPER + 'printf \'%%s\' "$D" | curl -s -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- '
+                '>/dev/null 2>&1 || true %s' % (addr, q, MARKER))
     return ('curl -s -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- '
             '>/dev/null 2>&1 || true %s' % (addr, q, MARKER))
 

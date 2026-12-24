@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"time"
@@ -137,6 +138,10 @@ func Handler(store *state.Store, lang string, win *WindowOps, tunnels func() []t
 		}
 		host, agent := hostAgent(r)
 		e, err := hook.Parse(r.Body, host, agent)
+		if errors.Is(err, hook.ErrIgnored) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return

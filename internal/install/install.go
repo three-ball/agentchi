@@ -23,8 +23,9 @@ const Marker = "# agentchi"
 // StopFailure (rate limits), PreCompact / PostCompact and SubagentStart / SubagentStop drive the care features of v0.9.
 var Events = []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "PostToolUseFailure", "Notification", "PermissionRequest", "PreToolUse", "Stop", "StopFailure", "PreCompact", "PostCompact", "SubagentStart", "SubagentStop", "SessionEnd"}
 
-// CodexEvents are the Codex CLI hook events (Codex has no Notification, SessionEnd or StopFailure).
-var CodexEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop"}
+// CodexEvents are the Codex CLI hook events (Codex has no Notification or StopFailure). Interrupt (Esc) and SessionEnd
+// matter because neither is followed by a Stop: without them the session would stay Working for ever.
+var CodexEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop", "Interrupt", "SessionEnd"}
 
 // Agents lists the agent names accepted by `agentchi hooks --agent`.
 const Agents = "claude|codex"
@@ -52,8 +53,16 @@ const PermissionTimeout = 130
 // Command returns the shell command a hook runs. It never fails, so Claude
 // Code keeps working when Agentchi is not running.
 func Command(addr, agent string) string {
+	if agent == "codex" {
+		return fmt.Sprintf(`%sprintf '%%s' "$D" | curl -s -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- >/dev/null 2>&1 || true %s`, skipHelper, addr, agentQuery(agent), Marker)
+	}
 	return fmt.Sprintf(`curl -s -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- >/dev/null 2>&1 || true %s`, addr, agentQuery(agent), Marker)
 }
+
+// skipHelper starts every Codex hook command: it reads the payload into $D and stops quietly when the session's
+// rollout (transcript_path) begins with a "subagent" source, such as the guardian that "Approve for me" starts for
+// each approval. The check runs on the machine Codex runs on, so it also works on an SSH host. Mirrored in remote.py.
+const skipHelper = `D=$(cat); F=$(printf '%s' "$D" | sed -n 's/.*"transcript_path" *: *"\([^"]*\)".*/\1/p'); head -n1 "$F" 2>/dev/null | grep -q '"subagent"' && exit 0; `
 
 // PostToolCommand is the command of the Claude Code PostToolUse hook. Unlike Command it lets what the server answers
 // reach Claude Code: the "real whip" replies with JSON (additionalContext); every other time the reply is empty.
@@ -123,7 +132,11 @@ func StopCommand(addr, agent string) string {
 	if agent == "codex" {
 		script = codexUsageScript
 	}
-	return fmt.Sprintf(`D=$(cat); U=$(printf '%%s' "$D" | python3 -c '%s' 2>/dev/null); printf '%%s' "${U:-$D}" | curl -s -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- >/dev/null 2>&1 || true %s`, script, addr, agentQuery(agent), Marker)
+	pre := "D=$(cat); "
+	if agent == "codex" {
+		pre = skipHelper
+	}
+	return fmt.Sprintf(`%sU=$(printf '%%s' "$D" | python3 -c '%s' 2>/dev/null); printf '%%s' "${U:-$D}" | curl -s -m 2 -X POST "http://%s/event?host=$(hostname)%s" --data-binary @- >/dev/null 2>&1 || true %s`, pre, script, addr, agentQuery(agent), Marker)
 }
 
 // Windows selects the hooks of the Windows port: no shell, curl, python3 or $(hostname) there. Claude gets

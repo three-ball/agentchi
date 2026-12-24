@@ -28,6 +28,8 @@ Codex does not run a new or changed hook until you have reviewed it. After insta
 | `UserPromptSubmit`, `PreToolUse` | working | |
 | `PostToolUse` | working | a test command (`go test`, `pytest`, `npm test`, ...) also decides the sunglasses, see below |
 | `PermissionRequest` | needs you | blocks; Allow / Deny in the dock (timeout 130 s) |
+| `Interrupt` | idle | Esc pressed |
+| `SessionEnd` | removed | |
 | `Stop` | done | `last_assistant_message` becomes the toast and notification summary. The token totals of the rollout travel with it |
 
 Every hook posts to `127.0.0.1:47821` with `agent=codex` in the URL; that is how the dock tags the session. On a server, the usual SSH tunnel carries it (see the README).
@@ -43,7 +45,8 @@ When Codex asks for approval, the `PermissionRequest` hook waits for the dock. *
 
 ## Limits
 
-- Codex has no `SessionEnd`, `Notification` or `StopFailure` hook: a finished session stays in the list as Done until you quit Agentchi, and there is no Error state for Codex.
+- Codex has no `Notification` or `StopFailure` hook, so there is no Error state for Codex. `Interrupt` (Esc) ends the turn and `SessionEnd` removes the session. A Codex session that is Working but silent for 30 minutes is shown as Idle.
+- "Approve for me" starts a helper (guardian) session for each approval. Agentchi ignores it by reading its rollout (`transcript_path`); this works for local Codex only, on a server the 30 minute rule clears them.
 - No question cards (Codex has no `AskUserQuestion`).
 - The "missing hooks" hint on SSH servers only checks Claude Code hooks; locally, Codex is checked once it was installed.
 - Remote status over `--ssh` for Codex works with `agentchi hooks status --agent codex --ssh HOST`.
