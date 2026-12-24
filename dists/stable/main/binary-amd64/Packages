@@ -1,0 +1,21 @@
+Package: agentchi
+Version: 0.11.0
+Architecture: amd64
+Maintainer: three-ball <noreply@users.noreply.github.com>
+Installed-Size: 13500
+Depends: libgtk-3-0, libwebkit2gtk-4.1-0
+Recommends: libnotify-bin, openssh-client
+Filename: pool/main/agentchi_0.11.0_amd64.deb
+Size: 4608396
+MD5sum: cd6d56f1a764ec64fb3123afdac6d133
+SHA1: 3e7add58f3a7595e1c8460ab42a96864ad2dacde
+SHA256: d158b9aa29f265678a3fb17c3401781637e1a3d1af12244c2d262ac4b8292135
+Section: utils
+Priority: optional
+Homepage: https://github.com/three-ball/agentchi
+Description: Floating pet that shows what your AI coding agents are doing
+ Always-on-top pixel pet for Linux (X11). Shows the status of Claude Code
+ sessions, local or on remote servers over an SSH reverse tunnel, with toasts
+ and desktop notifications.
+ To start it with your session, switch on Start on login in its Settings.
+

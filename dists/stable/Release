@@ -1,0 +1,13 @@
+Origin: Agentchi
+Label: Agentchi
+Suite: stable
+Codename: stable
+Architectures: amd64
+Components: main
+Date: Thu, 24 Dec 2026 17:11:23 UTC
+MD5Sum:
+ 60dbca200b575f0e5d3e08f20daa1a4c              850 main/binary-amd64/Packages
+ 6991d32effae62359bf9337118aad2d1              581 main/binary-amd64/Packages.gz
+SHA256:
+ ab2aaf89621039deda7d56fce270ada861c81e70fd11feb265090e98332198d8              850 main/binary-amd64/Packages
+ ab7d92b5ec99f5e45cf200e1d83f0f990f4a900db99e1ec91b5f4bdc62bba5b9              581 main/binary-amd64/Packages.gz
