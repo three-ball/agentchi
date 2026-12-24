@@ -24,8 +24,7 @@ type payload struct {
 	Message          string          `json:"message"`
 	NotificationType string          `json:"notification_type"`
 	LastMessage      string          `json:"last_assistant_message"`
-	Error            string          `json:"error"` // StopFailure: rate_limit, server_error, ...
-	TranscriptPath   string          `json:"transcript_path"`
+	Error            string          `json:"error"`    // StopFailure: rate_limit, server_error, ...
 	AgentID          string          `json:"agent_id"` // SubagentStart and SubagentStop (and every hook that fires inside a subagent)
 	ToolName         string          `json:"tool_name"`
 	ToolResponse     json.RawMessage `json:"tool_response"`
