@@ -637,7 +637,13 @@
     $('settings').hidden = !st;
     $('title').textContent = st ? TXT.settings : 'AGENTCHI';
     $('count').textContent = st ? '' : TXT.count(snap.sessions.length);
-    $('gear').textContent = st ? TXT.back : TXT.gear;
+    // Closed: a gear icon (the label is its tooltip); in Settings: the text button that goes back.
+    if ($('gear').dataset.st !== String(st)) {
+      $('gear').dataset.st = String(st); $('gear').classList.toggle('ic', !st);
+      $('gear').innerHTML = st ? '' : '<i class="wi wi-gear"></i>'; if (st) $('gear').textContent = TXT.back;
+    }
+    $('gear').title = st ? '' : TXT.gear;
+    if (st) $('gear').textContent = TXT.back;
     $('whip').title = TXT.whip;
     $('whip').hidden = st;
     $('quit').title = TXT.quit;

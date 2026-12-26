@@ -279,6 +279,7 @@ html.whip.snap, html.whip.snap * { cursor: url(assets/themes/mochi/ui/cursor_whi
 .wi { display: block; width: 14px; height: 14px; background: currentColor; image-rendering: pixelated;
   -webkit-mask: url(assets/themes/mochi/ui/icon_whip.png) no-repeat 0 0; mask: url(assets/themes/mochi/ui/icon_whip.png) no-repeat 0 0; }
 .wi-power { -webkit-mask-image: url(assets/themes/mochi/ui/icon_power.png); mask-image: url(assets/themes/mochi/ui/icon_power.png); }
+.wi-gear { -webkit-mask-image: url(assets/themes/mochi/ui/icon_gear.png); mask-image: url(assets/themes/mochi/ui/icon_gear.png); }
 .ctl.ic { min-width: 28px; padding: 0 6px; display: flex; align-items: center; justify-content: center; }
 /* The whip layer (design v2): 8 frames of 96x48 at (-32,-16) pet pixels, played once in 320 ms; the tip lands on Mochi's middle (16,20).
    The impact sparks: 4 frames of 32x32 at (0,4), 240 ms. Both scale with the pet and may leave the pet's box. When the window grows to the
